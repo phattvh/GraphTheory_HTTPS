@@ -51,6 +51,17 @@ function isCrudApiEnabled() {
   return typeof apiFetch === "function";
 }
 
+function hasAdminSessionForCrud() {
+  if (typeof getAccessToken === "function" && !getAccessToken()) {
+    return false;
+  }
+  if (typeof getCurrentUser === "function") {
+    const user = getCurrentUser();
+    return Boolean(user && user.vai_tro === "admin");
+  }
+  return true;
+}
+
 function showCrudFeedback(message, variant = "success") {
   const banner = document.getElementById("crud-feedback-banner");
   const textEl = document.getElementById("crud-feedback-text");
@@ -84,6 +95,7 @@ function hideCrudFeedback() {
     clearTimeout(feedbackTimerId);
     feedbackTimerId = null;
   }
+  banner.classList.remove("flex");
   banner.classList.add("hidden");
 }
 
@@ -187,7 +199,7 @@ function renderEntityByKey(entity) {
  */
 async function loadCrudEntity(entity, options = {}) {
   const endpoint = CRUD_API_ENDPOINTS[entity];
-  if (!endpoint || !isCrudApiEnabled()) {
+  if (!endpoint || !isCrudApiEnabled() || !hasAdminSessionForCrud()) {
     return [];
   }
 
@@ -237,7 +249,7 @@ async function loadCrudEntity(entity, options = {}) {
  * Tải đồng thời toàn bộ 5 danh mục dữ liệu quản trị từ API Backend.
  */
 async function loadAllCrudEntities(options = {}) {
-  if (!isCrudApiEnabled()) return;
+  if (!isCrudApiEnabled() || !hasAdminSessionForCrud()) return;
   const keys = ["mon_hoc", "sinh_vien", "phong_thi", "ky_thi", "dang_ky_thi"];
   await Promise.allSettled(keys.map((key) => loadCrudEntity(key, options)));
 }
@@ -419,8 +431,7 @@ function switchCrudEntity(entity) {
 
   renderEntityByKey(validEntity);
   const st = crudEntityState[validEntity];
-  const hasAuthSession = typeof getAccessToken !== "function" || Boolean(getAccessToken());
-  if (isCrudApiEnabled() && hasAuthSession && st && !st.loaded && !st.loading) {
+  if (isCrudApiEnabled() && hasAdminSessionForCrud() && st && !st.loaded && !st.loading) {
     loadCrudEntity(validEntity);
   }
 
@@ -667,6 +678,9 @@ function deleteStudent(mssv) {
         showCrudFeedback(`Đã xóa sinh viên ${sv.mssv}.`);
       }
       studentRecords = studentRecords.filter((s) => s.mssv !== mssv);
+      registrationRecords = registrationRecords.filter(
+        (r) => !(sv && sv.id != null && r.sinh_vien_id === sv.id) && r.mssv !== mssv
+      );
       if (editingMssv === mssv) closeStudentModal();
       renderStudentTable();
       renderRegistrationTable();
@@ -1171,6 +1185,9 @@ function deleteCourse(maMon) {
         showCrudFeedback(`Đã xóa môn học ${mh.ma_mon}.`);
       }
       courseRecords = courseRecords.filter((c) => c.ma_mon !== maMon);
+      registrationRecords = registrationRecords.filter(
+        (r) => !(mh && mh.id != null && r.mon_hoc_id === mh.id) && r.ma_mon !== maMon
+      );
       if (editingCourseCode === maMon) closeCourseModal();
       renderCourseTable();
       renderRegistrationTable();
@@ -1430,12 +1447,13 @@ function enrichRegistrationRecord(reg) {
   const student = studentRecords.find((s) => (reg.sinh_vien_id != null && s.id === reg.sinh_vien_id) || s.mssv === reg.mssv);
   return {
     ...reg,
-    ma_ky_thi: reg.ma_ky_thi || (exam ? exam.ma_ky_thi : ""),
-    ma_mon: reg.ma_mon || (course ? course.ma_mon : ""),
-    ten_mon: reg.ten_mon || (course ? course.ten_mon : "Học phần chưa cập nhật"),
-    mssv: reg.mssv || (student ? student.mssv : ""),
-    ho_ten: reg.ho_ten || (student ? student.ho_ten : "Sinh viên chưa cập nhật"),
-    lop_sinh_hoat: reg.lop_sinh_hoat || (student ? student.lop_sinh_hoat : null) || "-",
+    ma_ky_thi: (exam && exam.ma_ky_thi) || reg.ma_ky_thi || "",
+    ten_ky_thi: (exam && exam.ten_ky_thi) || reg.ten_ky_thi || "",
+    ma_mon: (course && course.ma_mon) || reg.ma_mon || "",
+    ten_mon: (course && course.ten_mon) || reg.ten_mon || "Học phần chưa cập nhật",
+    mssv: (student && student.mssv) || reg.mssv || "",
+    ho_ten: (student && student.ho_ten) || reg.ho_ten || "Sinh viên chưa cập nhật",
+    lop_sinh_hoat: (student ? student.lop_sinh_hoat : reg.lop_sinh_hoat) || "-",
   };
 }
 
@@ -1639,6 +1657,15 @@ function closeRegistrationModal() {
   closeCrudModal("registration-crud-modal");
 }
 
+function findRecordByCode(records, field, value) {
+  const raw = String(value || "").trim();
+  if (!raw || !Array.isArray(records)) return null;
+  const exact = records.find((item) => item && item[field] === raw);
+  if (exact) return exact;
+  const upper = raw.toUpperCase();
+  return records.find((item) => item && String(item[field] || "").trim().toUpperCase() === upper) || null;
+}
+
 async function saveRegistrationForm(event) {
   event.preventDefault();
   const examSelect = document.getElementById("reg-form-ky-thi");
@@ -1648,22 +1675,31 @@ async function saveRegistrationForm(event) {
   const submitBtn = document.getElementById("registration-modal-submit");
   if (errEl) errEl.textContent = "";
 
-  const ma_ky_thi = (examSelect ? examSelect.value : "").trim().toUpperCase();
-  const ma_mon = (courseSelect ? courseSelect.value : "").trim().toUpperCase();
-  const mssv = (studentSelect ? studentSelect.value : "").trim().toUpperCase();
+  const rawExamCode = (examSelect ? examSelect.value : "").trim();
+  const rawCourseCode = (courseSelect ? courseSelect.value : "").trim();
+  const rawStudentMssv = (studentSelect ? studentSelect.value : "").trim();
 
-  if (!ma_ky_thi || !ma_mon || !mssv) {
+  if (!rawExamCode || !rawCourseCode || !rawStudentMssv) {
     if (errEl) errEl.textContent = "Vui lòng chọn đầy đủ kỳ thi, môn học và sinh viên đăng ký.";
     return;
   }
 
-  const duplicate = registrationRecords.find(
-    (r) =>
-      r.ma_ky_thi === ma_ky_thi &&
-      r.ma_mon === ma_mon &&
-      r.mssv === mssv &&
+  const examObj = findRecordByCode(examRecords, "ma_ky_thi", rawExamCode);
+  const courseObj = findRecordByCode(courseRecords, "ma_mon", rawCourseCode);
+  const studentObj = findRecordByCode(studentRecords, "mssv", rawStudentMssv);
+  const ma_ky_thi = examObj ? examObj.ma_ky_thi : rawExamCode;
+  const ma_mon = courseObj ? courseObj.ma_mon : rawCourseCode;
+  const mssv = studentObj ? studentObj.mssv : rawStudentMssv;
+
+  const duplicate = registrationRecords.find((r) => {
+    const item = enrichRegistrationRecord(r);
+    return (
+      item.ma_ky_thi === ma_ky_thi &&
+      item.ma_mon === ma_mon &&
+      item.mssv === mssv &&
       r.id !== editingRegistrationId
-  );
+    );
+  });
   if (duplicate) {
     if (errEl) {
       errEl.textContent = `Sinh viên ${mssv} đã đăng ký môn ${ma_mon} trong kỳ thi ${ma_ky_thi}.`;
@@ -1672,9 +1708,6 @@ async function saveRegistrationForm(event) {
   }
 
   if (isCrudApiEnabled()) {
-    const examObj = examRecords.find((e) => e.ma_ky_thi === ma_ky_thi);
-    const courseObj = courseRecords.find((c) => c.ma_mon === ma_mon);
-    const studentObj = studentRecords.find((s) => s.mssv === mssv);
     if (!examObj || examObj.id == null || !courseObj || courseObj.id == null || !studentObj || studentObj.id == null) {
       if (errEl) {
         errEl.textContent = "Không tìm thấy ID kỳ thi, môn học hoặc sinh viên hợp lệ từ máy chủ.";
@@ -1685,11 +1718,12 @@ async function saveRegistrationForm(event) {
     const prevId = editingRegistrationId;
     if (prevId !== null) {
       const existing = registrationRecords.find((r) => r.id === prevId);
+      const existingEnriched = existing ? enrichRegistrationRecord(existing) : null;
       if (
-        existing &&
-        existing.ma_ky_thi === ma_ky_thi &&
-        existing.ma_mon === ma_mon &&
-        existing.mssv === mssv
+        existingEnriched &&
+        existingEnriched.ma_ky_thi === ma_ky_thi &&
+        existingEnriched.ma_mon === ma_mon &&
+        existingEnriched.mssv === mssv
       ) {
         closeRegistrationModal();
         return;
@@ -1707,7 +1741,22 @@ async function saveRegistrationForm(event) {
         },
       });
       if (prevId !== null) {
-        await apiFetch(`/dang-ky-thi/${prevId}`, { method: "DELETE" });
+        try {
+          await apiFetch(`/dang-ky-thi/${prevId}`, { method: "DELETE" });
+        } catch (deleteErr) {
+          if (!registrationRecords.some((r) => r.id === created.id)) {
+            registrationRecords.unshift(created);
+          }
+          editingRegistrationId = created.id != null ? created.id : prevId;
+          try {
+            const refreshed = await apiFetch(`${CRUD_API_ENDPOINTS.dang_ky_thi}?limit=${CRUD_FETCH_LIMIT}`, { method: "GET" });
+            if (Array.isArray(refreshed)) {
+              registrationRecords = refreshed;
+            }
+          } catch (_) {}
+          renderRegistrationTable();
+          throw deleteErr;
+        }
         const idx = registrationRecords.findIndex((r) => r.id === prevId);
         if (idx >= 0) registrationRecords[idx] = created;
         else registrationRecords.unshift(created);
@@ -2572,8 +2621,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderRegistrationTable();
   }
 
-  const hasAuthSession = typeof getAccessToken !== "function" || Boolean(getAccessToken());
-  if (isCrudApiEnabled() && hasAuthSession) {
+  if (isCrudApiEnabled() && hasAdminSessionForCrud()) {
     loadAllCrudEntities();
   }
 
