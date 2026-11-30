@@ -604,6 +604,7 @@ def parse_import_bytes(
     records: list[BaseModel] = []
     row_errors: list[ImportRowError] = []
     seen_keys: dict[tuple[Any, ...], int] = {}
+    seen_emails: dict[str, int] = {}
     total_data_rows = 0
 
     for row_number, raw_row in enumerate(raw_rows[1:], start=2):
@@ -621,6 +622,7 @@ def parse_import_bytes(
             except ValidationError as exc:
                 messages.extend(_format_pydantic_error(exc))
 
+        natural_key: Optional[tuple[Any, ...]] = None
         if model_obj is not None and spec.unique_key_fn is not None:
             natural_key = spec.unique_key_fn(model_obj)
             if natural_key in seen_keys:
@@ -629,12 +631,23 @@ def parse_import_bytes(
                 messages.append(
                     f"Trùng khóa nghiệp vụ ({key_display}) đã xuất hiện ở dòng {first_row}."
                 )
-            else:
-                seen_keys[natural_key] = row_number
+
+        normalized_email: Optional[str] = None
+        if model_obj is not None and isinstance(model_obj, SinhVienCreate) and model_obj.email:
+            normalized_email = model_obj.email.lower()
+            if normalized_email in seen_emails:
+                first_row = seen_emails[normalized_email]
+                messages.append(
+                    f"Trùng email ({model_obj.email}) đã xuất hiện ở dòng {first_row}."
+                )
 
         if messages:
             row_errors.append(ImportRowError(row_number=row_number, messages=messages))
         elif model_obj is not None:
+            if natural_key is not None:
+                seen_keys[natural_key] = row_number
+            if normalized_email is not None:
+                seen_emails[normalized_email] = row_number
             records.append(model_obj)
 
     if total_data_rows == 0:
