@@ -24,7 +24,6 @@ from backend.algorithms import (
     verify_schedule,
     welsh_powell_coloring,
 )
-from backend.models.models import KyThi, PhongThi
 
 
 # Truy vấn 1: Trích xuất tập đỉnh V và sĩ số đăng ký theo kỳ thi
@@ -197,6 +196,22 @@ class SchedulingBusinessError(ValueError):
     """Ngoại lệ nghiệp vụ khi không đủ điều kiện xếp lịch (0 đăng ký, 0 phòng, vi phạm ràng buộc)."""
 
 
+SQL_FETCH_EXAM_BY_ID = text(
+    """
+    SELECT id, ma_ky_thi FROM ky_thi WHERE id = :ky_thi_id LIMIT 1
+    """
+)
+
+SQL_FETCH_ACTIVE_ROOMS = text(
+    """
+    SELECT id, ma_phong, ten_phong, suc_chua, dang_su_dung
+    FROM phong_thi
+    WHERE dang_su_dung = TRUE
+    ORDER BY suc_chua DESC, ma_phong ASC
+    """
+)
+
+
 def run_exam_schedule(
     db: Session,
     ky_thi_id: int,
@@ -236,24 +251,20 @@ def run_exam_schedule(
 
     t0 = time.perf_counter()
 
-    exam = db.query(KyThi).filter(KyThi.id == exam_id).first()
-    if exam is None:
+    exam_row = db.execute(SQL_FETCH_EXAM_BY_ID, {"ky_thi_id": exam_id}).mappings().first()
+    if exam_row is None:
         raise ExamNotFoundError(
             f"Không tìm thấy kỳ thi có id={exam_id} trong cơ sở dữ liệu."
         )
+    ma_ky_thi = str(exam_row["ma_ky_thi"]).strip()
 
     G = build_conflict_graph_from_db(db, exam_id)
     if G.number_of_nodes() == 0:
         raise SchedulingBusinessError(
-            f"Kỳ thi '{exam.ma_ky_thi}' chưa có dữ liệu đăng ký thi để xếp lịch."
+            f"Kỳ thi '{ma_ky_thi}' chưa có dữ liệu đăng ký thi để xếp lịch."
         )
 
-    active_rooms = (
-        db.query(PhongThi)
-        .filter(PhongThi.dang_su_dung.is_(True))
-        .order_by(PhongThi.suc_chua.desc(), PhongThi.ma_phong.asc())
-        .all()
-    )
+    active_rooms = db.execute(SQL_FETCH_ACTIVE_ROOMS).mappings().all()
     if not active_rooms:
         raise SchedulingBusinessError(
             "Không có phòng thi nào đang ở trạng thái sử dụng (dang_su_dung=True)."
@@ -261,11 +272,11 @@ def run_exam_schedule(
 
     rooms_payload = [
         {
-            "id": int(r.id),
-            "ma_phong": str(r.ma_phong).strip(),
-            "ten_phong": str(r.ten_phong or "").strip(),
-            "suc_chua": int(r.suc_chua),
-            "dang_su_dung": bool(r.dang_su_dung),
+            "id": int(r["id"]),
+            "ma_phong": str(r["ma_phong"]).strip(),
+            "ten_phong": str(r["ten_phong"] or "").strip(),
+            "suc_chua": int(r["suc_chua"]),
+            "dang_su_dung": bool(r["dang_su_dung"]),
         }
         for r in active_rooms
     ]
@@ -309,8 +320,8 @@ def run_exam_schedule(
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
 
     return {
-        "ky_thi_id": int(exam.id),
-        "ma_ky_thi": str(exam.ma_ky_thi),
+        "ky_thi_id": int(exam_row["id"]),
+        "ma_ky_thi": ma_ky_thi,
         "algorithm": algo,
         "total_courses": G.number_of_nodes(),
         "total_edges": G.number_of_edges(),
