@@ -18,6 +18,16 @@ from typing import Iterator
 from sqlalchemy.orm import Session
 
 
+from backend.services.import_service import (
+    DangKyThiImportRow,
+    ImportParseResult,
+    ImportRowError,
+    ImportValidationError,
+    parse_import_bytes,
+    parse_upload_file,
+)
+
+
 @contextmanager
 def transactional_scope(db: Session) -> Iterator[Session]:
     """Thực thi khối nghiệp vụ trong một giao dịch ACID nguyên tử (commit hoặc rollback toàn bộ)."""
@@ -36,8 +46,14 @@ from .scheduler_service import (
 )
 
 __all__ = [
-    "transactional_scope",
-    "fetch_conflict_graph_nodes",
-    "fetch_conflict_graph_edges",
+    "DangKyThiImportRow",
+    "ImportParseResult",
+    "ImportRowError",
+    "ImportValidationError",
     "build_conflict_graph_from_db",
+    "fetch_conflict_graph_edges",
+    "fetch_conflict_graph_nodes",
+    "parse_import_bytes",
+    "parse_upload_file",
+    "transactional_scope",
 ]
