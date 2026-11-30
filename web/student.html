@@ -1,17 +1,46 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="overflow-x-clip">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cổng sinh viên — Lịch thi cá nhân (HTTPS)</title>
+  <meta name="description" content="Cổng thông tin lịch thi cá nhân và phiếu dự thi dành cho sinh viên trên hệ thống HTTPS." />
+  <title>Cổng sinh viên: Lịch thi cá nhân (HTTPS)</title>
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
   <!-- Tailwind CSS CDN theo 07. Technology stack.md -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/css/layout.css" />
+  <style>
+    /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: none · nav: header-single · footer: none */
+    /* Hallmark · pre-emit critique: P4 H5 E5 S5 R5 V4 · weakest: R, nested bordered cards and middle-dot strings cluttered both columns; flattened containment and structured metadata rows */
+    h1, h2, h3 {
+      text-wrap: balance;
+    }
+    button {
+      white-space: nowrap;
+    }
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--https-focus-ring);
+      outline-offset: 2px;
+    }
+    button:active {
+      transform: translateY(0.5px);
+    }
+    button:disabled {
+      background-color: var(--https-surface-subtle);
+      color: var(--https-muted);
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button:active {
+        transform: none;
+      }
+    }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col">
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col overflow-x-clip">
 
-  <!-- 1. TOP HEADER CỔNG SINH VIÊN (KHỚP 100% ẢNH MẪU) -->
+  <!-- 1. TOP HEADER CỔNG SINH VIÊN -->
   <header id="student-header" class="bg-white border-b border-slate-200 px-8 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-20 no-print">
     <div class="flex items-center gap-3">
       <div class="flex items-center gap-2.5 shrink-0">
@@ -25,120 +54,153 @@
     </div>
 
     <div class="flex items-center gap-3 flex-wrap">
-      <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">
-        JWT Role: sinh_vien • MSSV: 22110399 (Chống IDOR)
+      <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">
+        <span>JWT Role: sinh_vien</span>
+        <span class="h-3 w-px bg-slate-600" aria-hidden="true"></span>
+        <span>MSSV: 22110399 (Chống IDOR)</span>
       </span>
       <span class="text-sm font-semibold text-slate-800" id="student-user-display">
         Bùi Thiên Phúc (22110399)
       </span>
       <button type="button" onclick="handleLogout()"
-        class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-800 transition">
+        class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-slate-800 whitespace-nowrap transition">
         Đăng xuất
       </button>
     </div>
   </header>
 
-  <!-- 2. NỘI DUNG CHÍNH CỔNG SINH VIÊN (KHỚP 100% ẢNH MẪU) -->
+  <!-- 2. NỘI DUNG CHÍNH CỔNG SINH VIÊN -->
   <main id="student-main-content" class="flex-1 max-w-[1440px] w-full mx-auto px-8 py-5 space-y-5">
 
     <!-- Thanh Action Banner (UC12) -->
     <div class="bg-white px-6 py-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h2 class="text-sm font-bold text-slate-900">Lịch thi học kỳ 1 (Năm học 2026 - 2027) • Đã đăng ký: 4 học phần</h2>
-        <p class="text-xs text-slate-500 mt-1">Cam kết từ thuật toán DSatur: 0% trùng ca thi • Các môn đã được phân vào 4 ca riêng biệt</p>
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm font-bold text-slate-900">Lịch thi học kỳ 1 (Năm học 2026 - 2027)</h2>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 text-xs font-semibold">Đã đăng ký: 4 học phần</span>
+        </div>
+        <p class="text-xs text-slate-600">Cam kết từ thuật toán DSatur: 0% trùng ca thi, các môn đã được phân vào 4 ca riêng biệt.</p>
       </div>
       <div class="flex items-center gap-2.5 no-print">
-        <button type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-slate-200/70 hover:bg-slate-200 text-xs font-semibold text-slate-800 transition">
+        <button type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-slate-200/70 hover:bg-slate-200 active:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-slate-800 whitespace-nowrap transition">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
           <span>Tải lịch thi CSV / Excel (UTF-8 BOM)</span>
         </button>
-        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white transition">
+        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 active:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-white whitespace-nowrap transition">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"></path><rect x="6" y="14" width="12" height="8" rx="1"></rect></svg>
           <span>In phiếu dự thi / Lưu PDF</span>
         </button>
       </div>
     </div>
 
-    <!-- Bố cục 2 cột đúng Ảnh mẫu: Danh sách 4 môn thi cá nhân (Trái) + Lịch Tuần FullCalendar (Phải) -->
+    <!-- Bố cục 2 cột: Danh sách 4 môn thi cá nhân (Trái) + Lịch Tuần (Phải) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
 
-      <!-- Cột trái (5/12): 4 Thẻ Môn thi Cá nhân -->
-      <section class="lg:col-span-5 bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-3.5">
-        <h3 class="text-sm font-bold text-slate-900">Danh sách môn thi cá nhân (Chỉ hiển thị môn của MSSV 22110399)</h3>
+      <!-- Cột trái (5/12): Danh sách phẳng 4 môn thi cá nhân (không lồng card) -->
+      <section class="lg:col-span-5 bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+        <h3 class="text-sm font-bold text-slate-900 pb-3 border-b border-slate-200">Danh sách môn thi cá nhân (MSSV 22110399)</h3>
 
-        <div class="p-4 rounded-xl bg-slate-100 border border-slate-200 text-xs space-y-1">
-          <div class="inline-flex items-center gap-1.5 text-slate-500"><span class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0" aria-hidden="true"></span><span>Ca 1 • Thứ Hai 15/12/2026 (07:30 - 09:00)</span></div>
-          <div class="font-bold text-slate-900 text-sm">IT002 - Cấu trúc Dữ liệu &amp; Giải thuật</div>
-          <div class="text-slate-700">Phòng thi: A101 • Thời lượng: 90 phút • Ghế: 14</div>
-        </div>
+        <ul class="divide-y divide-slate-200 flex-1">
+          <li class="py-3.5 text-xs space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">Ca 1</span>
+              <span class="text-slate-600 font-medium">Thứ Hai 15/12/2026 (07:30 - 09:00)</span>
+            </div>
+            <div class="font-bold text-slate-900 text-sm">IT002 - Cấu trúc Dữ liệu &amp; Giải thuật</div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700">
+              <span>Phòng thi: <strong class="font-semibold text-slate-900">A101</strong></span>
+              <span>Thời lượng: 90 phút</span>
+              <span>Ghế: 14</span>
+            </div>
+          </li>
 
-        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
-          <div class="inline-flex items-center gap-1.5 text-slate-500"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0" aria-hidden="true"></span><span>Ca 2 • Thứ Hai 15/12/2026 (09:30 - 11:00)</span></div>
-          <div class="font-bold text-slate-900 text-sm">IT001 - Lý thuyết Đồ thị (Graph Theory)</div>
-          <div class="text-slate-700">Phòng thi: A102 • Thời lượng: 90 phút • Ghế: 08</div>
-        </div>
+          <li class="py-3.5 text-xs space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center px-2 py-0.5 rounded bg-emerald-50 text-slate-600 font-semibold">Ca 2</span>
+              <span class="text-slate-600 font-medium">Thứ Hai 15/12/2026 (09:30 - 11:00)</span>
+            </div>
+            <div class="font-bold text-slate-900 text-sm">IT001 - Lý thuyết Đồ thị (Graph Theory)</div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700">
+              <span>Phòng thi: <strong class="font-semibold text-slate-900">A102</strong></span>
+              <span>Thời lượng: 90 phút</span>
+              <span>Ghế: 08</span>
+            </div>
+          </li>
 
-        <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1">
-          <div class="inline-flex items-center gap-1.5 text-slate-500"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true"></span><span>Ca 3 • Thứ Hai 15/12/2026 (13:30 - 15:00)</span></div>
-          <div class="font-bold text-slate-900 text-sm">IT008 - Toán Rời rạc &amp; Tổ hợp</div>
-          <div class="text-slate-700">Phòng thi: A101 • Thời lượng: 90 phút • Ghế: 22</div>
-        </div>
+          <li class="py-3.5 text-xs space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center px-2 py-0.5 rounded bg-amber-50 text-slate-600 font-semibold">Ca 3</span>
+              <span class="text-slate-600 font-medium">Thứ Hai 15/12/2026 (13:30 - 15:00)</span>
+            </div>
+            <div class="font-bold text-slate-900 text-sm">IT008 - Toán Rời rạc &amp; Tổ hợp</div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700">
+              <span>Phòng thi: <strong class="font-semibold text-slate-900">A101</strong></span>
+              <span>Thời lượng: 90 phút</span>
+              <span>Ghế: 22</span>
+            </div>
+          </li>
 
-        <div class="p-4 rounded-xl bg-slate-200/80 border border-slate-300 text-xs space-y-1">
-          <div class="inline-flex items-center gap-1.5 text-slate-600"><span class="w-2.5 h-2.5 rounded-full bg-violet-600 shrink-0" aria-hidden="true"></span><span>Ca 4 • Thứ Hai 15/12/2026 (15:30 - 17:00)</span></div>
-          <div class="font-bold text-slate-900 text-sm">IT003 - Hệ Quản trị CSDL PostgreSQL</div>
-          <div class="text-slate-700">Phòng thi: B201 • Thời lượng: 90 phút • Ghế: 05</div>
-        </div>
+          <li class="pt-3.5 text-xs space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-200/80 text-slate-600 font-semibold">Ca 4</span>
+              <span class="text-slate-600 font-medium">Thứ Hai 15/12/2026 (15:30 - 17:00)</span>
+            </div>
+            <div class="font-bold text-slate-900 text-sm">IT003 - Hệ Quản trị CSDL PostgreSQL</div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700">
+              <span>Phòng thi: <strong class="font-semibold text-slate-900">B201</strong></span>
+              <span>Thời lượng: 90 phút</span>
+              <span>Ghế: 05</span>
+            </div>
+          </li>
+        </ul>
       </section>
 
-      <!-- Cột phải (7/12): Lịch Tuần Cá nhân trên FullCalendar (Khớp lưới 4 ô màu của Ảnh mẫu) -->
+      <!-- Cột phải (7/12): Lịch Tuần Cá nhân trực tiếp trong #student-fullcalendar-shell (không lồng 3 tầng card) -->
       <section id="student-fullcalendar-shell" class="lg:col-span-7 bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col">
         <h3 class="text-sm font-bold text-slate-900 mb-4">Lịch tuần cá nhân (Tháng 12/2026)</h3>
-        <div class="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex items-center justify-center">
-          <div class="w-full grid grid-cols-5 border border-slate-200 bg-white rounded-lg overflow-hidden text-xs">
-            <!-- Hàng tiêu đề -->
-            <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
-            <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
-            <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
-            <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
-            <div class="h-10 border-b border-slate-200 bg-slate-50"></div>
+        <div class="flex-1 w-full grid grid-cols-5 border border-slate-200 bg-white rounded-lg overflow-hidden text-xs">
+          <!-- Hàng tiêu đề -->
+          <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
+          <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
+          <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
+          <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
+          <div class="h-10 border-b border-slate-200 bg-slate-50"></div>
 
-            <!-- Ca 1 -->
-            <div class="h-24 border-b border-r border-slate-200"></div>
-            <div class="h-24 border-b border-r border-slate-200 p-1.5">
-              <div class="w-full h-full rounded-md bg-blue-100 border-2 border-blue-500"></div>
-            </div>
-            <div class="h-24 border-b border-r border-slate-200"></div>
-            <div class="h-24 border-b border-r border-slate-200"></div>
-            <div class="h-24 border-b border-slate-200"></div>
-
-            <!-- Ca 2 -->
-            <div class="h-24 border-b border-r border-slate-200"></div>
-            <div class="h-24 border-b border-r border-slate-200 p-1.5">
-              <div class="w-full h-full rounded-md bg-emerald-100 border-2 border-emerald-500"></div>
-            </div>
-            <div class="h-24 border-b border-r border-slate-200"></div>
-            <div class="h-24 border-b border-r border-slate-200"></div>
-            <div class="h-24 border-b border-slate-200"></div>
-
-            <!-- Ca 3 -->
-            <div class="h-24 border-b border-r border-slate-200"></div>
-            <div class="h-24 border-b border-r border-slate-200 p-1.5">
-              <div class="w-full h-full rounded-md bg-amber-100 border-2 border-amber-500"></div>
-            </div>
-            <div class="h-24 border-b border-r border-slate-200"></div>
-            <div class="h-24 border-b border-r border-slate-200"></div>
-            <div class="h-24 border-b border-slate-200"></div>
-
-            <!-- Ca 4 -->
-            <div class="h-24 border-r border-slate-200"></div>
-            <div class="h-24 border-r border-slate-200 p-1.5">
-              <div class="w-full h-full rounded-md bg-purple-100 border-2 border-purple-500"></div>
-            </div>
-            <div class="h-24 border-r border-slate-200"></div>
-            <div class="h-24 border-r border-slate-200"></div>
-            <div class="h-24"></div>
+          <!-- Ca 1 -->
+          <div class="h-24 border-b border-r border-slate-200"></div>
+          <div class="h-24 border-b border-r border-slate-200 p-1.5">
+            <div class="w-full h-full rounded-md bg-blue-100 border-2 border-blue-500"></div>
           </div>
+          <div class="h-24 border-b border-r border-slate-200"></div>
+          <div class="h-24 border-b border-r border-slate-200"></div>
+          <div class="h-24 border-b border-slate-200"></div>
+
+          <!-- Ca 2 -->
+          <div class="h-24 border-b border-r border-slate-200"></div>
+          <div class="h-24 border-b border-r border-slate-200 p-1.5">
+            <div class="w-full h-full rounded-md bg-emerald-100 border-2 border-emerald-500"></div>
+          </div>
+          <div class="h-24 border-b border-r border-slate-200"></div>
+          <div class="h-24 border-b border-r border-slate-200"></div>
+          <div class="h-24 border-b border-slate-200"></div>
+
+          <!-- Ca 3 -->
+          <div class="h-24 border-b border-r border-slate-200"></div>
+          <div class="h-24 border-b border-r border-slate-200 p-1.5">
+            <div class="w-full h-full rounded-md bg-amber-100 border-2 border-amber-500"></div>
+          </div>
+          <div class="h-24 border-b border-r border-slate-200"></div>
+          <div class="h-24 border-b border-r border-slate-200"></div>
+          <div class="h-24 border-b border-slate-200"></div>
+
+          <!-- Ca 4 -->
+          <div class="h-24 border-r border-slate-200"></div>
+          <div class="h-24 border-r border-slate-200 p-1.5">
+            <div class="w-full h-full rounded-md bg-purple-100 border-2 border-purple-500"></div>
+          </div>
+          <div class="h-24 border-r border-slate-200"></div>
+          <div class="h-24 border-r border-slate-200"></div>
+          <div class="h-24"></div>
         </div>
       </section>
 
