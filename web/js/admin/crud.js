@@ -26,11 +26,11 @@ const CRUD_MODAL_IDS = [
 ];
 
 const CRUD_HEADINGS = {
-  ky_thi: "Quản lý dữ liệu đầu vào • Kỳ thi",
-  mon_hoc: "Quản lý dữ liệu đầu vào • Môn học",
-  sinh_vien: "Quản lý dữ liệu đầu vào • Sinh viên",
-  phong_thi: "Quản lý dữ liệu đầu vào • Phòng thi",
-  dang_ky_thi: "Quản lý dữ liệu đầu vào • Đăng ký thi",
+  ky_thi: "Quản lý dữ liệu đầu vào: Kỳ thi",
+  mon_hoc: "Quản lý dữ liệu đầu vào: Môn học",
+  sinh_vien: "Quản lý dữ liệu đầu vào: Sinh viên",
+  phong_thi: "Quản lý dữ liệu đầu vào: Phòng thi",
+  dang_ky_thi: "Quản lý dữ liệu đầu vào: Đăng ký thi",
 };
 
 function setInputLockedState(inputEl, locked) {
@@ -1494,7 +1494,7 @@ function renderImportPreview(result) {
   boxEl.classList.remove("hidden");
   if (result.ok) {
     const safeNote = result.neutralizedCount
-      ? ` • Đã vô hiệu hóa ${result.neutralizedCount} ô nghi ngờ Formula Injection`
+      ? `, đã vô hiệu hóa ${result.neutralizedCount} ô nghi ngờ Formula Injection`
       : "";
     summaryEl.textContent = `Kiểm tra hợp lệ: ${result.records.length}/${result.totalRows} dòng sẵn sàng nạp${safeNote}.`;
     summaryEl.className = "text-xs font-semibold text-emerald-700";
@@ -1512,12 +1512,12 @@ function renderImportPreview(result) {
       listEl.appendChild(liMore);
     }
   } else {
-    summaryEl.textContent = `Phát hiện ${result.errors.length} lỗi dữ liệu (Rollback — chưa ghi bản ghi nào):`;
+    summaryEl.textContent = `Phát hiện ${result.errors.length} lỗi dữ liệu (Rollback: chưa ghi bản ghi nào):`;
     summaryEl.className = "text-xs font-semibold text-red-700";
     result.errors.slice(0, 8).forEach((msg) => {
       const li = document.createElement("li");
       li.className = "text-red-600";
-      li.textContent = `• ${msg}`;
+      li.textContent = `- ${msg}`;
       listEl.appendChild(li);
     });
   }
