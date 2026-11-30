@@ -311,13 +311,83 @@ def test_python_multipart_upload_file_integration():
     assert res.records[0].suc_chua == 80
 
 
+def test_security_edge_cases_and_duplicate_email():
+    """Kiểm tra biên bảo mật: CSV chứa NUL, XML hỏng trong .xlsx, ZIP bomb, NaN/Inf & trùng email SV."""
+    import zipfile
+
+    from backend.services.import_service import (
+        MAX_XLSX_UNCOMPRESSED_BYTES,
+        _coerce_int_cell,
+        _coerce_string_cell,
+    )
+
+    # 1. CSV chứa ký tự NUL (\x00) bị chặn 400 (tránh crash PostgreSQL DataError)
+    _assert_import_error(
+        lambda: parse_import_bytes("sinh_vien", b"mssv,ho_ten\n2211\x0001,An\n", "nul.csv"),
+        400,
+        "nul",
+        "csv nul byte",
+    )
+
+    # 2. Tệp .xlsx là ZIP hợp lệ nhưng chứa XML hỏng -> trả 400 thay vì crash 500
+    bad_xml_buf = io.BytesIO()
+    with zipfile.ZipFile(bad_xml_buf, "w") as zf:
+        zf.writestr("[Content_Types].xml", "<<<BROKEN XML")
+        zf.writestr("xl/workbook.xml", "<<<BROKEN XML")
+    _assert_import_error(
+        lambda: parse_import_bytes("sinh_vien", bad_xml_buf.getvalue(), "bad_xml.xlsx"),
+        400,
+        "hỏng",
+        "xlsx malformed xml",
+    )
+
+    # 3. ZIP bomb .xlsx (nén nhỏ < 5MB nhưng giải nén > MAX_XLSX_UNCOMPRESSED_BYTES) -> trả 413
+    bomb_buf = io.BytesIO()
+    with zipfile.ZipFile(bomb_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("xl/worksheets/sheet1.xml", b"0" * (MAX_XLSX_UNCOMPRESSED_BYTES + 1024))
+    assert len(bomb_buf.getvalue()) < MAX_IMPORT_FILE_BYTES
+    _assert_import_error(
+        lambda: parse_import_bytes("sinh_vien", bomb_buf.getvalue(), "bomb.xlsx"),
+        413,
+        "giải nén",
+        "xlsx zip bomb",
+    )
+
+    # 4. Chặn float không hữu hạn (NaN/Inf) & chuỗi chứa NUL trong ép kiểu ô
+    for bad_val in (float("nan"), float("inf"), float("-inf"), "abc\x00def"):
+        for coerce_fn in (_coerce_string_cell, _coerce_int_cell):
+            raised = False
+            try:
+                coerce_fn(bad_val)
+            except ValueError:
+                raised = True
+            assert raised, f"Expected ValueError for {bad_val!r} in {coerce_fn.__name__}"
+
+    # 5. Phát hiện trùng email (không phân biệt hoa thường) trong cùng tệp sinh_vien
+    dup_email_csv = (
+        "mssv,ho_ten,email\n"
+        "22110001,Nguyễn Văn An,same@univ.edu.vn\n"
+        "22110002,Trần Thị Bình,SAME@univ.edu.vn\n"
+        "22110003,Lê Hoàng Cường,\n"
+        "22110004,Phạm Minh Dung,\n"
+    ).encode("utf-8")
+    res = parse_import_bytes("sinh_vien", dup_email_csv, "dup_email.csv")
+    assert not res.is_valid
+    assert res.valid_count == 3  # dòng 2, 4, 5 hợp lệ (email trống được phép lặp)
+    assert res.error_count == 1
+    assert res.errors[0].row_number == 3
+    assert "email" in res.errors[0].format_message().lower()
+    assert "dòng 2" in res.errors[0].format_message().lower()
+
+
 def main():
     test_csv_utf8_bom_all_entities_and_defaults()
     test_xlsx_excel_coercion_and_header_flexibility()
     test_file_and_header_validation_errors()
     test_row_level_validation_and_duplicate_key_detection()
     test_python_multipart_upload_file_integration()
-    print("[PASS] Tat ca 5 nhom kiem thu import_service_test.py (UC07) deu dat 100%.")
+    test_security_edge_cases_and_duplicate_email()
+    print("[PASS] Tat ca 6 nhom kiem thu import_service_test.py (UC07) deu dat 100%.")
 
 
 if __name__ == "__main__":
