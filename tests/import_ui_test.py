@@ -164,6 +164,8 @@ const sandbox = {
 
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync("web/js/admin/crud.js", "utf8"), sandbox);
+// Nạp 1 bản ghi sinh viên sẵn có trong bộ nhớ test để kiểm chứng cả nhánh thêm mới & cập nhật của CSV import
+vm.runInContext('studentRecords = [{ id: 1, mssv: "22110001", ho_ten: "Nguyễn Văn An", email: "an.nv@univ.edu.vn", lop_sinh_hoat: "22CNTT1" }];', sandbox);
 
 // 1. Open modal for sinh_vien updates schema guide
 sandbox.openImportModal("sinh_vien");
