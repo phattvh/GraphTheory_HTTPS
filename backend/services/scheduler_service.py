@@ -272,7 +272,26 @@ def execute_scheduling_pipeline(
     if G is None or G.number_of_nodes() == 0:
         raise SchedulingBusinessError("Đồ thị xung đột rỗng, chưa có môn thi để xếp lịch.")
 
-    if not rooms:
+    has_usable_room = False
+    if rooms:
+        for room in rooms:
+            if not isinstance(room, dict):
+                continue
+            if room.get("dang_su_dung", True) is False:
+                continue
+            code = str(room.get("ma_phong") or "").strip()
+            raw_cap = room.get("suc_chua")
+            if raw_cap is None:
+                raw_cap = room.get("capacity", 0)
+            try:
+                cap = int(raw_cap) if (raw_cap is not None and not isinstance(raw_cap, bool)) else 0
+            except (ValueError, TypeError):
+                cap = 0
+            if code and cap > 0:
+                has_usable_room = True
+                break
+
+    if not has_usable_room:
         raise SchedulingBusinessError(
             "Không có phòng thi nào đang ở trạng thái sử dụng (dang_su_dung=True)."
         )
@@ -332,13 +351,12 @@ def execute_scheduling_pipeline(
                 enriched["phong_thi_id"] = room_id_by_code[ma_phong]
             enriched_allocs.append(enriched)
 
-        used_in_shift = shift_data.get("used_rooms") or []
         shifts_list.append(
             {
                 "stt_ca": int(shift_id),
                 "total_courses": len({a.get("ma_mon") for a in enriched_allocs if a.get("ma_mon")}),
                 "total_students": sum(int(a.get("so_sinh_vien", 0)) for a in enriched_allocs),
-                "rooms_used": len(used_in_shift) if used_in_shift else len(enriched_allocs),
+                "rooms_used": len({a.get("ma_phong") for a in enriched_allocs if a.get("ma_phong")}),
                 "allocations": enriched_allocs,
             }
         )
