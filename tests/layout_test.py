@@ -153,6 +153,44 @@ def test_admin_pages_and_student_structure():
         assert marker in student_html, f"Thiếu thành phần khung Sinh viên trong student.html: {marker}"
     assert 'href="/login.html"' not in student_html
 
+    # Kiểm tra phân cấp tiêu đề tường minh h1 > h2 > h3 trên student.html (commit 930719c + fix)
+    import re as _re
+    h1_match = _re.search(r"#student-header\s+h1\s*\{[^}]*font-size:\s*([0-9.]+)rem", student_html)
+    h2_match = _re.search(r"#student-main-content\s+h2\s*\{[^}]*font-size:\s*([0-9.]+)rem", student_html)
+    h3_match = _re.search(r"#student-main-content\s+h3\s*\{[^}]*font-size:\s*([0-9.]+)rem", student_html)
+    assert h1_match and h2_match and h3_match, (
+        "student.html phải định nghĩa font-size rem tường minh cho #student-header h1, #student-main-content h2 và #student-main-content h3"
+    )
+    h1_rem, h2_rem, h3_rem = float(h1_match.group(1)), float(h2_match.group(1)), float(h3_match.group(1))
+    assert h1_rem > h2_rem > h3_rem, (
+        f"student.html phải giữ thứ bậc rõ ràng h1 > h2 > h3 (hiện tại: h1={h1_rem}rem, h2={h2_rem}rem, h3={h3_rem}rem)"
+    )
+
+    # Kiểm tra guard vai_tro === "admin" trước khi gọi API quản trị trong layout.js & crud.js
+    assert 'user.vai_tro !== "admin"' in layout_js, "layout.js phải chặn non-admin gọi loadSidebarRecentExams()"
+    assert "function hasAdminSessionForCrud" in crud_js and 'user.vai_tro === "admin"' in crud_js, (
+        "crud.js phải kiểm tra vai_tro === 'admin' trước khi tải API quản trị"
+    )
+
+    # Kiểm tra banner phản hồi #crud-feedback-banner không còn 'hidden flex' xung đột
+    assert 'id="crud-feedback-banner"' in index_html
+    banner_block = _re.search(r'id="crud-feedback-banner"[^>]*class="([^"]+)"', index_html)
+    assert banner_block, "Không tìm thấy class của #crud-feedback-banner"
+    banner_classes = banner_block.group(1).split()
+    assert "hidden" in banner_classes and "flex" not in banner_classes, (
+        f"#crud-feedback-banner không được đồng thời chứa 'hidden' và 'flex' khi ẩn: {banner_classes}"
+    )
+    assert 'banner.classList.remove("flex")' in crud_js and 'banner.classList.add("hidden")' in crud_js
+
+    # Kiểm tra auth.js reset toàn bộ node giao diện người dùng khi renderAuthenticatedUserUI(null)
+    for reset_marker in [
+        '"Chưa đăng nhập"',
+        '"Chưa xác thực"',
+        '"MSSV: --"',
+        '"Danh sách môn thi cá nhân"',
+    ]:
+        assert reset_marker in auth_js, f"auth.js thiếu reset UI khi user=null: {reset_marker}"
+
 
 def test_caddy_serves_all_pages_if_running():
     """Nếu container caddy:2-alpine đang chạy, kiểm tra truy cập 200 OK cho cả 4 trang Admin + Student + CSS/JS."""
@@ -228,8 +266,11 @@ const makeEl = (initialClasses = []) => ({
   textContent: "",
   value: "",
   readOnly: false,
+  disabled: false,
   focus: () => {},
   reset: () => {},
+  setAttribute: () => {},
+  removeAttribute: () => {},
   replaceChildren: () => {},
   appendChild: () => {},
 });
@@ -238,49 +279,76 @@ const elements = {
   "delete-confirm-modal": makeEl(["hidden"]),
   "delete-alert-title": makeEl(),
   "delete-alert-message": makeEl(),
+  "delete-alert-error": makeEl(["hidden"]),
   "btn-cancel-delete": makeEl(),
+  "btn-confirm-delete": makeEl(),
+  "crud-feedback-banner": makeEl(["hidden"]),
+  "crud-feedback-text": makeEl(),
   "course-crud-modal": makeEl(["hidden"]),
   "student-crud-modal": makeEl(["hidden"]),
   "exam-crud-modal": makeEl(["hidden"]),
   "import-data-modal": makeEl(["hidden"]),
 };
 
+const apiCalls = [];
 const sandbox = {
   document: {
     body: { classList: makeClassList() },
     getElementById: (id) => elements[id] || null,
     querySelectorAll: () => [],
     addEventListener: () => {},
+    createElement: () => makeEl(),
   },
   window: { location: { search: "" } },
   URLSearchParams,
+  apiFetch: async (endpoint, opts = {}) => {
+    apiCalls.push({ endpoint, method: opts.method || "GET", body: opts.body });
+    if ((opts.method || "GET") === "GET" && endpoint.startsWith("/mon-hoc")) {
+      return [{ id: 101, ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", thoi_luong_phut: 90, so_tin_chi: 3 }];
+    }
+    if ((opts.method || "GET") === "DELETE") {
+      return null;
+    }
+    return [];
+  },
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync("web/js/admin/crud.js", "utf8"), sandbox);
 
-// 1. Click Delete must open alert dialog and NOT delete immediately
-const beforeCount = vm.runInContext("courseRecords.length", sandbox);
-sandbox.deleteCourse("IT001");
-assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
-assert.ok(elements["delete-alert-message"].textContent.includes("IT001"));
-assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount);
+(async () => {
+  // 0. Mock arrays removed in Day 8: arrays start empty before API load
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), 0);
+  await sandbox.loadCrudEntity("mon_hoc");
+  const beforeCount = vm.runInContext("courseRecords.length", sandbox);
+  assert.strictEqual(beforeCount, 1);
 
-// 2. Cancelling alert must keep record untouched
-sandbox.closeDeleteAlert();
-assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
-assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount);
+  // 1. Click Delete must open alert dialog and NOT delete immediately
+  sandbox.deleteCourse("IT001");
+  assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
+  assert.ok(elements["delete-alert-message"].textContent.includes("IT001"));
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount);
 
-// 3. Confirming alert must delete the record and close dialog
-sandbox.deleteCourse("IT001");
-sandbox.confirmPendingDelete();
-assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
-assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount - 1);
+  // 2. Cancelling alert must keep record untouched
+  sandbox.closeDeleteAlert();
+  assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount);
 
-// 4. CSV export cell sanitizer blocks Formula Injection (=, +, -, @)
-assert.strictEqual(sandbox.sanitizeCsvCell("=SUM(A1:A2)"), `"'=SUM(A1:A2)"`);
-assert.strictEqual(sandbox.sanitizeCsvCell("+1+2"), `"'+1+2"`);
-assert.strictEqual(sandbox.sanitizeCsvCell("@cmd"), `"'@cmd"`);
-assert.strictEqual(sandbox.sanitizeCsvCell("IT002"), `"IT002"`);
+  // 3. Confirming alert must call DELETE /mon-hoc/101, remove record and close dialog
+  sandbox.deleteCourse("IT001");
+  await sandbox.confirmPendingDelete();
+  assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount - 1);
+  assert.ok(apiCalls.some((c) => c.method === "DELETE" && c.endpoint === "/mon-hoc/101"));
+
+  // 4. CSV export cell sanitizer blocks Formula Injection (=, +, -, @)
+  assert.strictEqual(sandbox.sanitizeCsvCell("=SUM(A1:A2)"), `"'=SUM(A1:A2)"`);
+  assert.strictEqual(sandbox.sanitizeCsvCell("+1+2"), `"'+1+2"`);
+  assert.strictEqual(sandbox.sanitizeCsvCell("@cmd"), `"'@cmd"`);
+  assert.strictEqual(sandbox.sanitizeCsvCell("IT002"), `"IT002"`);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
 """
     res = subprocess.run(
         ["node", "-e", script],
