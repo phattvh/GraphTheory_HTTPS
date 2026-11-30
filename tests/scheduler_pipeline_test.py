@@ -58,6 +58,7 @@ def test_fetch_active_rooms_filters_inactive_and_sorts() -> None:
 
         print(f"[PASS] Test 1: fetch_active_rooms trả {len(rooms)} phòng khả dụng, lọc phòng khóa & sắp xếp chuẩn.")
     finally:
+        db.rollback()
         db.query(PhongThi).filter(PhongThi.ma_phong == temp_room_code).delete()
         db.commit()
         db.close()
@@ -126,7 +127,19 @@ def test_pipeline_quality_gate_blocks_unallocated_when_overflow_disabled() -> No
         assert "Xếp lịch không hợp lệ" in str(exc)
     assert blocked, "Kỳ vọng SchedulingBusinessError khi tắt Room Splitting với môn 100 SV / phòng 60!"
 
-    print("[PASS] Test 3: Cổng kiểm duyệt Quality Gate chặn đúng khi tắt overflow và môn không đủ phòng.")
+    # Khi toàn bộ phòng đều dang_su_dung=False -> báo rõ không có phòng khả dụng ngay đầu pipeline
+    inactive_blocked = False
+    try:
+        execute_scheduling_pipeline(
+            G,
+            [{"id": 99, "ma_phong": "P_LOCK", "suc_chua": 200, "dang_su_dung": False}],
+        )
+    except SchedulingBusinessError as exc:
+        inactive_blocked = True
+        assert "dang_su_dung=True" in str(exc)
+    assert inactive_blocked, "Kỳ vọng SchedulingBusinessError ngay đầu pipeline khi không có phòng active!"
+
+    print("[PASS] Test 3: Cổng kiểm duyệt Quality Gate & kiểm tra phòng active chặn lỗi chuẩn xác.")
 
 
 def test_run_exam_schedule_live_db_enriched_ids() -> None:
@@ -225,6 +238,7 @@ def test_run_exam_schedule_error_handling() -> None:
 
         print("[PASS] Test 5: Các ngoại lệ ExamNotFoundError / SchedulingBusinessError / ValueError chuẩn xác 100%.")
     finally:
+        db.rollback()
         db.query(KyThi).filter(KyThi.ma_ky_thi == empty_exam_code).delete()
         db.commit()
         db.close()
