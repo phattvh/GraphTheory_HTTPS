@@ -39,11 +39,20 @@ def transactional_scope(db: Session) -> Iterator[Session]:
         raise
 
 
+from .scheduler_service import (
+    build_conflict_graph_from_db,
+    fetch_conflict_graph_edges,
+    fetch_conflict_graph_nodes,
+)
+
 __all__ = [
     "DangKyThiImportRow",
     "ImportParseResult",
     "ImportRowError",
     "ImportValidationError",
+    "build_conflict_graph_from_db",
+    "fetch_conflict_graph_edges",
+    "fetch_conflict_graph_nodes",
     "parse_import_bytes",
     "parse_upload_file",
     "transactional_scope",
