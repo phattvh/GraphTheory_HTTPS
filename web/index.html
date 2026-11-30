@@ -1,17 +1,44 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" class="overflow-x-clip">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Quản lý danh mục môn học, sinh viên, kỳ thi, phòng thi, đăng ký thi và nạp xuất dữ liệu Excel/CSV trên hệ thống HTTPS." />
     <title>HTTPS - Quản lý dữ liệu</title>
     <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
     <!-- Tailwind CSS CDN theo 07. Technology stack.md -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
     <link rel="stylesheet" href="/css/layout.css" />
+    <style>
+      /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: none · nav: top-drawer · footer: none */
+      /* Hallmark · pre-emit critique: P4 H5 E5 S4 R5 V4 · weakest: S, modal backdrops used blur glass and bordered shadows; replaced with solid scrims, shadow-only elevation, and H1->H2->H3 hierarchy */
+      h1, h2, h3 {
+        text-wrap: balance;
+      }
+      button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+        outline: 2px solid var(--https-focus-ring);
+        outline-offset: 2px;
+      }
+      button:active {
+        transform: translateY(0.5px);
+      }
+      button:disabled, input:disabled, select:disabled {
+        background-color: var(--https-surface-subtle);
+        color: var(--https-muted);
+        opacity: 0.65;
+        cursor: not-allowed;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button:active {
+          transform: none;
+        }
+      }
+    </style>
   </head>
   <body
     data-admin-page="crud"
-    class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col"
+    class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col overflow-x-clip"
   >
     <div id="admin-layout-shell" class="flex-1 flex flex-col min-h-screen">
       <!-- Header 2 tầng & Right Collapsible Drawer được render dùng chung bởi web/js/admin/layout.js -->
@@ -23,28 +50,29 @@
       >
         <!-- MÀN HÌNH FIGMA 02: QUẢN LÝ DỮ LIỆU & IMPORT CSV/EXCEL (UC02 - UC07) -->
         <section id="tab-crud" class="admin-tab-section space-y-5">
+          <h1 class="sr-only">Quản lý dữ liệu thi học phần - HTTPS</h1>
           <div class="w-full space-y-6">
             <div
               id="crud-panel-mon_hoc"
               class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3
+                <h2
                   id="course-count-label"
                   class="text-sm font-bold text-slate-900"
                 >
                   Danh sách học phần
-                </h3>
+                </h2>
                 <div class="flex flex-wrap items-center gap-2">
                   <div
-                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs"
+                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600"
                   >
                     <input
                       id="course-search-input"
                       type="text"
                       oninput="renderCourseTable()"
                       placeholder="Tìm mã môn, tên môn học..."
-                      class="bg-transparent border-none outline-none text-slate-800 placeholder-slate-400 w-full"
+                      class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
                     />
                     <svg
                       class="w-3.5 h-3.5 text-slate-400 shrink-0"
@@ -122,22 +150,22 @@
               class="hidden bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3
+                <h2
                   id="student-count-label"
                   class="text-sm font-bold text-slate-900"
                 >
                   Danh sách sinh viên
-                </h3>
+                </h2>
                 <div class="flex flex-wrap items-center gap-2">
                   <div
-                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs"
+                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600"
                   >
                     <input
                       id="student-search-input"
                       type="text"
                       oninput="renderStudentTable()"
                       placeholder="Tìm MSSV, họ tên, email, lớp..."
-                      class="bg-transparent border-none outline-none text-slate-800 placeholder-slate-400 w-full"
+                      class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
                     />
                     <svg
                       class="w-3.5 h-3.5 text-slate-400 shrink-0"
@@ -214,22 +242,22 @@
               class="hidden bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3
+                <h2
                   id="exam-count-label"
                   class="text-sm font-bold text-slate-900"
                 >
                   Danh sách kỳ thi
-                </h3>
+                </h2>
                 <div class="flex flex-wrap items-center gap-2">
                   <div
-                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs"
+                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600"
                   >
                     <input
                       id="exam-search-input"
                       type="text"
                       oninput="renderExamTable()"
                       placeholder="Tìm mã kỳ thi, tên kỳ thi, trạng thái..."
-                      class="bg-transparent border-none outline-none text-slate-800 placeholder-slate-400 w-full"
+                      class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
                     />
                     <svg
                       class="w-3.5 h-3.5 text-slate-400 shrink-0"
@@ -307,22 +335,22 @@
               class="hidden bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3
+                <h2
                   id="room-count-label"
                   class="text-sm font-bold text-slate-900"
                 >
                   Danh sách phòng thi
-                </h3>
+                </h2>
                 <div class="flex flex-wrap items-center gap-2">
                   <div
-                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs"
+                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600"
                   >
                     <input
                       id="room-search-input"
                       type="text"
                       oninput="renderRoomTable()"
                       placeholder="Tìm mã phòng, tên phòng, tòa nhà..."
-                      class="bg-transparent border-none outline-none text-slate-800 placeholder-slate-400 w-full"
+                      class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
                     />
                     <svg
                       class="w-3.5 h-3.5 text-slate-400 shrink-0"
@@ -399,30 +427,30 @@
               class="hidden bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3
+                <h2
                   id="registration-count-label"
                   class="text-sm font-bold text-slate-900"
                 >
                   Danh sách đăng ký dự thi
-                </h3>
+                </h2>
                 <div class="flex flex-wrap items-center gap-2">
                   <select
                     id="registration-course-filter"
                     aria-label="Lọc danh sách đăng ký theo môn học"
                     onchange="renderRegistrationTable()"
-                    class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:outline-none focus:border-blue-500"
+                    class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                   >
                     <option value="ALL">Tất cả môn học</option>
                   </select>
                   <div
-                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-60 text-xs"
+                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-60 text-xs focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600"
                   >
                     <input
                       id="registration-search-input"
                       type="text"
                       oninput="renderRegistrationTable()"
                       placeholder="Tìm MSSV, họ tên SV, mã môn, tên môn..."
-                      class="bg-transparent border-none outline-none text-slate-800 placeholder-slate-400 w-full"
+                      class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
                     />
                     <svg
                       class="w-3.5 h-3.5 text-slate-400 shrink-0"
@@ -505,10 +533,10 @@
         aria-modal="true"
         aria-labelledby="course-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'course-crud-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
@@ -557,7 +585,7 @@
                 type="text"
                 placeholder="VD: IT009"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -572,7 +600,7 @@
                 type="text"
                 placeholder="Nhập tên học phần / môn thi"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -590,7 +618,7 @@
                   max="300"
                   value="90"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -606,7 +634,7 @@
                   max="10"
                   value="3"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
             </div>
@@ -645,10 +673,10 @@
         aria-modal="true"
         aria-labelledby="student-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'student-crud-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
@@ -698,7 +726,7 @@
                   type="text"
                   placeholder="VD: 22110005"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -711,7 +739,7 @@
                   id="sv-form-lop"
                   type="text"
                   placeholder="VD: 22CNTT1"
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
             </div>
@@ -727,7 +755,7 @@
                 type="text"
                 placeholder="Nhập họ và tên sinh viên"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -741,7 +769,7 @@
                 id="sv-form-email"
                 type="email"
                 placeholder="VD: sv@univ.edu.vn"
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -779,10 +807,10 @@
         aria-modal="true"
         aria-labelledby="exam-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'exam-crud-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
@@ -828,7 +856,7 @@
                 type="text"
                 placeholder="VD: KTHK2_2026"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -843,7 +871,7 @@
                 type="text"
                 placeholder="Nhập tên kỳ thi"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -858,7 +886,7 @@
                   id="exam-form-start"
                   type="date"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -871,7 +899,7 @@
                   id="exam-form-end"
                   type="date"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
             </div>
@@ -890,7 +918,7 @@
                   max="10"
                   value="4"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -901,7 +929,7 @@
                 >
                 <select
                   id="exam-form-status"
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 >
                   <option value="khoi_tao">Khởi tạo</option>
                   <option value="da_xep_lich">Đã xếp lịch</option>
@@ -944,10 +972,10 @@
         aria-modal="true"
         aria-labelledby="room-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'room-crud-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
@@ -994,7 +1022,7 @@
                   type="text"
                   placeholder="VD: A103"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -1010,7 +1038,7 @@
                   max="10000"
                   value="60"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
             </div>
@@ -1026,7 +1054,7 @@
                 type="text"
                 placeholder="VD: Phòng thi A103"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -1041,7 +1069,7 @@
                   id="room-form-building"
                   type="text"
                   placeholder="VD: Nhà A"
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -1052,7 +1080,7 @@
                 >
                 <select
                   id="room-form-active"
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 >
                   <option value="true">Đang sử dụng</option>
                   <option value="false">Tạm bảo trì</option>
@@ -1094,10 +1122,10 @@
         aria-modal="true"
         aria-labelledby="registration-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'registration-crud-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
@@ -1144,7 +1172,7 @@
               <select
                 id="reg-form-ky-thi"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               ></select>
             </div>
 
@@ -1157,7 +1185,7 @@
               <select
                 id="reg-form-ma-mon"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               ></select>
             </div>
 
@@ -1170,7 +1198,7 @@
               <select
                 id="reg-form-mssv"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               ></select>
             </div>
 
@@ -1208,10 +1236,10 @@
         aria-modal="true"
         aria-labelledby="import-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'import-data-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
@@ -1342,8 +1370,8 @@
                 </svg>
                 <span>Nhấn để chọn hoặc kéo thả file .xlsx / .csv vào đây</span>
               </div>
-              <div class="text-[11px] text-slate-500">
-                sinh_vien.xlsx • mon_hoc.csv • dang_ky_thi.xlsx (Tối đa 5MB)
+              <div class="text-[11px] text-slate-600">
+                sinh_vien.xlsx, mon_hoc.csv, dang_ky_thi.xlsx (Tối đa 5MB)
               </div>
               <p
                 id="import-selected-file"
@@ -1442,10 +1470,10 @@
         aria-labelledby="delete-alert-title"
         aria-describedby="delete-alert-message"
         onclick="handleCrudModalBackdropClick(event, 'delete-confirm-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div class="p-6 flex items-start gap-4">
             <div
@@ -1513,5 +1541,6 @@
     <script src="/js/core/api.js"></script>
     <script src="/js/admin/layout.js"></script>
     <script src="/js/admin/crud.js"></script>
+    <script src="/js/core/motion.js" defer></script>
   </body>
 </html>

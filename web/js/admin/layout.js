@@ -160,7 +160,7 @@ function initAdminShell(activePage) {
           <a href="/index.html" class="flex items-center gap-2.5 shrink-0">
             <img src="/assets/logo.svg" alt="HTTPS Logo" width="59" height="28" class="h-7 w-[59px] shrink-0 object-contain" />
             <span class="h-5 w-[1.5px] rounded-full bg-slate-300 shrink-0" aria-hidden="true"></span>
-            <h1 class="https-brand-wordmark text-lg">HTTPS</h1>
+            <span class="https-brand-wordmark text-lg">HTTPS</span>
           </a>
         </div>
 
@@ -179,10 +179,10 @@ function initAdminShell(activePage) {
     </header>
 
     <div id="right-drawer-backdrop" onclick="closeRightDrawer()"
-      class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-40 hidden transition-opacity no-print"></div>
+      class="fixed inset-0 bg-slate-900/50 z-40 hidden transition-opacity no-print"></div>
 
     <aside id="admin-sidebar" aria-label="Collapsible Sidebar Menu"
-      class="fixed top-0 left-0 h-full w-80 bg-white border-r border-slate-200 z-50 transform -translate-x-full transition-transform duration-200 ease-in-out flex flex-col justify-between shadow-2xl no-print">
+      class="fixed top-0 left-0 h-full w-80 bg-white border-r border-slate-200 z-50 transform -translate-x-full transition-transform duration-200 ease-in-out flex flex-col justify-between shadow-lg no-print">
       <div class="p-5 overflow-y-auto space-y-5">
         <div class="flex items-center justify-between pb-4 border-b border-slate-200">
           <div class="flex items-center gap-2.5">
@@ -190,29 +190,28 @@ function initAdminShell(activePage) {
             <span class="h-5 w-[1.5px] rounded-full bg-slate-300 shrink-0" aria-hidden="true"></span>
             <div>
               <div class="https-brand-wordmark text-sm">HTTPS</div>
-              <div class="text-xs text-slate-500 mt-0.5">Admin: Phòng Đào Tạo</div>
+              <div class="text-xs text-slate-600 mt-0.5">Admin: Phòng Đào Tạo</div>
             </div>
           </div>
           <button id="btn-close-right-drawer" type="button" onclick="closeRightDrawer()"
             aria-label="Đóng menu"
-            class="w-8 h-8 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border-2 border-blue-600 flex items-center justify-center transition"
+            class="w-8 h-8 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition"
             title="Đóng menu (Esc)">${renderLucideIcon("x", "w-4 h-4")}</button>
         </div>
 
         <div class="space-y-1.5">
-          <div class="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Các phân hệ chức năng</div>
+          <div class="px-2 text-xs font-semibold text-slate-600">Các phân hệ chức năng</div>
           ${drawerLinks}
         </div>
 
         <div class="pt-4 border-t border-slate-200 space-y-2">
-          <div class="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Danh sách Kỳ thi gần đây</div>
+          <div class="px-2 text-xs font-semibold text-slate-600">Danh sách kỳ thi gần đây</div>
           <div class="space-y-1 text-xs">
-            <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 text-slate-900 font-semibold">
-              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-100 text-slate-900 font-semibold">
               <span>Thi Cuối Kỳ HK1 (2026 - 2027)</span>
+              <span class="text-[11px] font-medium text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">Hiện tại</span>
             </div>
-            <div class="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-50">
-              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50">
               <span>Thi Cuối Kỳ HK2 (2025 - 2026)</span>
             </div>
           </div>

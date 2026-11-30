@@ -26,11 +26,11 @@ const CRUD_MODAL_IDS = [
 ];
 
 const CRUD_HEADINGS = {
-  ky_thi: "Quản lý dữ liệu đầu vào • Kỳ thi",
-  mon_hoc: "Quản lý dữ liệu đầu vào • Môn học",
-  sinh_vien: "Quản lý dữ liệu đầu vào • Sinh viên",
-  phong_thi: "Quản lý dữ liệu đầu vào • Phòng thi",
-  dang_ky_thi: "Quản lý dữ liệu đầu vào • Đăng ký thi",
+  ky_thi: "Quản lý dữ liệu đầu vào: Kỳ thi",
+  mon_hoc: "Quản lý dữ liệu đầu vào: Môn học",
+  sinh_vien: "Quản lý dữ liệu đầu vào: Sinh viên",
+  phong_thi: "Quản lý dữ liệu đầu vào: Phòng thi",
+  dang_ky_thi: "Quản lý dữ liệu đầu vào: Đăng ký thi",
 };
 
 function setInputLockedState(inputEl, locked) {
@@ -47,6 +47,13 @@ function openCrudModal(modalId, focusInputId) {
   if (!modal) return;
   modal.classList.remove("hidden");
   document.body.classList.add("overflow-hidden");
+  if (
+    typeof window !== "undefined" &&
+    window.httpsMotion &&
+    typeof window.httpsMotion.animateModalOpen === "function"
+  ) {
+    window.httpsMotion.animateModalOpen(modal);
+  }
   if (focusInputId) {
     const focusEl = document.getElementById(focusInputId);
     if (focusEl && typeof focusEl.focus === "function") {
@@ -58,6 +65,13 @@ function openCrudModal(modalId, focusInputId) {
 function closeCrudModal(modalId) {
   const modal = document.getElementById(modalId);
   if (!modal) return;
+  if (
+    typeof window !== "undefined" &&
+    window.httpsMotion &&
+    typeof window.httpsMotion.killModalTweens === "function"
+  ) {
+    window.httpsMotion.killModalTweens(modal);
+  }
   modal.classList.add("hidden");
   const anyOpen = CRUD_MODAL_IDS.some((id) => {
     const el = document.getElementById(id);
@@ -79,7 +93,16 @@ function closeAllCrudModals() {
   parsedImportPreview = null;
   CRUD_MODAL_IDS.forEach((id) => {
     const el = document.getElementById(id);
-    if (el) el.classList.add("hidden");
+    if (el) {
+      if (
+        typeof window !== "undefined" &&
+        window.httpsMotion &&
+        typeof window.httpsMotion.killModalTweens === "function"
+      ) {
+        window.httpsMotion.killModalTweens(el);
+      }
+      el.classList.add("hidden");
+    }
   });
   document.body.classList.remove("overflow-hidden");
 }
@@ -122,9 +145,15 @@ function handleCrudModalBackdropClick(event, modalId) {
 function switchCrudEntity(entity) {
   const validEntity = CRUD_HEADINGS[entity] ? entity : "mon_hoc";
   activeCrudEntity = validEntity;
+  let activePanel = null;
   Object.keys(CRUD_HEADINGS).forEach((key) => {
     const el = document.getElementById(`crud-panel-${key}`);
-    if (el) el.classList.toggle("hidden", key !== validEntity);
+    if (el) {
+      el.classList.toggle("hidden", key !== validEntity);
+      if (key === validEntity) {
+        activePanel = el;
+      }
+    }
   });
 
   const headingEl = document.getElementById("crud-active-heading");
@@ -148,6 +177,15 @@ function switchCrudEntity(entity) {
     renderRoomTable();
   } else if (validEntity === "dang_ky_thi") {
     renderRegistrationTable();
+  }
+
+  if (
+    activePanel &&
+    typeof window !== "undefined" &&
+    window.httpsMotion &&
+    typeof window.httpsMotion.animatePanelSwitch === "function"
+  ) {
+    window.httpsMotion.animatePanelSwitch(activePanel);
   }
 }
 
@@ -1494,7 +1532,7 @@ function renderImportPreview(result) {
   boxEl.classList.remove("hidden");
   if (result.ok) {
     const safeNote = result.neutralizedCount
-      ? ` • Đã vô hiệu hóa ${result.neutralizedCount} ô nghi ngờ Formula Injection`
+      ? `, đã vô hiệu hóa ${result.neutralizedCount} ô nghi ngờ Formula Injection`
       : "";
     summaryEl.textContent = `Kiểm tra hợp lệ: ${result.records.length}/${result.totalRows} dòng sẵn sàng nạp${safeNote}.`;
     summaryEl.className = "text-xs font-semibold text-emerald-700";
@@ -1512,12 +1550,12 @@ function renderImportPreview(result) {
       listEl.appendChild(liMore);
     }
   } else {
-    summaryEl.textContent = `Phát hiện ${result.errors.length} lỗi dữ liệu (Rollback — chưa ghi bản ghi nào):`;
+    summaryEl.textContent = `Phát hiện ${result.errors.length} lỗi dữ liệu (Rollback: chưa ghi bản ghi nào):`;
     summaryEl.className = "text-xs font-semibold text-red-700";
     result.errors.slice(0, 8).forEach((msg) => {
       const li = document.createElement("li");
       li.className = "text-red-600";
-      li.textContent = `• ${msg}`;
+      li.textContent = `- ${msg}`;
       listEl.appendChild(li);
     });
   }
