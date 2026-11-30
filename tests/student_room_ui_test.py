@@ -111,6 +111,10 @@ def test_crud_js_logic_structure():
     assert "innerHTML" not in js, "web/js/admin/crud.js không được dùng innerHTML để tránh XSS"
 
     for token in [
+        "CRUD_API_ENDPOINTS",
+        "async function loadCrudEntity",
+        "async function loadAllCrudEntities",
+        "apiFetch(",
         "function switchCrudEntity",
         "studentRecords",
         "roomRecords",
@@ -144,6 +148,16 @@ def test_crud_js_logic_structure():
         "function confirmPendingDelete",
     ]:
         assert token in js, f"Thiếu thành phần bắt buộc trong crud.js: {token}"
+
+    # Ngày 8 TV5: đã gỡ mảng dữ liệu mock cứng khỏi crud.js
+    for empty_init in [
+        "let studentRecords = [];",
+        "let examRecords = [];",
+        "let courseRecords = [];",
+        "let roomRecords = [];",
+        "let registrationRecords = [];",
+    ]:
+        assert empty_init in js, f"Ngày 8 yêu cầu gỡ mảng mock cứng, phải khởi tạo rỗng: {empty_init}"
 
 
 def test_no_removed_ui_artifacts():
@@ -197,9 +211,12 @@ const makeEl = (tag = "div", initialClasses = []) => {
     value: "",
     type: "",
     readOnly: false,
+    disabled: false,
     children: [],
     focus: () => {},
     reset: () => {},
+    setAttribute: () => {},
+    removeAttribute: () => {},
     replaceChildren: (...nodes) => { el.children = nodes; },
     appendChild: (node) => { el.children.push(node); return node; },
     append: (...nodes) => { el.children.push(...nodes); },
@@ -208,16 +225,32 @@ const makeEl = (tag = "div", initialClasses = []) => {
 };
 
 const elements = {
+  "crud-feedback-banner":  makeEl("div", ["hidden"]),
+  "crud-feedback-text":    makeEl("span"),
   "delete-confirm-modal":  makeEl("div", ["hidden"]),
   "delete-alert-title":    makeEl("h3"),
   "delete-alert-message":  makeEl("p"),
+  "delete-alert-error":    makeEl("p", ["hidden"]),
   "btn-cancel-delete":     makeEl("button"),
+  "btn-confirm-delete":    makeEl("button"),
+  "course-crud-modal":     makeEl("div", ["hidden"]),
+  "course-crud-form":      makeEl("form"),
+  "course-modal-title":    makeEl("h3"),
+  "course-modal-submit":   makeEl("button"),
+  "course-table-body":     makeEl("tbody"),
+  "course-count-label":    makeEl("h2"),
+  "course-search-input":   makeEl("input"),
+  "course-form-ma":        makeEl("input"),
+  "course-form-ten":       makeEl("input"),
+  "course-form-duration":  makeEl("input"),
+  "course-form-credits":   makeEl("input"),
+  "course-form-error":     makeEl("p"),
   "student-crud-modal":    makeEl("div", ["hidden"]),
   "student-crud-form":     makeEl("form"),
   "student-modal-title":   makeEl("h3"),
   "student-modal-submit":  makeEl("button"),
   "student-table-body":    makeEl("tbody"),
-  "student-count-label":   makeEl("h3"),
+  "student-count-label":   makeEl("h2"),
   "student-search-input":  makeEl("input"),
   "sv-form-mssv":          makeEl("input"),
   "sv-form-hoten":         makeEl("input"),
@@ -229,7 +262,7 @@ const elements = {
   "room-modal-title":      makeEl("h3"),
   "room-modal-submit":     makeEl("button"),
   "room-table-body":       makeEl("tbody"),
-  "room-count-label":      makeEl("h3"),
+  "room-count-label":      makeEl("h2"),
   "room-search-input":     makeEl("input"),
   "room-form-ma":          makeEl("input"),
   "room-form-ten":         makeEl("input"),
@@ -237,15 +270,27 @@ const elements = {
   "room-form-building":    makeEl("input"),
   "room-form-active":      makeEl("select"),
   "room-form-error":       makeEl("p"),
-  "course-crud-modal":     makeEl("div", ["hidden"]),
   "exam-crud-modal":       makeEl("div", ["hidden"]),
+  "exam-crud-form":        makeEl("form"),
+  "exam-modal-title":      makeEl("h3"),
+  "exam-modal-submit":     makeEl("button"),
+  "exam-table-body":       makeEl("tbody"),
+  "exam-count-label":      makeEl("h2"),
+  "exam-search-input":     makeEl("input"),
+  "exam-form-ma":          makeEl("input"),
+  "exam-form-ten":         makeEl("input"),
+  "exam-form-start":       makeEl("input"),
+  "exam-form-end":         makeEl("input"),
+  "exam-form-shifts":      makeEl("input"),
+  "exam-form-status":      makeEl("select"),
+  "exam-form-error":       makeEl("p"),
   "import-data-modal":     makeEl("div", ["hidden"]),
   "registration-crud-modal": makeEl("div", ["hidden"]),
   "registration-crud-form":  makeEl("form"),
   "registration-modal-title": makeEl("h3"),
   "registration-modal-submit": makeEl("button"),
   "registration-table-body": makeEl("tbody"),
-  "registration-count-label": makeEl("h3"),
+  "registration-count-label": makeEl("h2"),
   "registration-course-filter": makeEl("select"),
   "registration-search-input": makeEl("input"),
   "reg-form-ky-thi":       makeEl("select"),
@@ -253,6 +298,36 @@ const elements = {
   "reg-form-mssv":         makeEl("select"),
   "registration-form-error": makeEl("p"),
 };
+
+// Mock DB phía server để kiểm chứng toàn bộ thao tác GET/POST/PUT/DELETE qua apiFetch()
+const mockDb = {
+  exams: [
+    { id: 1, ma_ky_thi: "KTHK1_2026", ten_ky_thi: "Thi Cuối Kỳ HK1 (2026 - 2027)", ngay_bat_dau: "2026-12-15", ngay_ket_thuc: "2026-12-22", so_ca_moi_ngay: 4, trang_thai: "cong_bo" },
+  ],
+  courses: [
+    { id: 10, ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", thoi_luong_phut: 90, so_tin_chi: 3 },
+    { id: 11, ma_mon: "IT005", ten_mon: "An toàn & Bảo mật", thoi_luong_phut: 90, so_tin_chi: 3 },
+    { id: 12, ma_mon: "IT006", ten_mon: "Trí tuệ Nhân tạo", thoi_luong_phut: 90, so_tin_chi: 3 },
+    { id: 13, ma_mon: "IT007", ten_mon: "Mạng Máy tính", thoi_luong_phut: 90, so_tin_chi: 3 },
+  ],
+  students: [
+    { id: 100, mssv: "22110399", ho_ten: "Bùi Thiên Phúc", email: "phuc.bt@univ.edu.vn", lop_sinh_hoat: "22CNTT1" },
+    { id: 101, mssv: "22110001", ho_ten: "Nguyễn Văn An", email: null, lop_sinh_hoat: null },
+  ],
+  rooms: [
+    { id: 200, ma_phong: "A101", ten_phong: "Phòng thi A101", suc_chua: 60, toa_nha: "Nhà A", dang_su_dung: true },
+    { id: 201, ma_phong: "B201", ten_phong: "Phòng thi B201", suc_chua: 45, toa_nha: "Nhà B", dang_su_dung: true },
+    { id: 202, ma_phong: "C302", ten_phong: "Phòng máy C302", suc_chua: 40, toa_nha: "Nhà C", dang_su_dung: false },
+  ],
+  registrations: [
+    { id: 301, ky_thi_id: 1, sinh_vien_id: 100, mon_hoc_id: 10, ma_ky_thi: "KTHK1_2026", ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", mssv: "22110399", ho_ten: "Bùi Thiên Phúc", lop_sinh_hoat: "22CNTT1" },
+    { id: 302, ky_thi_id: 1, sinh_vien_id: 101, mon_hoc_id: 10, ma_ky_thi: "KTHK1_2026", ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", mssv: "22110001", ho_ten: "Nguyễn Văn An", lop_sinh_hoat: null },
+    { id: 303, ky_thi_id: 1, sinh_vien_id: 100, mon_hoc_id: 11, ma_ky_thi: "KTHK1_2026", ma_mon: "IT005", ten_mon: "An toàn & Bảo mật", mssv: "22110399", ho_ten: "Bùi Thiên Phúc", lop_sinh_hoat: "22CNTT1" },
+  ],
+};
+let seqId = 1000;
+let blockNextDeleteWith409 = false;
+const apiLog = [];
 
 const sandbox = {
   document: {
@@ -265,170 +340,300 @@ const sandbox = {
   },
   window: { location: { search: "" } },
   URLSearchParams,
+  apiFetch: async (endpoint, opts = {}) => {
+    const method = (opts.method || "GET").toUpperCase();
+    const body = opts.body;
+    apiLog.push({ method, endpoint, body });
+
+    if (method === "GET") {
+      if (endpoint.startsWith("/ky-thi")) return [...mockDb.exams];
+      if (endpoint.startsWith("/mon-hoc")) return [...mockDb.courses];
+      if (endpoint.startsWith("/sinh-vien")) return [...mockDb.students];
+      if (endpoint.startsWith("/phong-thi")) return [...mockDb.rooms];
+      if (endpoint.startsWith("/dang-ky-thi")) return [...mockDb.registrations];
+    }
+
+    if (method === "POST") {
+      if (endpoint === "/mon-hoc") {
+        const created = { id: ++seqId, ...body };
+        mockDb.courses.unshift(created);
+        return created;
+      }
+      if (endpoint === "/sinh-vien") {
+        const created = { id: ++seqId, ...body };
+        mockDb.students.unshift(created);
+        return created;
+      }
+      if (endpoint === "/phong-thi") {
+        const created = { id: ++seqId, ...body };
+        mockDb.rooms.unshift(created);
+        return created;
+      }
+      if (endpoint === "/ky-thi") {
+        const created = { id: ++seqId, ...body };
+        mockDb.exams.unshift(created);
+        return created;
+      }
+      if (endpoint === "/dang-ky-thi") {
+        const ex = mockDb.exams.find((x) => x.id === body.ky_thi_id);
+        const co = mockDb.courses.find((x) => x.id === body.mon_hoc_id);
+        const st = mockDb.students.find((x) => x.id === body.sinh_vien_id);
+        const created = {
+          id: ++seqId,
+          ...body,
+          ma_ky_thi: ex.ma_ky_thi,
+          ma_mon: co.ma_mon,
+          ten_mon: co.ten_mon,
+          mssv: st.mssv,
+          ho_ten: st.ho_ten,
+          lop_sinh_hoat: st.lop_sinh_hoat,
+        };
+        mockDb.registrations.unshift(created);
+        return created;
+      }
+    }
+
+    if (method === "PUT") {
+      const id = Number(endpoint.split("/").pop());
+      if (endpoint.startsWith("/mon-hoc/")) {
+        assert.strictEqual("ma_mon" in body, false, "PUT /mon-hoc không được gửi ma_mon (extra=forbid)");
+        const item = mockDb.courses.find((x) => x.id === id);
+        Object.assign(item, body);
+        return { ...item };
+      }
+      if (endpoint.startsWith("/sinh-vien/")) {
+        assert.strictEqual("mssv" in body, false, "PUT /sinh-vien không được gửi mssv (extra=forbid)");
+        const item = mockDb.students.find((x) => x.id === id);
+        Object.assign(item, body);
+        return { ...item };
+      }
+      if (endpoint.startsWith("/phong-thi/")) {
+        assert.strictEqual("ma_phong" in body, false, "PUT /phong-thi không được gửi ma_phong (extra=forbid)");
+        const item = mockDb.rooms.find((x) => x.id === id);
+        Object.assign(item, body);
+        return { ...item };
+      }
+      if (endpoint.startsWith("/ky-thi/")) {
+        assert.strictEqual("ma_ky_thi" in body, false, "PUT /ky-thi không được gửi ma_ky_thi (extra=forbid)");
+        const item = mockDb.exams.find((x) => x.id === id);
+        Object.assign(item, body);
+        return { ...item };
+      }
+    }
+
+    if (method === "DELETE") {
+      if (blockNextDeleteWith409) {
+        blockNextDeleteWith409 = false;
+        const err = new Error("Không thể xóa phòng thi đang được sử dụng trong lịch thi.");
+        err.status = 409;
+        throw err;
+      }
+      const id = Number(endpoint.split("/").pop());
+      if (endpoint.startsWith("/mon-hoc/")) mockDb.courses = mockDb.courses.filter((x) => x.id !== id);
+      if (endpoint.startsWith("/sinh-vien/")) mockDb.students = mockDb.students.filter((x) => x.id !== id);
+      if (endpoint.startsWith("/phong-thi/")) mockDb.rooms = mockDb.rooms.filter((x) => x.id !== id);
+      if (endpoint.startsWith("/ky-thi/")) mockDb.exams = mockDb.exams.filter((x) => x.id !== id);
+      if (endpoint.startsWith("/dang-ky-thi/")) mockDb.registrations = mockDb.registrations.filter((x) => x.id !== id);
+      return null;
+    }
+
+    throw new Error(`Unexpected API call: ${method} ${endpoint}`);
+  },
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync("web/js/admin/crud.js", "utf8"), sandbox);
 
-// --- 1. SINH VIÊN (UC03): Thêm, Sửa, Tìm kiếm, Xóa có Alert ---
-const svBefore = vm.runInContext("studentRecords.length", sandbox);
-assert.ok(svBefore > 0, "Phải có dữ liệu sinh viên mock");
+(async () => {
+  // Trước khi nạp API, tất cả mảng đều rỗng (không còn mock cứng)
+  assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), 0);
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), 0);
+  assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), 0);
 
-sandbox.openStudentModal();
-assert.strictEqual(elements["student-crud-modal"].classList.contains("hidden"), false);
-elements["sv-form-mssv"].value = "22119999";
-elements["sv-form-hoten"].value = "Nguyễn Kiểm Thử";
-elements["sv-form-email"].value = "test@univ.edu.vn";
-elements["sv-form-lop"].value = "22CNTT9";
-sandbox.saveStudentForm({ preventDefault: () => {} });
-assert.strictEqual(elements["student-crud-modal"].classList.contains("hidden"), true);
-assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore + 1);
-assert.strictEqual(elements["student-table-body"].children.length, svBefore + 1);
+  await sandbox.loadAllCrudEntities();
+  assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), 2);
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), 4);
+  assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), 3);
 
-// Xóa sinh viên -> phải bật alert, huỷ giữ nguyên, xác nhận mới xóa
-sandbox.deleteStudent("22119999");
-assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
-assert.ok(elements["delete-alert-message"].textContent.includes("22119999"));
-assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore + 1);
-sandbox.closeDeleteAlert();
-assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
-assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore + 1);
-sandbox.deleteStudent("22119999");
-sandbox.confirmPendingDelete();
-assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore);
+  // --- 0. MÔN HỌC (UC04): Thêm, Sửa (PUT chuẩn schema), Xóa qua apiFetch ---
+  sandbox.openCourseModal();
+  elements["course-form-ma"].value = "IT900";
+  elements["course-form-ten"].value = "Đồ thị nâng cao";
+  elements["course-form-duration"].value = "120";
+  elements["course-form-credits"].value = "4";
+  await sandbox.saveCourseForm({ preventDefault: () => {} });
+  assert.strictEqual(elements["course-crud-modal"].classList.contains("hidden"), true);
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), 5);
+  sandbox.startEditCourse("IT900");
+  elements["course-form-ten"].value = "Đồ thị nâng cao v2";
+  await sandbox.saveCourseForm({ preventDefault: () => {} });
+  assert.strictEqual(vm.runInContext('courseRecords.find((c) => c.ma_mon === "IT900").ten_mon', sandbox), "Đồ thị nâng cao v2");
+  sandbox.deleteCourse("IT900");
+  await sandbox.confirmPendingDelete();
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), 4);
 
-// --- 2. PHÒNG THI (UC06): Render, Validate, Thêm, Sửa, Tìm kiếm, Xóa có Alert ---
-const roomBefore = vm.runInContext("roomRecords.length", sandbox);
-assert.ok(roomBefore >= 3, "Phải có dữ liệu phòng thi mock");
-sandbox.renderRoomTable();
-assert.strictEqual(elements["room-table-body"].children.length, roomBefore);
+  // --- 1. SINH VIÊN (UC03): Thêm, Sửa, Xử lý null email/lop, Xóa có Alert qua apiFetch ---
+  const svBefore = vm.runInContext("studentRecords.length", sandbox);
+  sandbox.openStudentModal();
+  assert.strictEqual(elements["student-crud-modal"].classList.contains("hidden"), false);
+  elements["sv-form-mssv"].value = "22119999";
+  elements["sv-form-hoten"].value = "Nguyễn Kiểm Thử";
+  elements["sv-form-email"].value = "test@univ.edu.vn";
+  elements["sv-form-lop"].value = "22CNTT9";
+  await sandbox.saveStudentForm({ preventDefault: () => {} });
+  assert.strictEqual(elements["student-crud-modal"].classList.contains("hidden"), true);
+  assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore + 1);
+  assert.strictEqual(elements["student-table-body"].children.length, svBefore + 1);
 
-// Validate sức chứa <= 0 phải bị chặn và giữ modal mở
-sandbox.openRoomModal();
-assert.strictEqual(elements["room-crud-modal"].classList.contains("hidden"), false);
-elements["room-form-ma"].value = "D401";
-elements["room-form-ten"].value = "Phòng thi D401";
-elements["room-form-capacity"].value = "0";
-elements["room-form-building"].value = "Nhà D";
-elements["room-form-active"].value = "true";
-sandbox.saveRoomForm({ preventDefault: () => {} });
-assert.strictEqual(elements["room-crud-modal"].classList.contains("hidden"), false);
-assert.ok(elements["room-form-error"].textContent.length > 0);
-assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), roomBefore);
+  sandbox.startEditStudent("22119999");
+  elements["sv-form-hoten"].value = "Nguyễn Kiểm Thử Đã Sửa";
+  await sandbox.saveStudentForm({ preventDefault: () => {} });
+  assert.strictEqual(vm.runInContext('studentRecords.find((s) => s.mssv === "22119999").ho_ten', sandbox), "Nguyễn Kiểm Thử Đã Sửa");
 
-// Thêm phòng hợp lệ -> lưu & đóng modal
-elements["room-form-capacity"].value = "80";
-sandbox.saveRoomForm({ preventDefault: () => {} });
-assert.strictEqual(elements["room-crud-modal"].classList.contains("hidden"), true);
-assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), roomBefore + 1);
+  // Xóa sinh viên -> phải bật alert, huỷ giữ nguyên, xác nhận mới xóa
+  sandbox.deleteStudent("22119999");
+  assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
+  assert.ok(elements["delete-alert-message"].textContent.includes("22119999"));
+  assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore + 1);
+  sandbox.closeDeleteAlert();
+  assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
+  assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore + 1);
+  sandbox.deleteStudent("22119999");
+  await sandbox.confirmPendingDelete();
+  assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore);
 
-// Sửa phòng -> khóa mã phòng, cập nhật sức chứa & trạng thái
-sandbox.startEditRoom("D401");
-assert.strictEqual(elements["room-crud-modal"].classList.contains("hidden"), false);
-assert.strictEqual(elements["room-form-ma"].readOnly, true);
-elements["room-form-capacity"].value = "90";
-elements["room-form-active"].value = "false";
-sandbox.saveRoomForm({ preventDefault: () => {} });
-const updatedRoom = vm.runInContext('roomRecords.find((r) => r.ma_phong === "D401")', sandbox);
-assert.strictEqual(updatedRoom.suc_chua, 90);
-assert.strictEqual(updatedRoom.dang_su_dung, false);
+  // --- 2. PHÒNG THI (UC06): Render, Validate, Thêm, Sửa, Tìm kiếm, Xóa 409 & 204 qua apiFetch ---
+  const roomBefore = vm.runInContext("roomRecords.length", sandbox);
+  sandbox.renderRoomTable();
+  assert.strictEqual(elements["room-table-body"].children.length, roomBefore);
 
-// Tìm kiếm phòng thi theo tòa nhà
-elements["room-search-input"].value = "Nhà D";
-sandbox.renderRoomTable();
-assert.strictEqual(elements["room-table-body"].children.length, 1);
-elements["room-search-input"].value = "";
+  // Validate sức chứa <= 0 phải bị chặn và giữ modal mở
+  sandbox.openRoomModal();
+  assert.strictEqual(elements["room-crud-modal"].classList.contains("hidden"), false);
+  elements["room-form-ma"].value = "D401";
+  elements["room-form-ten"].value = "Phòng thi D401";
+  elements["room-form-capacity"].value = "0";
+  elements["room-form-building"].value = "Nhà D";
+  elements["room-form-active"].value = "true";
+  await sandbox.saveRoomForm({ preventDefault: () => {} });
+  assert.strictEqual(elements["room-crud-modal"].classList.contains("hidden"), false);
+  assert.ok(elements["room-form-error"].textContent.length > 0);
+  assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), roomBefore);
 
-// Xóa phòng thi -> alert xác nhận
-sandbox.deleteRoom("D401");
-assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
-assert.ok(elements["delete-alert-message"].textContent.includes("D401"));
-assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), roomBefore + 1);
-sandbox.closeDeleteAlert();
-assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), roomBefore + 1);
-sandbox.deleteRoom("D401");
-sandbox.confirmPendingDelete();
-assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), roomBefore);
+  // Thêm phòng hợp lệ -> lưu qua POST /phong-thi & đóng modal
+  elements["room-form-capacity"].value = "80";
+  await sandbox.saveRoomForm({ preventDefault: () => {} });
+  assert.strictEqual(elements["room-crud-modal"].classList.contains("hidden"), true);
+  assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), roomBefore + 1);
 
-// --- 3. ĐĂNG KÝ THI (UC05): Lọc theo môn học, Thêm, Chống trùng lặp, Sửa, Xóa ---
-const regBefore = vm.runInContext("registrationRecords.length", sandbox);
-assert.ok(regBefore >= 5, "Phải có dữ liệu đăng ký thi mẫu");
-sandbox.renderRegistrationTable();
-assert.strictEqual(elements["registration-table-body"].children.length, regBefore);
+  // Sửa phòng -> khóa mã phòng, cập nhật qua PUT /phong-thi/{id}
+  sandbox.startEditRoom("D401");
+  assert.strictEqual(elements["room-crud-modal"].classList.contains("hidden"), false);
+  assert.strictEqual(elements["room-form-ma"].readOnly, true);
+  elements["room-form-capacity"].value = "90";
+  elements["room-form-active"].value = "false";
+  await sandbox.saveRoomForm({ preventDefault: () => {} });
+  const updatedRoom = vm.runInContext('roomRecords.find((r) => r.ma_phong === "D401")', sandbox);
+  assert.strictEqual(updatedRoom.suc_chua, 90);
+  assert.strictEqual(updatedRoom.dang_su_dung, false);
 
-// Lọc danh sách sinh viên đăng ký theo từng môn học (VD: IT001)
-elements["registration-course-filter"].value = "IT001";
-sandbox.renderRegistrationTable();
-const it001Count = vm.runInContext('registrationRecords.filter((r) => r.ma_mon === "IT001").length', sandbox);
-assert.strictEqual(elements["registration-table-body"].children.length, it001Count);
-assert.ok(!elements["registration-count-label"].textContent.includes("IT001"));
-const it001Option = elements["registration-course-filter"].children.find((o) => o.value === "IT001");
-assert.strictEqual(it001Option.textContent, "IT001 - Lý thuyết Đồ thị");
+  // Tìm kiếm phòng thi theo tòa nhà
+  elements["room-search-input"].value = "Nhà D";
+  sandbox.renderRoomTable();
+  assert.strictEqual(elements["room-table-body"].children.length, 1);
+  elements["room-search-input"].value = "";
 
-// Chuyển lại tất cả môn học
-elements["registration-course-filter"].value = "ALL";
-sandbox.renderRegistrationTable();
-assert.strictEqual(elements["registration-table-body"].children.length, regBefore);
+  // Xóa phòng thi bị 409 Conflict -> giữ modal mở và hiện lỗi rõ ràng
+  blockNextDeleteWith409 = true;
+  sandbox.deleteRoom("D401");
+  await sandbox.confirmPendingDelete();
+  assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
+  assert.ok(elements["delete-alert-error"].textContent.includes("đang được sử dụng"));
+  assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), roomBefore + 1);
 
-// Kiểm tra chặn đăng ký trùng (ma_ky_thi, ma_mon, mssv)
-sandbox.openRegistrationModal();
-assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), false);
-elements["reg-form-ky-thi"].value = "KTHK1_2026";
-elements["reg-form-ma-mon"].value = "IT001";
-elements["reg-form-mssv"].value = "22110399";
-sandbox.saveRegistrationForm({ preventDefault: () => {} });
-assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), false);
-assert.ok(elements["registration-form-error"].textContent.includes("đã đăng ký"));
-assert.strictEqual(vm.runInContext("registrationRecords.length", sandbox), regBefore);
+  // Xóa phòng thi thành công -> 204 & đóng modal
+  await sandbox.confirmPendingDelete();
+  assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
+  assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), roomBefore);
 
-// Thêm đăng ký mới hợp lệ
-elements["reg-form-ma-mon"].value = "IT006";
-elements["reg-form-mssv"].value = "22110399";
-sandbox.saveRegistrationForm({ preventDefault: () => {} });
-assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), true);
-assert.strictEqual(vm.runInContext("registrationRecords.length", sandbox), regBefore + 1);
+  // --- 3. ĐĂNG KÝ THI (UC05): Lọc theo môn học, Thêm, Chống trùng lặp, Sửa, Xóa qua apiFetch ---
+  const regBefore = vm.runInContext("registrationRecords.length", sandbox);
+  sandbox.renderRegistrationTable();
+  assert.strictEqual(elements["registration-table-body"].children.length, regBefore);
 
-// Sửa bản ghi đăng ký mới thêm
-const newRegId = vm.runInContext('registrationRecords.find((r) => r.ma_mon === "IT006" && r.mssv === "22110399").id', sandbox);
-sandbox.startEditRegistration(newRegId);
-assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), false);
-elements["reg-form-ma-mon"].value = "IT007";
-sandbox.saveRegistrationForm({ preventDefault: () => {} });
-assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), true);
-const editedReg = vm.runInContext(`registrationRecords.find((r) => r.id === ${newRegId})`, sandbox);
-assert.strictEqual(editedReg.ma_mon, "IT007");
+  elements["registration-course-filter"].value = "IT001";
+  sandbox.renderRegistrationTable();
+  const it001Count = vm.runInContext('registrationRecords.filter((r) => r.ma_mon === "IT001").length', sandbox);
+  assert.strictEqual(elements["registration-table-body"].children.length, it001Count);
+  assert.ok(!elements["registration-count-label"].textContent.includes("IT001"));
+  const it001Option = elements["registration-course-filter"].children.find((o) => o.value === "IT001");
+  assert.strictEqual(it001Option.textContent, "IT001 - Lý thuyết Đồ thị");
 
-// Xóa đăng ký -> bật alert xác nhận
-sandbox.deleteRegistration(newRegId);
-assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
-sandbox.closeDeleteAlert();
-assert.strictEqual(vm.runInContext("registrationRecords.length", sandbox), regBefore + 1);
-sandbox.deleteRegistration(newRegId);
-sandbox.confirmPendingDelete();
-assert.strictEqual(vm.runInContext("registrationRecords.length", sandbox), regBefore);
+  elements["registration-course-filter"].value = "ALL";
+  sandbox.renderRegistrationTable();
+  assert.strictEqual(elements["registration-table-body"].children.length, regBefore);
 
-// Kiểm tra trạng thái rỗng khi tìm kiếm ra 0 kết quả
-elements["registration-search-input"].value = "KHONG_TON_TAI_99999";
-sandbox.renderRegistrationTable();
-assert.strictEqual(elements["registration-table-body"].children.length, 1);
-const emptyTd = elements["registration-table-body"].children[0].children[0];
-assert.strictEqual(emptyTd.colSpan, 7);
-assert.ok(emptyTd.textContent.includes("Không có lượt đăng ký"));
-elements["registration-search-input"].value = "";
-sandbox.renderRegistrationTable();
+  // Chặn đăng ký trùng (ma_ky_thi, ma_mon, mssv)
+  sandbox.openRegistrationModal();
+  elements["reg-form-ky-thi"].value = "KTHK1_2026";
+  elements["reg-form-ma-mon"].value = "IT001";
+  elements["reg-form-mssv"].value = "22110399";
+  await sandbox.saveRegistrationForm({ preventDefault: () => {} });
+  assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), false);
+  assert.ok(elements["registration-form-error"].textContent.includes("đã đăng ký"));
+  assert.strictEqual(vm.runInContext("registrationRecords.length", sandbox), regBefore);
 
-// Kiểm tra closeAllCrudModals (phím Escape) reset editingRegistrationId
-sandbox.startEditRegistration(1);
-assert.strictEqual(vm.runInContext("editingRegistrationId", sandbox), 1);
-sandbox.closeAllCrudModals();
-assert.strictEqual(vm.runInContext("editingRegistrationId", sandbox), null);
+  // Thêm đăng ký mới hợp lệ qua POST /dang-ky-thi
+  elements["reg-form-ma-mon"].value = "IT006";
+  elements["reg-form-mssv"].value = "22110399";
+  await sandbox.saveRegistrationForm({ preventDefault: () => {} });
+  assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), true);
+  assert.strictEqual(vm.runInContext("registrationRecords.length", sandbox), regBefore + 1);
 
-// Kiểm tra startEditRegistration giữ option dự phòng nếu môn học đã bị xóa khỏi danh mục
-vm.runInContext('courseRecords = courseRecords.filter((c) => c.ma_mon !== "IT005")', sandbox);
-const orphanRegId = vm.runInContext('registrationRecords.find((r) => r.ma_mon === "IT005").id', sandbox);
-sandbox.startEditRegistration(orphanRegId);
-assert.strictEqual(elements["reg-form-ma-mon"].value, "IT005");
-assert.ok(elements["reg-form-ma-mon"].children.some((o) => o.value === "IT005" && o.textContent.includes("đã xóa")));
-sandbox.closeRegistrationModal();
+  // Sửa bản ghi đăng ký (POST bản mới trước rồi DELETE bản cũ)
+  const newRegId = vm.runInContext('registrationRecords.find((r) => r.ma_mon === "IT006" && r.mssv === "22110399").id', sandbox);
+  sandbox.startEditRegistration(newRegId);
+  elements["reg-form-ma-mon"].value = "IT007";
+  await sandbox.saveRegistrationForm({ preventDefault: () => {} });
+  assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), true);
+  const editedReg = vm.runInContext('registrationRecords.find((r) => r.ma_mon === "IT007" && r.mssv === "22110399")', sandbox);
+  assert.ok(editedReg, "Phải tồn tại bản ghi sau khi đổi môn sang IT007");
+
+  // Xóa đăng ký -> bật alert xác nhận
+  sandbox.deleteRegistration(editedReg.id);
+  assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
+  sandbox.closeDeleteAlert();
+  assert.strictEqual(vm.runInContext("registrationRecords.length", sandbox), regBefore + 1);
+  sandbox.deleteRegistration(editedReg.id);
+  await sandbox.confirmPendingDelete();
+  assert.strictEqual(vm.runInContext("registrationRecords.length", sandbox), regBefore);
+
+  // Trạng thái rỗng khi tìm kiếm ra 0 kết quả
+  elements["registration-search-input"].value = "KHONG_TON_TAI_99999";
+  sandbox.renderRegistrationTable();
+  assert.strictEqual(elements["registration-table-body"].children.length, 1);
+  const emptyTd = elements["registration-table-body"].children[0].children[0];
+  assert.strictEqual(emptyTd.colSpan, 7);
+  assert.ok(emptyTd.textContent.includes("Không có lượt đăng ký"));
+  elements["registration-search-input"].value = "";
+  sandbox.renderRegistrationTable();
+
+  // Kiểm tra closeAllCrudModals (phím Escape) reset editingRegistrationId
+  sandbox.startEditRegistration(301);
+  assert.strictEqual(vm.runInContext("editingRegistrationId", sandbox), 301);
+  sandbox.closeAllCrudModals();
+  assert.strictEqual(vm.runInContext("editingRegistrationId", sandbox), null);
+
+  // Kiểm tra startEditRegistration giữ option dự phòng nếu môn học đã bị xóa khỏi danh mục
+  vm.runInContext('courseRecords = courseRecords.filter((c) => c.ma_mon !== "IT005")', sandbox);
+  const orphanRegId = vm.runInContext('registrationRecords.find((r) => r.ma_mon === "IT005").id', sandbox);
+  sandbox.startEditRegistration(orphanRegId);
+  assert.strictEqual(elements["reg-form-ma-mon"].value, "IT005");
+  assert.ok(elements["reg-form-ma-mon"].children.some((o) => o.value === "IT005" && o.textContent.includes("đã xóa")));
+  sandbox.closeRegistrationModal();
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
 """
 
     res = subprocess.run(

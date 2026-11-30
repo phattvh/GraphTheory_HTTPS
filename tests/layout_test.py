@@ -228,8 +228,11 @@ const makeEl = (initialClasses = []) => ({
   textContent: "",
   value: "",
   readOnly: false,
+  disabled: false,
   focus: () => {},
   reset: () => {},
+  setAttribute: () => {},
+  removeAttribute: () => {},
   replaceChildren: () => {},
   appendChild: () => {},
 });
@@ -238,49 +241,76 @@ const elements = {
   "delete-confirm-modal": makeEl(["hidden"]),
   "delete-alert-title": makeEl(),
   "delete-alert-message": makeEl(),
+  "delete-alert-error": makeEl(["hidden"]),
   "btn-cancel-delete": makeEl(),
+  "btn-confirm-delete": makeEl(),
+  "crud-feedback-banner": makeEl(["hidden"]),
+  "crud-feedback-text": makeEl(),
   "course-crud-modal": makeEl(["hidden"]),
   "student-crud-modal": makeEl(["hidden"]),
   "exam-crud-modal": makeEl(["hidden"]),
   "import-data-modal": makeEl(["hidden"]),
 };
 
+const apiCalls = [];
 const sandbox = {
   document: {
     body: { classList: makeClassList() },
     getElementById: (id) => elements[id] || null,
     querySelectorAll: () => [],
     addEventListener: () => {},
+    createElement: () => makeEl(),
   },
   window: { location: { search: "" } },
   URLSearchParams,
+  apiFetch: async (endpoint, opts = {}) => {
+    apiCalls.push({ endpoint, method: opts.method || "GET", body: opts.body });
+    if ((opts.method || "GET") === "GET" && endpoint.startsWith("/mon-hoc")) {
+      return [{ id: 101, ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", thoi_luong_phut: 90, so_tin_chi: 3 }];
+    }
+    if ((opts.method || "GET") === "DELETE") {
+      return null;
+    }
+    return [];
+  },
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync("web/js/admin/crud.js", "utf8"), sandbox);
 
-// 1. Click Delete must open alert dialog and NOT delete immediately
-const beforeCount = vm.runInContext("courseRecords.length", sandbox);
-sandbox.deleteCourse("IT001");
-assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
-assert.ok(elements["delete-alert-message"].textContent.includes("IT001"));
-assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount);
+(async () => {
+  // 0. Mock arrays removed in Day 8: arrays start empty before API load
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), 0);
+  await sandbox.loadCrudEntity("mon_hoc");
+  const beforeCount = vm.runInContext("courseRecords.length", sandbox);
+  assert.strictEqual(beforeCount, 1);
 
-// 2. Cancelling alert must keep record untouched
-sandbox.closeDeleteAlert();
-assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
-assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount);
+  // 1. Click Delete must open alert dialog and NOT delete immediately
+  sandbox.deleteCourse("IT001");
+  assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
+  assert.ok(elements["delete-alert-message"].textContent.includes("IT001"));
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount);
 
-// 3. Confirming alert must delete the record and close dialog
-sandbox.deleteCourse("IT001");
-sandbox.confirmPendingDelete();
-assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
-assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount - 1);
+  // 2. Cancelling alert must keep record untouched
+  sandbox.closeDeleteAlert();
+  assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount);
 
-// 4. CSV export cell sanitizer blocks Formula Injection (=, +, -, @)
-assert.strictEqual(sandbox.sanitizeCsvCell("=SUM(A1:A2)"), `"'=SUM(A1:A2)"`);
-assert.strictEqual(sandbox.sanitizeCsvCell("+1+2"), `"'+1+2"`);
-assert.strictEqual(sandbox.sanitizeCsvCell("@cmd"), `"'@cmd"`);
-assert.strictEqual(sandbox.sanitizeCsvCell("IT002"), `"IT002"`);
+  // 3. Confirming alert must call DELETE /mon-hoc/101, remove record and close dialog
+  sandbox.deleteCourse("IT001");
+  await sandbox.confirmPendingDelete();
+  assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
+  assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount - 1);
+  assert.ok(apiCalls.some((c) => c.method === "DELETE" && c.endpoint === "/mon-hoc/101"));
+
+  // 4. CSV export cell sanitizer blocks Formula Injection (=, +, -, @)
+  assert.strictEqual(sandbox.sanitizeCsvCell("=SUM(A1:A2)"), `"'=SUM(A1:A2)"`);
+  assert.strictEqual(sandbox.sanitizeCsvCell("+1+2"), `"'+1+2"`);
+  assert.strictEqual(sandbox.sanitizeCsvCell("@cmd"), `"'@cmd"`);
+  assert.strictEqual(sandbox.sanitizeCsvCell("IT002"), `"IT002"`);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
 """
     res = subprocess.run(
         ["node", "-e", script],
