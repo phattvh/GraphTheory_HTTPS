@@ -826,6 +826,230 @@ function initConflictGraph() {
   return cyInstance;
 }
 
+let isSchedulingRunning = false;
+
+const MODAL_ALGORITHM_LABELS = {
+  DSATUR: "DSatur",
+  WELSH_POWELL: "Welsh–Powell",
+};
+
+function syncModalAlgorithmSelection(algorithm) {
+  const normalized = algorithm === "WELSH_POWELL" ? "WELSH_POWELL" : "DSATUR";
+  activeAlgorithm = normalized;
+  if (typeof updateAlgorithmButtons === "function") {
+    updateAlgorithmButtons();
+  }
+  const radioDsatur = document.getElementById("algo-radio-dsatur");
+  const radioWelsh = document.getElementById("algo-radio-welsh");
+  if (radioDsatur) radioDsatur.checked = normalized === "DSATUR";
+  if (radioWelsh) radioWelsh.checked = normalized === "WELSH_POWELL";
+  return normalized;
+}
+
+function setScheduleModalMessage(elementId, message) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  if (!message) {
+    el.textContent = "";
+    el.classList.add("hidden");
+    return;
+  }
+  el.textContent = message;
+  el.classList.remove("hidden");
+}
+
+function setScheduleLoadingState(loading, algorithm = activeAlgorithm) {
+  isSchedulingRunning = Boolean(loading);
+  const normalized = algorithm === "WELSH_POWELL" ? "WELSH_POWELL" : "DSATUR";
+  const algoName = MODAL_ALGORITHM_LABELS[normalized];
+
+  const loadingBox = document.getElementById("schedule-loading-box");
+  const loadingTitle = document.getElementById("schedule-loading-title");
+  const submitBtn = document.getElementById("schedule-modal-submit");
+  const submitSpinner = document.getElementById("schedule-submit-spinner");
+  const submitLabel = document.getElementById("schedule-submit-label");
+  const cancelBtn = document.getElementById("btn-cancel-schedule-modal");
+  const closeBtn = document.getElementById("btn-close-schedule-modal");
+  const examSelect = document.getElementById("schedule-exam-select");
+  const radioDsatur = document.getElementById("algo-radio-dsatur");
+  const radioWelsh = document.getElementById("algo-radio-welsh");
+
+  if (loadingBox) {
+    loadingBox.classList.toggle("hidden", !isSchedulingRunning);
+  }
+  if (loadingTitle) {
+    loadingTitle.textContent = `Đang chạy thuật toán ${algoName}...`;
+  }
+  if (submitSpinner) {
+    submitSpinner.classList.toggle("hidden", !isSchedulingRunning);
+  }
+  if (submitLabel) {
+    submitLabel.textContent = isSchedulingRunning ? "Đang xếp lịch..." : "Bắt đầu xếp lịch";
+  }
+
+  [submitBtn, cancelBtn, closeBtn, examSelect, radioDsatur, radioWelsh].forEach((el) => {
+    if (el) el.disabled = isSchedulingRunning;
+  });
+}
+
+async function loadScheduleExams() {
+  const selectEl = document.getElementById("schedule-exam-select");
+  if (!selectEl) return;
+
+  try {
+    let exams = null;
+    if (typeof apiFetch === "function") {
+      exams = await apiFetch("/ky-thi");
+    } else if (typeof fetch === "function") {
+      const token = typeof getAccessToken === "function" ? getAccessToken() : null;
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const response = await fetch("/api/v1/ky-thi", { headers });
+      if (response.ok) {
+        exams = await response.json();
+      }
+    }
+
+    if (!Array.isArray(exams) || exams.length === 0) return;
+
+    const currentVal = selectEl.value;
+    selectEl.replaceChildren();
+    exams.forEach((exam) => {
+      const opt = document.createElement("option");
+      const id = exam.id ?? exam.ky_thi_id ?? "";
+      const code = exam.ma_ky_thi || `KYTHI_${id}`;
+      const name = exam.ten_ky_thi || "Kỳ thi";
+      opt.value = String(id);
+      opt.textContent = `${code} — ${name}`;
+      selectEl.appendChild(opt);
+    });
+
+    if (currentVal && Array.from(selectEl.options).some((o) => o.value === currentVal)) {
+      selectEl.value = currentVal;
+    }
+  } catch (_) {
+    // Giữ nguyên danh sách mặc định khi chưa kết nối backend
+  }
+}
+
+function openScheduleModal() {
+  const modal = document.getElementById("schedule-run-modal");
+  if (!modal) return;
+
+  setScheduleModalMessage("schedule-form-error", "");
+  setScheduleModalMessage("schedule-form-status", "");
+  setScheduleLoadingState(false, activeAlgorithm);
+  syncModalAlgorithmSelection(activeAlgorithm);
+
+  modal.classList.remove("hidden");
+  if (document.body && document.body.classList) {
+    document.body.classList.add("overflow-hidden");
+  }
+
+  loadScheduleExams();
+}
+
+function closeScheduleModal() {
+  if (isSchedulingRunning) return;
+  const modal = document.getElementById("schedule-run-modal");
+  if (!modal) return;
+  modal.classList.add("hidden");
+  if (document.body && document.body.classList) {
+    document.body.classList.remove("overflow-hidden");
+  }
+}
+
+function handleScheduleModalBackdropClick(event) {
+  if (event && event.target && event.target.id === "schedule-run-modal") {
+    closeScheduleModal();
+  }
+}
+
+async function submitScheduleRun(event) {
+  if (event && typeof event.preventDefault === "function") {
+    event.preventDefault();
+  }
+  if (isSchedulingRunning) return null;
+
+  const examSelect = document.getElementById("schedule-exam-select");
+  const radioWelsh = document.getElementById("algo-radio-welsh");
+  const examId = examSelect ? String(examSelect.value || "").trim() : "";
+  const chosenAlgo =
+    radioWelsh && radioWelsh.checked
+      ? "WELSH_POWELL"
+      : activeAlgorithm === "WELSH_POWELL"
+      ? "WELSH_POWELL"
+      : "DSATUR";
+
+  setScheduleModalMessage("schedule-form-error", "");
+  setScheduleModalMessage("schedule-form-status", "");
+
+  if (!examId) {
+    setScheduleModalMessage("schedule-form-error", "Vui lòng chọn kỳ thi cần xếp lịch.");
+    return null;
+  }
+
+  syncModalAlgorithmSelection(chosenAlgo);
+  setScheduleLoadingState(true, chosenAlgo);
+
+  try {
+    let payload = null;
+    if (typeof apiFetch === "function") {
+      payload = await apiFetch(`/exams/${encodeURIComponent(examId)}/schedule`, {
+        method: "POST",
+        body: { algorithm: chosenAlgo },
+      });
+    } else {
+      const token = typeof getAccessToken === "function" ? getAccessToken() : null;
+      const headers = {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+      const response = await fetch(`/api/v1/exams/${encodeURIComponent(examId)}/schedule`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ algorithm: chosenAlgo }),
+      });
+      payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail =
+          payload.detail ||
+          payload.message ||
+          `Không thể chạy xếp lịch (HTTP ${response.status}).`;
+        setScheduleModalMessage("schedule-form-error", String(detail));
+        return null;
+      }
+    }
+
+    if (typeof runAutoSchedule === "function") {
+      runAutoSchedule();
+    }
+    const algoName = MODAL_ALGORITHM_LABELS[chosenAlgo];
+    const shiftCount =
+      payload && (payload.so_ca_thi ?? payload.chromatic_number ?? payload.total_shifts);
+    const suffix = shiftCount ? ` (${shiftCount} ca thi)` : "";
+    setScheduleModalMessage(
+      "schedule-form-status",
+      `Đã xếp lịch thành công bằng ${algoName}${suffix}.`
+    );
+    return payload;
+  } catch (err) {
+    const errMsg =
+      err && err.message
+        ? err.message
+        : "Lỗi kết nối máy chủ khi chạy xếp lịch. Vui lòng thử lại.";
+    setScheduleModalMessage("schedule-form-error", String(errMsg));
+    return null;
+  } finally {
+    setScheduleLoadingState(false, chosenAlgo);
+  }
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event && event.key === "Escape") {
+    closeScheduleModal();
+  }
+});
+
 document.addEventListener("DOMContentLoaded", () => {
   initConflictGraph();
 });
