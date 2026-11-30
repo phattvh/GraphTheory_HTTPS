@@ -174,6 +174,50 @@ def test_no_removed_ui_artifacts():
     assert "Trạng thái Engine" not in html
 
 
+def test_html_schema_bounds_and_registration_sync_contracts():
+    """Kiểm tra đồng bộ min/max giữa web/index.html với crud.js/backend và logic đồng bộ đăng ký thi."""
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    crud_js = CRUD_JS.read_text(encoding="utf-8")
+
+    # 1. HTML input bounds phải khớp backend/schemas/master_data.py & crud.js
+    dur_m = re.search(r'id="course-form-duration"[^>]*min="(\d+)"[^>]*max="(\d+)"', html)
+    cred_m = re.search(r'id="course-form-credits"[^>]*min="(\d+)"[^>]*max="(\d+)"', html)
+    shift_m = re.search(r'id="exam-form-shifts"[^>]*min="(\d+)"[^>]*max="(\d+)"', html)
+    assert dur_m and dur_m.group(1) == "1" and dur_m.group(2) == "600", (
+        f"#course-form-duration phải có min='1' max='600', thấy: {dur_m.groups() if dur_m else None}"
+    )
+    assert cred_m and cred_m.group(1) == "1" and cred_m.group(2) == "20", (
+        f"#course-form-credits phải có min='1' max='20', thấy: {cred_m.groups() if cred_m else None}"
+    )
+    assert shift_m and shift_m.group(1) == "1" and shift_m.group(2) == "20", (
+        f"#exam-form-shifts phải có min='1' max='20', thấy: {shift_m.groups() if shift_m else None}"
+    )
+
+    # 2. saveRegistrationForm dùng findRecordByCode (không ép .toUpperCase() gây gãy mã chữ thường)
+    assert "function findRecordByCode" in crud_js
+    assert "findRecordByCode(examRecords" in crud_js
+    assert "findRecordByCode(courseRecords" in crud_js
+    assert "findRecordByCode(studentRecords" in crud_js
+
+    # 3. deleteStudent & deleteCourse dọn registrationRecords (đồng bộ ON DELETE CASCADE)
+    del_stu_block = re.search(r"function deleteStudent\(mssv\)\s*\{.*?\n\}", crud_js, flags=re.DOTALL)
+    del_crs_block = re.search(r"function deleteCourse\(maMon\)\s*\{.*?\n\}", crud_js, flags=re.DOTALL)
+    assert del_stu_block and "registrationRecords = registrationRecords.filter" in del_stu_block.group(0), (
+        "deleteStudent phải dọn registrationRecords liên quan khi xóa sinh viên"
+    )
+    assert del_crs_block and "registrationRecords = registrationRecords.filter" in del_crs_block.group(0), (
+        "deleteCourse phải dọn registrationRecords liên quan khi xóa môn học"
+    )
+
+    # 4. enrichRegistrationRecord ưu tiên dữ liệu sống từ courseRecords/studentRecords/examRecords
+    enrich_block = re.search(r"function enrichRegistrationRecord\(reg\)\s*\{.*?\n\}", crud_js, flags=re.DOTALL)
+    assert enrich_block
+    eb = enrich_block.group(0)
+    assert "(course && course.ten_mon) || reg.ten_mon" in eb
+    assert "(student && student.ho_ten) || reg.ho_ten" in eb
+    assert "(student ? student.lop_sinh_hoat : reg.lop_sinh_hoat)" in eb
+
+
 def test_crud_js_node_student_and_room_runtime():
     """
     Chạy Node.js kiểm chứng luồng runtime CRUD cho cả Sinh viên (UC03) & Phòng thi (UC06):
@@ -327,6 +371,8 @@ const mockDb = {
 };
 let seqId = 1000;
 let blockNextDeleteWith409 = false;
+let failNextPostWith409 = null;
+let failNextGetEntity = null;
 const apiLog = [];
 
 const sandbox = {
@@ -346,6 +392,12 @@ const sandbox = {
     apiLog.push({ method, endpoint, body });
 
     if (method === "GET") {
+      if (failNextGetEntity && endpoint.startsWith(failNextGetEntity)) {
+        failNextGetEntity = null;
+        const err = new Error("Lỗi kết nối máy chủ tạm thời.");
+        err.status = 503;
+        throw err;
+      }
       if (endpoint.startsWith("/ky-thi")) return [...mockDb.exams];
       if (endpoint.startsWith("/mon-hoc")) return [...mockDb.courses];
       if (endpoint.startsWith("/sinh-vien")) return [...mockDb.students];
@@ -354,6 +406,12 @@ const sandbox = {
     }
 
     if (method === "POST") {
+      if (failNextPostWith409 && endpoint === failNextPostWith409) {
+        failNextPostWith409 = null;
+        const err = new Error("Bản ghi đã tồn tại (409 Conflict).");
+        err.status = 409;
+        throw err;
+      }
       if (endpoint === "/mon-hoc") {
         const created = { id: ++seqId, ...body };
         mockDb.courses.unshift(created);
@@ -630,6 +688,75 @@ vm.runInContext(fs.readFileSync("web/js/admin/crud.js", "utf8"), sandbox);
   assert.strictEqual(elements["reg-form-ma-mon"].value, "IT005");
   assert.ok(elements["reg-form-ma-mon"].children.some((o) => o.value === "IT005" && o.textContent.includes("đã xóa")));
   sandbox.closeRegistrationModal();
+
+  // --- 4. KỲ THI (UC02): renderExamTable, saveExamForm (1..20 shifts), startEditExam, deleteExam ---
+  await sandbox.loadCrudEntity("ky_thi");
+  const examBefore = vm.runInContext("examRecords.length", sandbox);
+  sandbox.openExamModal();
+  elements["exam-form-ma"].value = "KTHK2_2026";
+  elements["exam-form-ten"].value = "Thi Cuối Kỳ HK2";
+  elements["exam-form-start"].value = "2027-05-01";
+  elements["exam-form-end"].value = "2027-05-10";
+  elements["exam-form-shifts"].value = "12";
+  elements["exam-form-status"].value = "khoi_tao";
+  await sandbox.saveExamForm({ preventDefault: () => {} });
+  assert.strictEqual(elements["exam-crud-modal"].classList.contains("hidden"), true);
+  assert.strictEqual(vm.runInContext("examRecords.length", sandbox), examBefore + 1);
+  sandbox.startEditExam("KTHK2_2026");
+  assert.strictEqual(elements["exam-form-ma"].readOnly, true);
+  elements["exam-form-ten"].value = "Thi Cuối Kỳ HK2 (Đã sửa)";
+  elements["exam-form-shifts"].value = "15";
+  await sandbox.saveExamForm({ preventDefault: () => {} });
+  assert.strictEqual(vm.runInContext('examRecords.find((e) => e.ma_ky_thi === "KTHK2_2026").so_ca_moi_ngay', sandbox), 15);
+  sandbox.deleteExam("KTHK2_2026");
+  await sandbox.confirmPendingDelete();
+  assert.strictEqual(vm.runInContext("examRecords.length", sandbox), examBefore);
+
+  // --- 5. POST 409 Conflict giữ modal mở và hiển thị lỗi ---
+  failNextPostWith409 = "/mon-hoc";
+  sandbox.openCourseModal();
+  elements["course-form-ma"].value = "IT001";
+  elements["course-form-ten"].value = "Trùng mã môn";
+  elements["course-form-duration"].value = "90";
+  elements["course-form-credits"].value = "3";
+  await sandbox.saveCourseForm({ preventDefault: () => {} });
+  assert.strictEqual(elements["course-crud-modal"].classList.contains("hidden"), false);
+  assert.ok(elements["course-form-error"].textContent.includes("409"));
+  sandbox.closeCourseModal();
+
+  // --- 6. loadCrudEntity lỗi mạng + nút Thử lại ---
+  vm.runInContext("roomRecords = []", sandbox);
+  failNextGetEntity = "/phong-thi";
+  await sandbox.loadCrudEntity("phong_thi", { force: true });
+  const errRow = elements["room-table-body"].children[0];
+  assert.ok(errRow);
+  const retryBtn = errRow.children[0].children[0].children.find((n) => n.tagName === "BUTTON");
+  assert.ok(retryBtn && retryBtn.textContent === "Thử lại");
+  await retryBtn.onclick();
+  assert.strictEqual(vm.runInContext("roomRecords.length", sandbox), mockDb.rooms.length);
+
+  // --- 7. Mã chữ thường trong saveRegistrationForm + edit enrichment sync + cascade delete ---
+  mockDb.courses.push({ id: 99, ma_mon: "it_lower", ten_mon: "Môn chữ thường", thoi_luong_phut: 60, so_tin_chi: 2 });
+  await sandbox.loadCrudEntity("mon_hoc", { force: true });
+  sandbox.openRegistrationModal();
+  elements["reg-form-ky-thi"].value = "KTHK1_2026";
+  elements["reg-form-ma-mon"].value = "it_lower";
+  elements["reg-form-mssv"].value = "22110399";
+  await sandbox.saveRegistrationForm({ preventDefault: () => {} });
+  assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), true);
+  assert.ok(vm.runInContext('registrationRecords.some((r) => r.ma_mon === "it_lower" && r.mssv === "22110399")', sandbox));
+
+  // Sửa tên môn học -> enrichRegistrationRecord & bảng Đăng ký thi phải phản ánh tên mới ngay
+  sandbox.startEditCourse("it_lower");
+  elements["course-form-ten"].value = "Môn chữ thường v2";
+  await sandbox.saveCourseForm({ preventDefault: () => {} });
+  const regRowText = JSON.stringify(elements["registration-table-body"].children);
+  assert.ok(regRowText.includes("Môn chữ thường v2"));
+
+  // Xóa môn học -> registrationRecords liên quan được dọn sạch
+  sandbox.deleteCourse("it_lower");
+  await sandbox.confirmPendingDelete();
+  assert.strictEqual(vm.runInContext('registrationRecords.some((r) => r.ma_mon === "it_lower")', sandbox), false);
 })().catch((err) => {
   console.error(err);
   process.exit(1);
@@ -655,5 +782,6 @@ if __name__ == "__main__":
     test_registration_management_ui_elements()
     test_crud_js_logic_structure()
     test_no_removed_ui_artifacts()
+    test_html_schema_bounds_and_registration_sync_contracts()
     test_crud_js_node_student_and_room_runtime()
     print("ALL STUDENT, ROOM & REGISTRATION UI TESTS PASSED!")

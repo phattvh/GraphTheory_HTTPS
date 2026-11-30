@@ -153,6 +153,44 @@ def test_admin_pages_and_student_structure():
         assert marker in student_html, f"Thiếu thành phần khung Sinh viên trong student.html: {marker}"
     assert 'href="/login.html"' not in student_html
 
+    # Kiểm tra phân cấp tiêu đề tường minh h1 > h2 > h3 trên student.html (commit 930719c + fix)
+    import re as _re
+    h1_match = _re.search(r"#student-header\s+h1\s*\{[^}]*font-size:\s*([0-9.]+)rem", student_html)
+    h2_match = _re.search(r"#student-main-content\s+h2\s*\{[^}]*font-size:\s*([0-9.]+)rem", student_html)
+    h3_match = _re.search(r"#student-main-content\s+h3\s*\{[^}]*font-size:\s*([0-9.]+)rem", student_html)
+    assert h1_match and h2_match and h3_match, (
+        "student.html phải định nghĩa font-size rem tường minh cho #student-header h1, #student-main-content h2 và #student-main-content h3"
+    )
+    h1_rem, h2_rem, h3_rem = float(h1_match.group(1)), float(h2_match.group(1)), float(h3_match.group(1))
+    assert h1_rem > h2_rem > h3_rem, (
+        f"student.html phải giữ thứ bậc rõ ràng h1 > h2 > h3 (hiện tại: h1={h1_rem}rem, h2={h2_rem}rem, h3={h3_rem}rem)"
+    )
+
+    # Kiểm tra guard vai_tro === "admin" trước khi gọi API quản trị trong layout.js & crud.js
+    assert 'user.vai_tro !== "admin"' in layout_js, "layout.js phải chặn non-admin gọi loadSidebarRecentExams()"
+    assert "function hasAdminSessionForCrud" in crud_js and 'user.vai_tro === "admin"' in crud_js, (
+        "crud.js phải kiểm tra vai_tro === 'admin' trước khi tải API quản trị"
+    )
+
+    # Kiểm tra banner phản hồi #crud-feedback-banner không còn 'hidden flex' xung đột
+    assert 'id="crud-feedback-banner"' in index_html
+    banner_block = _re.search(r'id="crud-feedback-banner"[^>]*class="([^"]+)"', index_html)
+    assert banner_block, "Không tìm thấy class của #crud-feedback-banner"
+    banner_classes = banner_block.group(1).split()
+    assert "hidden" in banner_classes and "flex" not in banner_classes, (
+        f"#crud-feedback-banner không được đồng thời chứa 'hidden' và 'flex' khi ẩn: {banner_classes}"
+    )
+    assert 'banner.classList.remove("flex")' in crud_js and 'banner.classList.add("hidden")' in crud_js
+
+    # Kiểm tra auth.js reset toàn bộ node giao diện người dùng khi renderAuthenticatedUserUI(null)
+    for reset_marker in [
+        '"Chưa đăng nhập"',
+        '"Chưa xác thực"',
+        '"MSSV: --"',
+        '"Danh sách môn thi cá nhân"',
+    ]:
+        assert reset_marker in auth_js, f"auth.js thiếu reset UI khi user=null: {reset_marker}"
+
 
 def test_caddy_serves_all_pages_if_running():
     """Nếu container caddy:2-alpine đang chạy, kiểm tra truy cập 200 OK cho cả 4 trang Admin + Student + CSS/JS."""
