@@ -15,10 +15,10 @@ from typing import Any, Callable, Iterable, Literal, Optional
 from zipfile import BadZipFile
 
 from fastapi import UploadFile
-import multipart  # noqa: F401 - bảo đảm python-multipart sẵn sàng cho UploadFile
 import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
+import python_multipart  # noqa: F401 - bảo đảm python-multipart sẵn sàng cho UploadFile
 from typing_extensions import Annotated
 
 from backend.schemas.master_data import (
