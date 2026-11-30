@@ -1,18 +1,75 @@
-/* Styles bổ trợ cho khung giao diện Admin & Sinh viên (UI Shell) */
+/* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: none · nav: top-drawer · footer: none */
+/* Hallmark · pre-emit critique: P4 H4 E5 S4 R5 V4 · weakest: S, shared utility stylesheet pairs with Tailwind; tokenized surface neutrals, focus rings, and overflow guards */
+/* Styles bo tro cho khung giao dien Admin & Sinh vien (UI Shell) */
+
+:root {
+  --https-paper: #fdfefe;
+  --https-surface: #f7f9fc;
+  --https-surface-card: #fefeff;
+  --https-surface-subtle: #f1f5f9;
+  --https-ink: #0e172a;
+  --https-ink-strong: #1d283a;
+  --https-ink-body: #334155;
+  --https-muted: #475569;
+  --https-border: #e2e8f0;
+  --https-border-strong: #cbd5e1;
+  --https-border-hover: #94a3b8;
+  --https-brand-ink: #0369a1;
+  --https-accent: #2563eb;
+  --https-accent-ring: rgba(37, 99, 235, 0.2);
+  --https-focus-ring: #1d4ed8;
+  --https-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html,
+body {
+  overflow-x: clip;
+  font-family: var(--https-font-sans);
+  background-color: var(--https-surface);
+  color: var(--https-ink);
+}
+
 .https-brand-wordmark {
   font-weight: 900;
   letter-spacing: 0.14em;
   line-height: 1;
-  background: linear-gradient(90deg, #0d9488 0%, #0284c7 55%, #2563eb 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--https-brand-ink);
 }
 
-/* Kích thước chuẩn khung đồ thị Cytoscape.js (#cy) theo 09. Project structure.md */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--https-focus-ring);
+  outline-offset: 2px;
+}
+
+button:active:not(:disabled),
+a:active {
+  transform: translateY(0.5px);
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Kich thuoc chuan khung do thi Cytoscape.js (#cy) theo 09. Project structure.md */
 #cy {
   width: 100%;
   min-height: 440px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:active:not(:disabled),
+  a:active {
+    transform: none;
+  }
 }
 
 @media print {
@@ -20,6 +77,7 @@
     display: none !important;
   }
   body {
-    background: #ffffff !important;
+    background: var(--https-paper) !important;
   }
 }
+
