@@ -261,11 +261,15 @@ function renderAuthenticatedUserUI(user) {
   const headerWrapEl = document.getElementById("header-user-display");
   if (headerNameEl) {
     headerNameEl.textContent = displayName || "Tài khoản hệ thống";
-    if (typeof headerNameEl.setAttribute === "function" && displayName) {
+    if (displayName && typeof headerNameEl.setAttribute === "function") {
       headerNameEl.setAttribute("title", displayName);
+    } else if (!displayName && typeof headerNameEl.removeAttribute === "function") {
+      headerNameEl.removeAttribute("title");
     }
-  } else if (headerWrapEl && displayName) {
-    headerWrapEl.textContent = roleLabel ? `${roleLabel}: ${displayName}` : displayName;
+  } else if (headerWrapEl) {
+    headerWrapEl.textContent = displayName
+      ? (roleLabel ? `${roleLabel}: ${displayName}` : displayName)
+      : "Tài khoản hệ thống";
   }
   if (headerRoleEl) {
     headerRoleEl.textContent = roleLabel || "";
@@ -275,8 +279,10 @@ function renderAuthenticatedUserUI(user) {
   }
 
   const sidebarUserEl = document.getElementById("sidebar-user-display");
-  if (sidebarUserEl && displayName) {
-    sidebarUserEl.textContent = roleLabel ? `${roleLabel}: ${displayName}` : displayName;
+  if (sidebarUserEl) {
+    sidebarUserEl.textContent = displayName
+      ? (roleLabel ? `${roleLabel}: ${displayName}` : displayName)
+      : "Chưa đăng nhập";
   }
 
   const studentNameEl = document.getElementById("student-user-display");
@@ -285,17 +291,21 @@ function renderAuthenticatedUserUI(user) {
   const studentHeadingEl = document.getElementById("student-exam-list-heading");
   const mssv = user && (user.mssv || user.ten_dang_nhap) ? String(user.mssv || user.ten_dang_nhap).trim() : "";
 
-  if (studentNameEl && displayName) {
-    studentNameEl.textContent = mssv && mssv !== displayName ? `${displayName} (${mssv})` : displayName;
+  if (studentNameEl) {
+    studentNameEl.textContent = displayName
+      ? (mssv && mssv !== displayName ? `${displayName} (${mssv})` : displayName)
+      : "Chưa đăng nhập";
   }
-  if (studentRoleEl && role) {
-    studentRoleEl.textContent = `${roleLabel} (${role})`;
+  if (studentRoleEl) {
+    studentRoleEl.textContent = role ? `${roleLabel} (${role})` : "Chưa xác thực";
   }
-  if (studentMssvEl && mssv) {
-    studentMssvEl.textContent = `MSSV: ${mssv}`;
+  if (studentMssvEl) {
+    studentMssvEl.textContent = mssv ? `MSSV: ${mssv}` : "MSSV: --";
   }
-  if (studentHeadingEl && mssv) {
-    studentHeadingEl.textContent = `Danh sách môn thi cá nhân (MSSV ${mssv})`;
+  if (studentHeadingEl) {
+    studentHeadingEl.textContent = mssv
+      ? `Danh sách môn thi cá nhân (MSSV ${mssv})`
+      : "Danh sách môn thi cá nhân";
   }
 }
 

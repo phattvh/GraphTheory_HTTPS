@@ -276,6 +276,10 @@ function renderSidebarRecentExams(exams) {
 async function loadSidebarRecentExams() {
   if (typeof apiGet !== "function") return;
   if (typeof getAccessToken === "function" && !getAccessToken()) return;
+  if (typeof getCurrentUser === "function") {
+    const user = getCurrentUser();
+    if (!user || user.vai_tro !== "admin") return;
+  }
   try {
     const exams = await apiGet("/ky-thi?limit=5");
     if (Array.isArray(exams)) {
