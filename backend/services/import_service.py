@@ -19,6 +19,8 @@ import multipart  # noqa: F401 - bảo đảm python-multipart sẵn sàng cho U
 import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
+from sqlalchemy import tuple_
+from sqlalchemy.orm import Session
 from typing_extensions import Annotated
 
 from backend.schemas.master_data import (
@@ -182,7 +184,9 @@ class ImportParseResult:
     headers: list[str]
     total_rows: int
     records: list[BaseModel] = field(default_factory=list)
+    row_numbers: list[int] = field(default_factory=list)
     errors: list[ImportRowError] = field(default_factory=list)
+    neutralized_count: int = 0
 
     @property
     def is_valid(self) -> bool:
@@ -216,8 +220,33 @@ class ImportParseResult:
             "total_rows": self.total_rows,
             "valid_count": self.valid_count,
             "error_count": self.error_count,
+            "neutralized_count": self.neutralized_count,
             "is_valid": self.is_valid,
             "errors": [err.to_dict() for err in self.errors],
+        }
+
+
+@dataclass(frozen=True)
+class ImportCommitResult:
+    """Kết quả ghi toàn lô dữ liệu hợp lệ vào PostgreSQL trong giao dịch ACID."""
+
+    entity: ImportEntity
+    file_format: ImportFormat
+    filename: str
+    total_rows: int
+    imported_count: int
+    neutralized_count: int = 0
+    message: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "entity": self.entity,
+            "file_format": self.file_format,
+            "filename": self.filename,
+            "total_rows": self.total_rows,
+            "imported_count": self.imported_count,
+            "neutralized_count": self.neutralized_count,
+            "message": self.message,
         }
 
 
@@ -539,6 +568,7 @@ def parse_import_bytes(
     headers = _extract_and_validate_headers(raw_rows[0], spec)
 
     records: list[BaseModel] = []
+    row_numbers: list[int] = []
     row_errors: list[ImportRowError] = []
     seen_keys: dict[tuple[Any, ...], int] = {}
     total_data_rows = 0
@@ -573,6 +603,7 @@ def parse_import_bytes(
             row_errors.append(ImportRowError(row_number=row_number, messages=messages))
         elif model_obj is not None:
             records.append(model_obj)
+            row_numbers.append(row_number)
 
     if total_data_rows == 0:
         raise ImportValidationError(
@@ -587,6 +618,7 @@ def parse_import_bytes(
         headers=headers,
         total_rows=total_data_rows,
         records=records,
+        row_numbers=row_numbers,
         errors=row_errors,
     )
     if raise_on_row_errors:
@@ -640,11 +672,185 @@ async def parse_upload_file(
     )
 
 
+def _get_master_db_model_map() -> dict[ImportEntity, tuple[type[Any], str, str]]:
+    """Trả về ánh xạ thực thể -> (ORM Model, tên cột mã nghiệp vụ, nhãn hiển thị)."""
+    from backend.models.models import KyThi, MonHoc, PhongThi, SinhVien
+
+    return {
+        "ky_thi": (KyThi, "ma_ky_thi", "Mã kỳ thi"),
+        "mon_hoc": (MonHoc, "ma_mon", "Mã môn"),
+        "sinh_vien": (SinhVien, "mssv", "MSSV"),
+        "phong_thi": (PhongThi, "ma_phong", "Mã phòng"),
+    }
+
+
+def _build_master_orm_rows(
+    db: Session,
+    parse_result: ImportParseResult,
+    row_numbers: list[int],
+) -> list[Any]:
+    """Kiểm tra trùng khóa nghiệp vụ trong DB và dựng danh sách ORM cho 4 danh mục chính."""
+    model_cls, key_attr, key_label = _get_master_db_model_map()[parse_result.entity]
+    key_col = getattr(model_cls, key_attr)
+    incoming_keys = [getattr(record, key_attr) for record in parse_result.records]
+
+    existing_keys = {
+        row[0] for row in db.query(key_col).filter(key_col.in_(incoming_keys)).all()
+    }
+    if existing_keys:
+        conflict_errors = [
+            ImportRowError(
+                row_number=row_num,
+                messages=[f"{key_label} '{getattr(record, key_attr)}' đã tồn tại trong CSDL."],
+            )
+            for row_num, record in zip(row_numbers, parse_result.records)
+            if getattr(record, key_attr) in existing_keys
+        ]
+        preview = " | ".join(err.format_message() for err in conflict_errors[:5])
+        raise ImportValidationError(
+            f"Phát hiện {len(conflict_errors)} dòng trùng dữ liệu đã tồn tại trong CSDL (đã rollback toàn bộ): {preview}",
+            status_code=409,
+            row_errors=conflict_errors,
+        )
+
+    return [model_cls(**record.model_dump()) for record in parse_result.records]
+
+
+def _build_registration_orm_rows(
+    db: Session,
+    parse_result: ImportParseResult,
+    row_numbers: list[int],
+) -> list[Any]:
+    """Ánh xạ hàng loạt (ma_ky_thi, ma_mon, mssv) -> ID và chống trùng cặp đăng ký."""
+    from backend.models.models import DangKyThi, KyThi, MonHoc, SinhVien
+
+    exam_codes = {rec.ma_ky_thi for rec in parse_result.records}
+    course_codes = {rec.ma_mon for rec in parse_result.records}
+    student_codes = {rec.mssv for rec in parse_result.records}
+
+    exam_id_by_code = dict(
+        db.query(KyThi.ma_ky_thi, KyThi.id).filter(KyThi.ma_ky_thi.in_(exam_codes)).all()
+    )
+    course_id_by_code = dict(
+        db.query(MonHoc.ma_mon, MonHoc.id).filter(MonHoc.ma_mon.in_(course_codes)).all()
+    )
+    student_id_by_mssv = dict(
+        db.query(SinhVien.mssv, SinhVien.id).filter(SinhVien.mssv.in_(student_codes)).all()
+    )
+
+    missing_fk_errors: list[ImportRowError] = []
+    resolved_rows: list[tuple[int, Any, int, int, int]] = []
+
+    for row_num, rec in zip(row_numbers, parse_result.records):
+        ky_thi_id = exam_id_by_code.get(rec.ma_ky_thi)
+        mon_hoc_id = course_id_by_code.get(rec.ma_mon)
+        sinh_vien_id = student_id_by_mssv.get(rec.mssv)
+
+        row_missing: list[str] = []
+        if ky_thi_id is None:
+            row_missing.append(f"Không tìm thấy kỳ thi '{rec.ma_ky_thi}'")
+        if mon_hoc_id is None:
+            row_missing.append(f"Không tìm thấy môn học '{rec.ma_mon}'")
+        if sinh_vien_id is None:
+            row_missing.append(f"Không tìm thấy sinh viên '{rec.mssv}'")
+
+        if row_missing:
+            missing_fk_errors.append(ImportRowError(row_number=row_num, messages=row_missing))
+        else:
+            resolved_rows.append((row_num, rec, ky_thi_id, sinh_vien_id, mon_hoc_id))
+
+    if missing_fk_errors:
+        preview = " | ".join(err.format_message() for err in missing_fk_errors[:5])
+        raise ImportValidationError(
+            f"Có {len(missing_fk_errors)} dòng tham chiếu mã không tồn tại trong CSDL (đã rollback toàn bộ): {preview}",
+            status_code=422,
+            row_errors=missing_fk_errors,
+        )
+
+    incoming_triples = [(eid, sid, cid) for _, _, eid, sid, cid in resolved_rows]
+    existing_triples = set(
+        db.query(
+            DangKyThi.ky_thi_id,
+            DangKyThi.sinh_vien_id,
+            DangKyThi.mon_hoc_id,
+        )
+        .filter(
+            tuple_(
+                DangKyThi.ky_thi_id,
+                DangKyThi.sinh_vien_id,
+                DangKyThi.mon_hoc_id,
+            ).in_(incoming_triples)
+        )
+        .all()
+    )
+
+    if existing_triples:
+        conflict_errors = [
+            ImportRowError(
+                row_number=row_num,
+                messages=[
+                    f"Sinh viên '{rec.mssv}' đã đăng ký môn '{rec.ma_mon}' trong kỳ thi '{rec.ma_ky_thi}'."
+                ],
+            )
+            for row_num, rec, eid, sid, cid in resolved_rows
+            if (eid, sid, cid) in existing_triples
+        ]
+        preview = " | ".join(err.format_message() for err in conflict_errors[:5])
+        raise ImportValidationError(
+            f"Phát hiện {len(conflict_errors)} đăng ký thi đã tồn tại trong CSDL (đã rollback toàn bộ): {preview}",
+            status_code=409,
+            row_errors=conflict_errors,
+        )
+
+    return [
+        DangKyThi(ky_thi_id=eid, sinh_vien_id=sid, mon_hoc_id=cid)
+        for _, _, eid, sid, cid in resolved_rows
+    ]
+
+
+def persist_import_result(
+    db: Session,
+    parse_result: ImportParseResult,
+) -> ImportCommitResult:
+    """Nạp toàn bộ bản ghi đã validate vào Session hiện tại (chạy trong transactional_scope).
+
+    Thực hiện `db.flush()` trước khi thoát hàm để bắt sớm lỗi ràng buộc CSDL và kích hoạt rollback
+    toàn lô nếu có bất kỳ bản ghi nào xung đột hoặc vi phạm khóa ngoại.
+    """
+    parse_result.raise_for_errors()
+    if not parse_result.records:
+        raise ImportValidationError(
+            "Không có bản ghi hợp lệ nào để nạp vào CSDL.",
+            status_code=400,
+        )
+
+    row_numbers = parse_result.row_numbers or list(range(2, 2 + len(parse_result.records)))
+    if parse_result.entity == "dang_ky_thi":
+        orm_objects = _build_registration_orm_rows(db, parse_result, row_numbers)
+    else:
+        orm_objects = _build_master_orm_rows(db, parse_result, row_numbers)
+
+    db.add_all(orm_objects)
+    db.flush()
+
+    spec = ENTITY_IMPORT_SPECS[parse_result.entity]
+    return ImportCommitResult(
+        entity=parse_result.entity,
+        file_format=parse_result.file_format,
+        filename=parse_result.filename,
+        total_rows=parse_result.total_rows,
+        imported_count=len(orm_objects),
+        neutralized_count=parse_result.neutralized_count,
+        message=f"Đã import thành công {len(orm_objects)} bản ghi {spec.label}.",
+    )
+
+
 __all__ = [
     "ALLOWED_IMPORT_EXTENSIONS",
     "DangKyThiImportRow",
     "ENTITY_IMPORT_SPECS",
     "EntityImportSpec",
+    "ImportCommitResult",
     "ImportEntity",
     "ImportFormat",
     "ImportParseResult",
@@ -656,6 +862,7 @@ __all__ = [
     "get_entity_spec",
     "parse_import_bytes",
     "parse_upload_file",
+    "persist_import_result",
     "read_upload_file_bounded",
     "validate_file_size",
 ]

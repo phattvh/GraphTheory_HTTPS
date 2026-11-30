@@ -20,11 +20,13 @@ from sqlalchemy.orm import Session
 
 from backend.services.import_service import (
     DangKyThiImportRow,
+    ImportCommitResult,
     ImportParseResult,
     ImportRowError,
     ImportValidationError,
     parse_import_bytes,
     parse_upload_file,
+    persist_import_result,
 )
 
 
@@ -41,10 +43,12 @@ def transactional_scope(db: Session) -> Iterator[Session]:
 
 __all__ = [
     "DangKyThiImportRow",
+    "ImportCommitResult",
     "ImportParseResult",
     "ImportRowError",
     "ImportValidationError",
     "parse_import_bytes",
     "parse_upload_file",
+    "persist_import_result",
     "transactional_scope",
 ]
