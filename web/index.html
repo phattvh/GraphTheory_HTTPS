@@ -16,6 +16,15 @@
       h1, h2, h3 {
         text-wrap: balance;
       }
+      #tab-crud h1 {
+        font-size: 1.375rem;
+        line-height: 1.3;
+      }
+      #tab-crud h2 {
+        font-size: 1.05rem;
+        line-height: 1.4;
+        letter-spacing: -0.01em;
+      }
       button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, [tabindex]:focus-visible {
         outline: 2px solid var(--https-focus-ring);
         outline-offset: 2px;
@@ -51,6 +60,22 @@
         <!-- MÀN HÌNH FIGMA 02: QUẢN LÝ DỮ LIỆU & IMPORT CSV/EXCEL (UC02 - UC07) -->
         <section id="tab-crud" class="admin-tab-section space-y-5">
           <h1 class="sr-only">Quản lý dữ liệu thi học phần - HTTPS</h1>
+          <div
+            id="crud-feedback-banner"
+            role="status"
+            aria-live="polite"
+            class="hidden flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs font-medium"
+          >
+            <span id="crud-feedback-text" class="min-w-0"></span>
+            <button
+              type="button"
+              onclick="hideCrudFeedback()"
+              aria-label="Đóng thông báo"
+              class="shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold hover:bg-black/5 transition"
+            >
+              Đóng
+            </button>
+          </div>
           <div class="w-full space-y-6">
             <div
               id="crud-panel-mon_hoc"
@@ -70,6 +95,7 @@
                     <input
                       id="course-search-input"
                       type="text"
+                      aria-label="Tìm kiếm môn học theo mã môn hoặc tên học phần"
                       oninput="renderCourseTable()"
                       placeholder="Tìm mã môn, tên môn học..."
                       class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
@@ -163,6 +189,7 @@
                     <input
                       id="student-search-input"
                       type="text"
+                      aria-label="Tìm kiếm sinh viên theo MSSV, họ tên, email hoặc lớp"
                       oninput="renderStudentTable()"
                       placeholder="Tìm MSSV, họ tên, email, lớp..."
                       class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
@@ -255,6 +282,7 @@
                     <input
                       id="exam-search-input"
                       type="text"
+                      aria-label="Tìm kiếm kỳ thi theo mã kỳ thi, tên kỳ thi hoặc trạng thái"
                       oninput="renderExamTable()"
                       placeholder="Tìm mã kỳ thi, tên kỳ thi, trạng thái..."
                       class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
@@ -348,6 +376,7 @@
                     <input
                       id="room-search-input"
                       type="text"
+                      aria-label="Tìm kiếm phòng thi theo mã phòng, tên phòng hoặc tòa nhà"
                       oninput="renderRoomTable()"
                       placeholder="Tìm mã phòng, tên phòng, tòa nhà..."
                       class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
@@ -448,6 +477,7 @@
                     <input
                       id="registration-search-input"
                       type="text"
+                      aria-label="Tìm kiếm đăng ký thi theo MSSV, họ tên, mã môn hoặc tên môn"
                       oninput="renderRegistrationTable()"
                       placeholder="Tìm MSSV, họ tên SV, mã môn, tên môn..."
                       class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
@@ -641,6 +671,8 @@
 
             <p
               id="course-form-error"
+              role="alert"
+              aria-live="polite"
               class="text-xs font-medium text-red-600 min-h-[1rem]"
             ></p>
 
@@ -775,6 +807,8 @@
 
             <p
               id="student-form-error"
+              role="alert"
+              aria-live="polite"
               class="text-xs font-medium text-red-600 min-h-[1rem]"
             ></p>
 
@@ -940,6 +974,8 @@
 
             <p
               id="exam-form-error"
+              role="alert"
+              aria-live="polite"
               class="text-xs font-medium text-red-600 min-h-[1rem]"
             ></p>
 
@@ -1090,6 +1126,8 @@
 
             <p
               id="room-form-error"
+              role="alert"
+              aria-live="polite"
               class="text-xs font-medium text-red-600 min-h-[1rem]"
             ></p>
 
@@ -1204,6 +1242,8 @@
 
             <p
               id="registration-form-error"
+              role="alert"
+              aria-live="polite"
               class="text-xs font-medium text-red-600 min-h-[1rem]"
             ></p>
 
@@ -1510,6 +1550,12 @@
                 Bạn có chắc chắn muốn xóa bản ghi này? Hành động này không thể
                 hoàn tác.
               </p>
+              <p
+                id="delete-alert-error"
+                role="alert"
+                aria-live="polite"
+                class="hidden text-xs font-medium text-red-600 pt-1"
+              ></p>
             </div>
           </div>
 
