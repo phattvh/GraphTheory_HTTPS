@@ -102,6 +102,11 @@ def test_jwt_storage_and_role_redirection():
         "Bearer ",
         '"/student.html"',
         '"/index.html"',
+        'window.addEventListener("storage"',
+        "evt.key === null",
+        "evt.key === AUTH_TOKEN_KEY",
+        "renderAuthenticatedUserUI(null)",
+        "syncCurrentUserProfile()",
     ]:
         assert auth_marker in auth_js, f"web/js/core/auth.js thiếu thành phần JWT/Role: {auth_marker}"
     assert "enforceRouteGuard({ requireAuth: false })" not in auth_js, (
@@ -130,13 +135,20 @@ const vm = require("vm");
 const assert = require("assert");
 
 const store = new Map();
+const storageHandlers = [];
 const sandbox = {
   localStorage: {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
     setItem: (k, v) => store.set(k, String(v)),
     removeItem: (k) => store.delete(k),
+    clear: () => store.clear(),
   },
-  window: { location: { pathname: "/login.html", search: "", href: "/login.html" } },
+  window: {
+    location: { pathname: "/login.html", search: "", href: "/login.html" },
+    addEventListener: (name, fn) => {
+      if (name === "storage" && typeof fn === "function") storageHandlers.push(fn);
+    },
+  },
   document: { addEventListener: () => {}, querySelector: () => null },
   URLSearchParams,
   atob: (b64) => Buffer.from(b64, "base64").toString("binary"),
@@ -318,6 +330,22 @@ sandbox.saveAuthSession({ access_token: adminJwt });
   sandbox.handleLogout();
   assert.strictEqual(store.size, 0);
   assert.strictEqual(sandbox.window.location.href, "/login.html");
+
+  // Multi-tab storage sync: localStorage.clear() (evt.key === null) + cross-tab role switch
+  assert.strictEqual(storageHandlers.length, 1);
+  const onStorage = storageHandlers[0];
+
+  sandbox.saveAuthSession({ access_token: adminJwt });
+  sandbox.window.location = { pathname: "/index.html", search: "", href: "/index.html" };
+  store.clear();
+  onStorage({ key: null, newValue: null, oldValue: null });
+  assert.strictEqual(sandbox.window.location.href, "/login.html");
+  assert.strictEqual(domNodes["header-user-name"].textContent, "Tài khoản hệ thống");
+
+  sandbox.window.location = { pathname: "/index.html", search: "", href: "/index.html" };
+  store.set("access_token", svJwt);
+  onStorage({ key: "access_token", newValue: svJwt, oldValue: adminJwt });
+  assert.strictEqual(sandbox.window.location.href, "/student.html");
 })().catch((err) => {
   console.error(err);
   process.exit(1);

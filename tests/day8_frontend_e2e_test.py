@@ -84,6 +84,7 @@ class CDPClient:
         self._next_id = 1
         self._text_buf: list[str] = []
         self.events: list[dict[str, Any]] = []
+        self.debug_port: int | None = None
 
     def _send(self, data: bytes) -> None:
         if data:
@@ -137,6 +138,15 @@ class CDPClient:
         out = [e for e in self.events if "id" not in e]
         self.events = [e for e in self.events if "id" in e]
         return out
+
+    def wait_for_event(self, method_name: str, timeout: float = 10.0) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            for idx, msg in enumerate(self.events):
+                if "id" not in msg and msg.get("method") == method_name:
+                    return self.events.pop(idx)
+            self._pump_once(timeout=0.08)
+        raise TimeoutError(f"CDP timeout waiting for event {method_name}")
 
     def call(self, method: str, params: dict[str, Any] | None = None, timeout: float = 15.0) -> dict[str, Any]:
         req_id = self._next_id
@@ -242,6 +252,7 @@ class HeadlessBrowserSession:
             raise RuntimeError("Không kết nối được DevTools port của Edge/Chrome headless.")
 
         self.cdp = CDPClient(ws_url, timeout=15.0)
+        self.cdp.debug_port = self.port
         self.cdp.call("Page.enable")
         self.cdp.call("Runtime.enable")
         self.cdp.call("Network.enable")
@@ -990,10 +1001,204 @@ def test_browser_e2e_admin_crud_flows(cdp: CDPClient) -> None:
         cleanup_e2e_records(HTTPS_BASE)
 
 
+def open_second_tab(primary_cdp: CDPClient, url: str = "about:blank") -> tuple[str, CDPClient]:
+    assert primary_cdp.debug_port is not None, "CDPClient.debug_port chưa được gán"
+    res = primary_cdp.call("Target.createTarget", {"url": url})
+    target_id = res["targetId"]
+    ws_url = None
+    deadline = time.monotonic() + 10.0
+    while time.monotonic() < deadline:
+        resp = requests.get(f"http://127.0.0.1:{primary_cdp.debug_port}/json/list", timeout=1.0)
+        if resp.status_code == 200:
+            for t in resp.json():
+                if t.get("id") == target_id and t.get("webSocketDebuggerUrl"):
+                    ws_url = t["webSocketDebuggerUrl"]
+                    break
+        if ws_url:
+            break
+        time.sleep(0.1)
+    if not ws_url:
+        raise RuntimeError(f"Không tìm thấy WebSocket URL cho tab mới {target_id}")
+    tab_cdp = CDPClient(ws_url, timeout=15.0)
+    tab_cdp.debug_port = primary_cdp.debug_port
+    tab_cdp.call("Page.enable")
+    tab_cdp.call("Runtime.enable")
+    tab_cdp.call("Network.enable")
+    return target_id, tab_cdp
+
+
+def close_second_tab(primary_cdp: CDPClient, target_id: str, tab_cdp: CDPClient | None) -> None:
+    if tab_cdp is not None:
+        tab_cdp.close()
+    try:
+        primary_cdp.call("Target.closeTarget", {"targetId": target_id})
+    except Exception:
+        pass
+
+
+def test_browser_e2e_multitab_storage_sync(cdp: CDPClient) -> None:
+    """E2E Trình duyệt thật: Đồng bộ multi-tab handleLogout(), localStorage.clear() (A3b) & chuyển vai trò giữa 2 tab."""
+    browser_login(cdp, "admin", "admin123", "/index.html")
+    cdp.wait_until(
+        "document.getElementById('header-user-name')?.textContent.trim() === 'Quản trị viên Hệ thống'",
+        timeout=10.0,
+        desc="tab1 admin logged in",
+    )
+
+    tab2_id, cdp2 = open_second_tab(cdp, f"{HTTPS_BASE}/index.html")
+    try:
+        cdp2.wait_until(
+            "document.readyState === 'complete' && document.getElementById('header-user-name')?.textContent.trim() === 'Quản trị viên Hệ thống'",
+            timeout=12.0,
+            desc="tab2 admin ready",
+        )
+
+        # 1. handleLogout() ở Tab 2 -> Tab 1 tự redirect về /login.html
+        cdp2.eval("document.getElementById('btn-admin-logout').click()", await_promise=False)
+        cdp2.wait_until(
+            "window.location.pathname.endsWith('/login.html') && document.readyState === 'complete'",
+            timeout=10.0,
+            desc="tab2 logout redirect",
+        )
+        cdp.wait_until(
+            "window.location.pathname.endsWith('/login.html') && document.readyState === 'complete'",
+            timeout=10.0,
+            desc="tab1 synced redirect on handleLogout()",
+        )
+
+        # 2. localStorage.clear() ở Tab 2 (evt.key === null) -> Tab 1 tự reset & redirect về /login.html
+        browser_login(cdp, "admin", "admin123", "/index.html")
+        cdp.wait_until(
+            "document.getElementById('header-user-name')?.textContent.trim() === 'Quản trị viên Hệ thống'",
+            timeout=10.0,
+            desc="tab1 admin re-logged in before clear",
+        )
+        cdp2.navigate(f"{HTTPS_BASE}/index.html")
+        cdp2.wait_until(
+            "document.getElementById('header-user-name')?.textContent.trim() === 'Quản trị viên Hệ thống'",
+            timeout=10.0,
+            desc="tab2 admin ready before clear",
+        )
+        cdp2.eval("localStorage.clear()", await_promise=False)
+        cdp.wait_until(
+            "window.location.pathname.endsWith('/login.html') && !localStorage.getItem('access_token')",
+            timeout=10.0,
+            desc="tab1 redirected to /login.html after Tab 2 localStorage.clear()",
+        )
+
+        # 3. Cross-tab same-role token update không reload thừa + cross-tab role switch (admin -> sv01) redirect /index.html -> /student.html
+        browser_login(cdp, "admin", "admin123", "/index.html")
+        cdp.wait_until(
+            "document.getElementById('header-user-name')?.textContent.trim() === 'Quản trị viên Hệ thống'",
+            timeout=10.0,
+            desc="tab1 admin ready before role switch",
+        )
+        cdp2.navigate(f"{HTTPS_BASE}/index.html")
+        cdp2.wait_until(
+            "document.getElementById('header-user-name')?.textContent.trim() === 'Quản trị viên Hệ thống'",
+            timeout=10.0,
+            desc="tab2 admin ready before role switch",
+        )
+
+        # Đảm bảo JWT mới có iat/exp khác giây so với token hiện tại để trình duyệt phát StorageEvent
+        cdp.eval("window.__sameRoleNoReloadMarker = 'alive'", await_promise=False)
+        time.sleep(1.1)
+        admin_tok_fresh, _ = api_login(HTTPS_BASE, "admin", "admin123")
+        cdp2.eval(f"localStorage.setItem('access_token', {json.dumps(admin_tok_fresh)})", await_promise=False)
+        time.sleep(0.5)
+        assert cdp.eval("window.location.pathname", await_promise=False).endswith("/index.html")
+        assert cdp.eval("window.__sameRoleNoReloadMarker", await_promise=False) == "alive", (
+            "Tab 1 bị reload không cần thiết khi token mới ở Tab 2 vẫn cùng vai trò admin trên /index.html!"
+        )
+
+        # Ghi đè access_token bằng token sinh_vien (sv01) ở Tab 2 -> Tab 1 tự chuyển từ /index.html sang /student.html
+        sv_tok, _ = api_login(HTTPS_BASE, "sv01", "student123")
+        cdp2.eval(f"localStorage.setItem('access_token', {json.dumps(sv_tok)})", await_promise=False)
+        cdp.wait_until(
+            "window.location.pathname.endsWith('/student.html') && document.readyState === 'complete'",
+            timeout=12.0,
+            desc="tab1 redirected to /student.html on cross-tab sv01 role switch",
+        )
+        cdp.wait_until(
+            "document.getElementById('student-user-display')?.textContent.includes('Nguyễn Văn Bình')",
+            timeout=10.0,
+            desc="tab1 student profile synced after role switch redirect",
+        )
+
+        print("✓ Browser E2E Multi-tab storage sync & role switch passed!", flush=True)
+    finally:
+        close_second_tab(cdp, tab2_id, cdp2)
+        cdp.navigate(f"{HTTPS_BASE}/login.html")
+        cdp.eval("localStorage.clear()", await_promise=False)
+
+
+def test_browser_e2e_crud_network_failure_and_retry(cdp: CDPClient) -> None:
+    """E2E Trình duyệt thật: CDP Fetch.failRequest giả lập lỗi mạng GET /api/v1/mon-hoc -> hiển thị role='alert' + nút 'Thử lại' -> phục hồi dữ liệu thật."""
+    browser_login(cdp, "admin", "admin123", "/index.html")
+    cdp.navigate(f"{HTTPS_BASE}/login.html")
+
+    fetch_enabled = False
+    try:
+        cdp.call(
+            "Fetch.enable",
+            {"patterns": [{"urlPattern": "*/api/v1/mon-hoc*", "requestStage": "Request"}]},
+        )
+        fetch_enabled = True
+        cdp.drain_events(0.05)
+
+        cdp.navigate(f"{HTTPS_BASE}/index.html", wait_ready=False)
+        paused = cdp.wait_for_event("Fetch.requestPaused", timeout=12.0)
+        req_id = paused["params"]["requestId"]
+        cdp.call("Fetch.failRequest", {"requestId": req_id, "errorReason": "Failed"})
+
+        cdp.call("Fetch.disable")
+        fetch_enabled = False
+
+        cdp.wait_until(
+            "document.readyState === 'complete' && Boolean(document.querySelector('#course-table-body [role=\"alert\"] button'))",
+            timeout=12.0,
+            desc="course table error row with Thử lại button",
+        )
+        err_state = cdp.eval(
+            """
+            (() => {
+              const alertEl = document.querySelector('#course-table-body [role="alert"]');
+              const btn = alertEl ? alertEl.querySelector('button') : null;
+              return {
+                courseCount: courseRecords.length,
+                stateError: crudEntityState.mon_hoc.error,
+                alertText: alertEl ? alertEl.textContent.trim() : '',
+                btnText: btn ? btn.textContent.trim() : '',
+              };
+            })()
+            """,
+            await_promise=False,
+        )
+        assert err_state["courseCount"] == 0, err_state
+        assert err_state["stateError"], err_state
+        assert err_state["btnText"] == "Thử lại", err_state
+
+        cdp.eval("document.querySelector('#course-table-body [role=\"alert\"] button').click()", await_promise=False)
+        cdp.wait_until(
+            "courseRecords.length >= 15 && document.querySelector('#course-table-body [role=\"alert\"]') === null && document.querySelectorAll('#course-table-body tr').length >= 15",
+            timeout=12.0,
+            desc="course table reloaded after clicking Thử lại",
+        )
+        print("✓ Browser E2E CRUD network failure + Thử lại retry passed!", flush=True)
+    finally:
+        if fetch_enabled:
+            try:
+                cdp.call("Fetch.disable")
+            except Exception:
+                pass
+
+
 if __name__ == "__main__":
     cleanup_e2e_records(HTTPS_BASE)
     test_live_http_and_caddy_both_origins()
     with HeadlessBrowserSession() as cdp:
         test_browser_e2e_auth_and_student_portal(cdp)
+        test_browser_e2e_multitab_storage_sync(cdp)
+        test_browser_e2e_crud_network_failure_and_retry(cdp)
         test_browser_e2e_admin_crud_flows(cdp)
     print("ALL DAY 8 FRONTEND E2E TESTS PASSED!", flush=True)
