@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="overflow-x-clip">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Thống kê KPI, tỷ lệ lấp đầy phòng thi và phân bố số môn thi trong ngày trên hệ thống xếp lịch HTTPS." />
   <title>HTTPS - Thống kê &amp; phân tích kỳ thi</title>
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
   <!-- Tailwind CSS & Chart.js v4 CDN theo 07. Technology stack.md -->
@@ -10,19 +11,41 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" crossorigin="anonymous" defer></script>
   <link rel="stylesheet" href="/css/layout.css" />
   <style>
-    #tab-stats h2 {
+    /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: none · nav: top-drawer · footer: none */
+    /* Hallmark · pre-emit critique: P4 H5 E5 S5 R5 V4 · weakest: S, KPI labels previously used tracked uppercase distorting χ(G); switched to sentence-case labels and H1->H2 hierarchy */
+    #tab-stats h1 {
       font-size: 1.375rem;
       line-height: 1.3;
       letter-spacing: -0.02em;
+      text-wrap: balance;
     }
-    #tab-stats h3 {
+    #tab-stats h2 {
       font-size: 1.05rem;
       line-height: 1.4;
       letter-spacing: -0.01em;
+      text-wrap: balance;
+    }
+    select:focus-visible, button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--https-focus-ring);
+      outline-offset: 2px;
+    }
+    button:active, select:active {
+      transform: translateY(0.5px);
+    }
+    select:disabled, button:disabled {
+      background-color: var(--https-surface-subtle);
+      color: var(--https-muted);
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button:active, select:active {
+        transform: none;
+      }
     }
   </style>
 </head>
-<body data-admin-page="stats" class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col">
+<body data-admin-page="stats" class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col overflow-x-clip">
 
   <div id="admin-layout-shell" class="flex-1 flex flex-col min-h-screen">
     <!-- Header & Sidebar được render dùng chung bởi web/js/admin/layout.js -->
@@ -35,9 +58,9 @@
         <!-- Thanh tiêu đề & Bộ lọc 2 cấp Năm học -> Kỳ thi -->
         <header class="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-slate-200">
           <div>
-            <h2 id="stats-exam-heading" class="text-lg font-bold text-slate-900">
+            <h1 id="stats-exam-heading" class="text-lg font-bold text-slate-900">
               Thống kê &amp; phân tích kỳ thi
-            </h2>
+            </h1>
           </div>
 
           <div class="flex flex-wrap items-center gap-3 no-print">
@@ -47,7 +70,7 @@
                 id="stats-year-select"
                 aria-label="Chọn năm học thống kê"
                 onchange="handleStatsYearChange()"
-                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600"
+                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <option value="2026 - 2027" selected>2026 - 2027</option>
                 <option value="2025 - 2026">2025 - 2026</option>
@@ -60,7 +83,7 @@
                 id="stats-exam-select"
                 aria-label="Chọn kỳ thi thống kê"
                 onchange="handleStatsExamChange()"
-                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600"
+                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <option value="KTHK1_2026" selected>KTHK1_2026 - Thi cuối kỳ HK1</option>
               </select>
@@ -71,22 +94,22 @@
         <!-- 4 Thẻ KPI Vận hành & Đồ thị Tổng quan (UC13) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-            <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">TỔNG MÔN THI |V|</div>
+            <div class="text-xs font-semibold text-slate-600">Tổng môn thi |V|</div>
             <div id="kpi-total-courses" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">15 môn</div>
           </div>
 
           <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-            <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">TỔNG SỐ SINH VIÊN</div>
+            <div class="text-xs font-semibold text-slate-600">Tổng số sinh viên</div>
             <div id="kpi-total-students" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">100 SV</div>
           </div>
 
           <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-            <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">SỐ CA THI TỐI ƯU χ(G)</div>
+            <div class="text-xs font-semibold text-slate-600">Số ca thi tối ưu χ(G)</div>
             <div id="kpi-min-shifts" class="text-2xl font-bold text-blue-600 mt-1 tabular-nums">4 ca</div>
           </div>
 
           <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-            <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">TỶ LỆ LẤP ĐẦY PHÒNG TB</div>
+            <div class="text-xs font-semibold text-slate-600">Tỷ lệ lấp đầy phòng trung bình</div>
             <div id="kpi-room-utilization" class="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">75.0%</div>
           </div>
         </div>
@@ -95,9 +118,9 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <!-- Biểu đồ 1: Tỷ lệ lấp đầy phòng & Sĩ số theo từng Ca thi -->
           <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
-            <h3 class="text-sm font-bold text-slate-900">
+            <h2 class="text-sm font-bold text-slate-900">
               Biểu đồ 1: Tỷ lệ lấp đầy phòng theo từng ca thi
-            </h3>
+            </h2>
 
             <div class="relative w-full h-72">
               <canvas
@@ -110,9 +133,9 @@
 
           <!-- Biểu đồ 2: Phân bố số môn thi trong 1 ngày của Sinh viên (UC14) -->
           <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
-            <h3 class="text-sm font-bold text-slate-900">
+            <h2 class="text-sm font-bold text-slate-900">
               Biểu đồ 2: Phân bố số môn thi trong 1 ngày của sinh viên
-            </h3>
+            </h2>
 
             <div class="relative w-full h-72">
               <canvas
@@ -126,9 +149,9 @@
 
         <!-- Bảng chi tiết Phân bổ từng Ca thi (Bổ sung thông tin vận hành, không lặp Biểu đồ 2) -->
         <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-          <h3 class="text-sm font-bold text-slate-900">
+          <h2 class="text-sm font-bold text-slate-900">
             Chi tiết phân bổ từng ca thi
-          </h3>
+          </h2>
 
           <div class="overflow-x-auto">
             <table class="w-full text-center border-collapse border border-slate-200 text-xs">

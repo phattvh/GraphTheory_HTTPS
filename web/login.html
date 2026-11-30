@@ -3,9 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Đăng nhập hệ thống xếp lịch thi tự động HTTPS bằng tài khoản Phòng Đào tạo hoặc mã số sinh viên." />
     <title>HTTPS - Đăng nhập hệ thống</title>
     <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
     <link rel="stylesheet" href="/css/login.css" />
+    <style>
+      /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: split · nav: none · footer: none */
+      /* Hallmark · pre-emit critique: P4 H5 E5 S5 R4 V4 · weakest: R, page delegates tokens to external login.css; inline guard enforces overflow-x clip and interactive state coverage */
+      html, body { overflow-x: clip; }
+      button:focus-visible, input:focus-visible { outline: 3px solid var(--https-focus-ring); outline-offset: 2px; }
+      button:active:not(:disabled) { transform: translateY(1px); }
+      button:disabled, input:disabled { opacity: 0.65; cursor: not-allowed; }
+      @media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; } }
+    </style>
   </head>
   <body class="login-body">
     <main class="https-login-wrap">
