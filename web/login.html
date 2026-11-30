@@ -3,9 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>HTTPS - Đăng nhập Hệ thống</title>
+    <meta name="description" content="Đăng nhập hệ thống xếp lịch thi tự động HTTPS bằng tài khoản Phòng Đào tạo hoặc mã số sinh viên." />
+    <title>HTTPS - Đăng nhập hệ thống</title>
     <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
     <link rel="stylesheet" href="/css/login.css" />
+    <style>
+      /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: split · nav: none · footer: none */
+      /* Hallmark · pre-emit critique: P4 H5 E5 S5 R4 V4 · weakest: R, page delegates tokens to external login.css; inline guard enforces overflow-x clip and interactive state coverage */
+      html, body { overflow-x: clip; }
+      button:focus-visible, input:focus-visible { outline: 3px solid var(--https-focus-ring); outline-offset: 2px; }
+      button:active:not(:disabled) { transform: translateY(1px); }
+      button:disabled, input:disabled { opacity: 0.65; cursor: not-allowed; }
+      @media (prefers-reduced-motion: reduce) { button:active:not(:disabled) { transform: none; } }
+    </style>
   </head>
   <body class="login-body">
     <main class="https-login-wrap">
@@ -507,7 +518,7 @@
                 </button>
               </div>
               <p class="https-login__caps" id="login-caps" data-caps hidden>
-                ⚠ Đang bật Caps Lock
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-right:4px" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>Đang bật Caps Lock
               </p>
               <p
                 class="https-login__error"
@@ -543,5 +554,6 @@
 
     <script src="/js/core/auth.js"></script>
     <script src="/js/core/login.js"></script>
+    <script src="/js/core/motion.js" defer></script>
   </body>
 </html>

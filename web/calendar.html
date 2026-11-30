@@ -1,33 +1,55 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="overflow-x-clip">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HTTPS - Lịch thi Toàn trường FullCalendar</title>
+  <meta name="description" content="Lịch thi toàn trường theo tuần và tháng trên FullCalendar cho hệ thống xếp lịch thi HTTPS." />
+  <title>HTTPS - Lịch thi toàn trường</title>
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
   <!-- Tailwind CSS & FullCalendar v6 CDN theo 07. Technology stack.md -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" integrity="sha384-B1OFx8Gy9GjPu8UbUyXbGQpzll9ubAUQ9agInFJ8NnD7nYG1u/CLR+Sqr5yifl4q" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/vi.global.min.js" integrity="sha384-9+ItvXCAtpB5kTPSX3nOe9eCBfTjCEKdLd/Oo8lYa9pM4qPFgMUiIcSgX9BvvTcu" crossorigin="anonymous" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
   <link rel="stylesheet" href="/css/layout.css" />
   <style>
-    /* Phân cấp Typography chuẩn tỷ lệ >= 1.25:1 & tinh chỉnh FullCalendar (Data-Dense Academic Schedule) */
-    #tab-calendar h2 {
+    /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: none · nav: top-drawer · footer: none */
+    /* Hallmark · pre-emit critique: P4 H5 E5 S5 R5 V4 · weakest: E, FullCalendar overrides had raw hexes and width transition; tokenized all colors, snapped spacing to 4px, and fixed contrast/focus */
+    :root {
+      --cal-border: #e2e8f0;
+      --cal-border-strong: #cbd5e1;
+      --cal-border-hover: #94a3b8;
+      --cal-surface-card: #fefeff;
+      --cal-surface: #f7f9fc;
+      --cal-surface-subtle: #f1f5f9;
+      --cal-surface-empty: #fafafa;
+      --cal-today-bg: rgba(37, 99, 235, 0.05);
+      --cal-accent: #2563eb;
+      --cal-focus-ring: #1d4ed8;
+      --cal-focus-glow: rgba(37, 99, 235, 0.16);
+      --cal-ink-strong: #1d283a;
+      --cal-ink-body: #334155;
+      --cal-muted: #475569;
+    }
+    /* Phan cap Typography chuan ty le >= 1.25:1 & tinh chinh FullCalendar */
+    #tab-calendar h1 {
       font-size: 1.375rem;
       line-height: 1.3;
       letter-spacing: -0.02em;
+      text-wrap: balance;
     }
-    #tab-calendar h3 {
+    #tab-calendar h2 {
       font-size: 1.05rem;
       line-height: 1.4;
       letter-spacing: -0.01em;
+      text-wrap: balance;
     }
     #admin-fullcalendar {
-      --fc-border-color: #e2e8f0;
-      --fc-page-bg-color: #ffffff;
-      --fc-neutral-bg-color: #f8fafc;
-      --fc-today-bg-color: rgba(37, 99, 235, 0.05);
-      --fc-now-indicator-color: #2563eb;
+      --fc-border-color: var(--cal-border);
+      --fc-page-bg-color: var(--cal-surface-card);
+      --fc-neutral-bg-color: var(--cal-surface);
+      --fc-today-bg-color: var(--cal-today-bg);
+      --fc-now-indicator-color: var(--cal-accent);
       font-family: inherit;
     }
     #admin-fullcalendar .fc-col-header,
@@ -38,20 +60,20 @@
       width: 100% !important;
     }
     #admin-fullcalendar .fc-col-header-cell {
-      background-color: #f8fafc;
-      padding: 10px 4px;
+      background-color: var(--cal-surface);
+      padding: 8px 4px;
       font-size: 0.78rem;
       font-weight: 700;
-      color: #1e293b;
-      transition: width 180ms ease;
+      color: var(--cal-ink-strong);
+      transition: background-color 150ms ease, color 150ms ease;
     }
     #admin-fullcalendar .fc-col-header-cell.is-empty-day-col {
-      background-color: #f1f5f9;
-      color: #64748b;
+      background-color: var(--cal-surface-subtle);
+      color: var(--cal-muted);
     }
     #admin-fullcalendar .fc-timegrid-col.is-empty-day-col,
     #admin-fullcalendar .fc-daygrid-day.is-empty-day-col {
-      background-color: #fafafa;
+      background-color: var(--cal-surface-empty);
     }
     #admin-fullcalendar tr.is-empty-week-row .fc-daygrid-day-frame {
       min-height: 44px !important;
@@ -60,15 +82,15 @@
     #admin-fullcalendar .fc-daygrid-day-number {
       font-size: 0.74rem;
       font-weight: 600;
-      color: #334155;
+      color: var(--cal-ink-body);
       font-variant-numeric: tabular-nums;
     }
     #admin-fullcalendar .fc-timegrid-axis-cushion,
     #admin-fullcalendar .fc-timegrid-slot-label-cushion {
       white-space: nowrap;
-      padding: 6px 10px;
+      padding: 8px 12px;
       font-weight: 700;
-      color: #1e293b;
+      color: var(--cal-ink-strong);
     }
     #admin-fullcalendar.is-shift-axis .fc-timegrid-slot {
       height: var(--https-shift-row-height, 9rem);
@@ -77,11 +99,11 @@
       border-top-style: solid;
     }
     #admin-fullcalendar.is-shift-axis .fc-timegrid-event-harness {
-      left: 3px !important;
-      right: 3px !important;
+      left: 4px !important;
+      right: 4px !important;
     }
     #admin-fullcalendar .fc-timegrid-event {
-      margin: 3px 3px !important;
+      margin: 4px 4px !important;
     }
     #calendar-search-input::-webkit-calendar-picker-indicator {
       display: none !important;
@@ -104,12 +126,12 @@
     #admin-fullcalendar .fc-daygrid-event {
       white-space: normal;
       min-height: 62px;
-      padding: 6px 8px;
-      margin: 4px 3px !important;
+      padding: 8px 8px;
+      margin: 4px 4px !important;
       display: flex;
       align-items: center;
     }
-    /* Khung chọn Năm học / Học kỳ / Tuần có nhãn nổi trên viền */
+    /* Khung chon Nam hoc / Hoc ky / Tuan co nhan noi tren vien */
     .https-outlined-select-group {
       position: relative;
       display: inline-flex;
@@ -120,34 +142,43 @@
       top: -7px;
       left: 10px;
       padding: 0 4px;
-      background-color: #ffffff;
+      background-color: var(--cal-surface-card);
       font-size: 10.5px;
-      font-weight: 500;
+      font-weight: 600;
       line-height: 1;
-      color: #94a3b8;
+      color: var(--cal-muted);
       pointer-events: none;
     }
     .https-outlined-select {
       appearance: none;
       -webkit-appearance: none;
-      padding: 7px 30px 6px 12px;
-      border: 1px solid #cbd5e1;
+      padding: 8px 32px 8px 12px;
+      border: 1px solid var(--cal-border-strong);
       border-radius: 5px;
-      background-color: #ffffff;
-      color: #1e293b;
+      background-color: var(--cal-surface-card);
+      color: var(--cal-ink-strong);
       font-size: 12.5px;
       font-weight: 500;
       line-height: 1.25;
       cursor: pointer;
-      transition: border-color 150ms ease, box-shadow 150ms ease;
+      transition: border-color 150ms ease;
     }
-    .https-outlined-select:hover {
-      border-color: #94a3b8;
+    .https-outlined-select:hover:not(:disabled) {
+      border-color: var(--cal-border-hover);
     }
     .https-outlined-select:focus {
-      outline: none;
-      border-color: #2563eb;
-      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+      border-color: var(--cal-accent);
+      box-shadow: 0 0 0 2px var(--cal-focus-glow);
+    }
+    .https-outlined-select:focus-visible,
+    #admin-fullcalendar .fc-button:focus-visible,
+    #calendar-search-input:focus-visible,
+    button:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--cal-focus-ring);
+      outline-offset: 2px;
     }
     .https-outlined-select-arrow {
       position: absolute;
@@ -156,8 +187,14 @@
       transform: translateY(-50%);
       width: 10px;
       height: 10px;
-      color: #64748b;
+      color: var(--cal-muted);
       pointer-events: none;
+    }
+    button:disabled, select:disabled, input:disabled {
+      background-color: var(--cal-surface-subtle);
+      color: var(--cal-muted);
+      opacity: 0.65;
+      cursor: not-allowed;
     }
     @media (prefers-reduced-motion: reduce) {
       #admin-fullcalendar .fc-event {
@@ -166,7 +203,7 @@
     }
   </style>
 </head>
-<body data-admin-page="calendar" class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col">
+<body data-admin-page="calendar" class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col overflow-x-clip">
 
   <div id="admin-layout-shell" class="flex-1 flex flex-col min-h-screen">
     <!-- Header 2 tầng & Right Collapsible Drawer được render dùng chung bởi web/js/admin/layout.js -->
@@ -179,7 +216,7 @@
         <!-- Thanh tiêu đề kỳ thi, Chú giải 4 màu ca thi & Nút In Lịch Toàn Trường tách riêng nổi bật -->
         <header class="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-slate-200">
           <div>
-            <h2 class="font-bold text-slate-900">Lịch thi Toàn trường</h2>
+            <h1 class="font-bold text-slate-900">Lịch thi toàn trường</h1>
           </div>
 
           <div class="flex flex-wrap items-center gap-4">
@@ -205,13 +242,13 @@
 
             <!-- Nút In Lịch Toàn Trường (PDF) tách riêng và thiết kế khác biệt hoàn toàn -->
             <button type="button" id="btn-print-calendar" onclick="window.print()"
-              class="no-print inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-sm ring-1 ring-blue-700/20 transition cursor-pointer">
+              class="no-print inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm ring-1 ring-blue-700/20 transition cursor-pointer whitespace-nowrap">
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="6 9 6 2 18 2 18 9"></polyline>
                 <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
                 <rect x="6" y="14" width="12" height="8"></rect>
               </svg>
-              <span>In Lịch Toàn Trường</span>
+              <span>In lịch toàn trường</span>
             </button>
           </div>
         </header>
@@ -220,7 +257,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 no-print">
           <!-- Ô tìm kiếm duy nhất bên trái (gợi ý từ khóa chính qua datalist) -->
           <div class="relative flex-1 min-w-[240px] max-w-md">
-            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
@@ -230,7 +267,7 @@
               oninput="filterCalendarEvents()"
               placeholder="Tìm mã môn, tên môn, phòng thi, ca thi (VD: IT001, A101, Ca 1)..."
               aria-label="Tìm kiếm môn học, phòng thi hoặc ca thi"
-              class="w-full pl-9 pr-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200/60 focus:bg-white text-slate-800 border border-transparent focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition"
+              class="w-full pl-9 pr-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200/60 focus:bg-white text-slate-800 border border-transparent focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1 transition"
             />
             <datalist id="calendar-search-suggestions" class="hidden">
               <option value="IT001">IT001 - Lý thuyết Đồ thị</option>
@@ -273,9 +310,9 @@
               <select id="calendar-select-semester" onchange="handleAcademicPeriodChange('semester')"
                 aria-label="Chọn học kỳ"
                 class="https-outlined-select min-w-[116px]">
-                <option value="HK1" selected>Học Kỳ 1</option>
-                <option value="HK2">Học Kỳ 2</option>
-                <option value="HK3">Học Kỳ Hè</option>
+                <option value="HK1" selected>Học kỳ 1</option>
+                <option value="HK2">Học kỳ 2</option>
+                <option value="HK3">Học kỳ hè</option>
               </select>
               <svg class="https-outlined-select-arrow" viewBox="0 0 10 6" fill="currentColor" aria-hidden="true">
                 <path d="M0 0.5L5 5.5L10 0.5H0Z" />
@@ -320,13 +357,13 @@
             <!-- Chuyển chế độ xem Tuần (timeGridWeek) & Tháng (dayGridMonth) -->
             <button type="button" id="btn-view-week" data-calendar-view="timeGridWeek"
               aria-pressed="true" onclick="switchCalendarView('timeGridWeek')"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition cursor-pointer">
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white active:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 transition cursor-pointer">
               Tuần
             </button>
 
             <button type="button" id="btn-view-month" data-calendar-view="dayGridMonth"
               aria-pressed="false" onclick="switchCalendarView('dayGridMonth')"
-              class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:text-slate-900 transition cursor-pointer">
+              class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:text-slate-900 active:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 transition cursor-pointer">
               Tháng
             </button>
           </div>
@@ -340,9 +377,9 @@
               <span id="calendar-view-badge" class="px-2.5 py-1 rounded-md text-xs font-bold bg-blue-50 text-blue-800">
                 Chế độ xem: Tuần
               </span>
-              <h3 id="calendar-current-range" class="font-bold text-slate-900 tabular-nums">
+              <h2 id="calendar-current-range" class="font-bold text-slate-900 tabular-nums">
                 Tuần thi: Thứ Hai 15/12/2026 - Thứ Bảy 20/12/2026
-              </h3>
+              </h2>
             </div>
           </div>
 
@@ -356,6 +393,7 @@
   <script src="/js/core/auth.js"></script>
   <script src="/js/core/api.js"></script>
   <script src="/js/admin/layout.js"></script>
+  <script src="/js/core/motion.js" defer></script>
   <script src="/js/admin/calendar.js" defer></script>
 </body>
 </html>

@@ -27,6 +27,11 @@ from backend.schemas.master_data import (
     SinhVienOut,
     SinhVienUpdate,
 )
+from backend.schemas.schedule import (
+    ScheduleAlgorithm,
+    ScheduleRunRequest,
+    ScheduleRunResponse,
+)
 
 __all__ = [
     "LoginRequest",
@@ -52,4 +57,7 @@ __all__ = [
     "DangKyThiCreate",
     "DangKyThiOut",
     "DangKyThiDetailOut",
+    "ScheduleAlgorithm",
+    "ScheduleRunRequest",
+    "ScheduleRunResponse",
 ]

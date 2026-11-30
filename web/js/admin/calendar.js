@@ -32,7 +32,7 @@ const SHIFT_COLOR_PALETTE = {
     cellBgClass: "bg-blue-50/50 space-y-1.5",
     titleClass: "font-bold text-blue-900",
     badgeClass: "px-3 py-1 rounded-full font-semibold bg-blue-100 text-blue-900",
-    badgeText: "Ca 1: 7h30 - 9h00 • Màu #1",
+    badgeText: "Ca 1: 7h30 - 9h00 (Màu #1)",
   },
   2: {
     label: "Ca 2: 9h30 - 11h00",
@@ -43,7 +43,7 @@ const SHIFT_COLOR_PALETTE = {
     cellBgClass: "bg-emerald-50/50 space-y-1.5",
     titleClass: "font-bold text-emerald-900",
     badgeClass: "px-3 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-900",
-    badgeText: "Ca 2: 9h30 - 11h00 • Màu #2",
+    badgeText: "Ca 2: 9h30 - 11h00 (Màu #2)",
   },
   3: {
     label: "Ca 3: 13h30 - 15h00",
@@ -54,7 +54,7 @@ const SHIFT_COLOR_PALETTE = {
     cellBgClass: "bg-amber-50/50 space-y-1.5",
     titleClass: "font-bold text-amber-900",
     badgeClass: "px-3 py-1 rounded-full font-semibold bg-amber-100 text-amber-900",
-    badgeText: "Ca 3: 13h30 - 15h00 • Màu #3",
+    badgeText: "Ca 3: 13h30 - 15h00 (Màu #3)",
   },
   4: {
     label: "Ca 4: 15h30 - 17h00",
@@ -65,7 +65,7 @@ const SHIFT_COLOR_PALETTE = {
     cellBgClass: "bg-violet-50/50 space-y-1.5",
     titleClass: "font-bold text-violet-900",
     badgeClass: "px-3 py-1 rounded-full font-semibold bg-violet-100 text-violet-900",
-    badgeText: "Ca 4: 15h30 - 17h00 • Màu #4",
+    badgeText: "Ca 4: 15h30 - 17h00 (Màu #4)",
   },
 };
 
@@ -722,7 +722,7 @@ function handleAcademicPeriodChange(changedField = "week") {
   updateCalendarViewButtons(currentCalendarView);
 
   const semesterLabel =
-    semesterVal === "HK2" ? "Học Kỳ 2" : semesterVal === "HK3" ? "Học Kỳ Hè" : "Học Kỳ 1";
+    semesterVal === "HK2" ? "Học kỳ 2" : semesterVal === "HK3" ? "Học kỳ hè" : "Học kỳ 1";
 
   if (
     rangeHeading &&
@@ -733,7 +733,7 @@ function handleAcademicPeriodChange(changedField = "week") {
   ) {
     const selectedMonthOpt = monthSelect.options[monthSelect.selectedIndex];
     const monthLabel = selectedMonthOpt ? selectedMonthOpt.text : targetDate;
-    rangeHeading.textContent = `${semesterLabel} (${yearVal}) • ${monthLabel}`;
+    rangeHeading.textContent = `${semesterLabel} (${yearVal}) - ${monthLabel}`;
   } else if (
     rangeHeading &&
     weekSelect &&
@@ -742,7 +742,7 @@ function handleAcademicPeriodChange(changedField = "week") {
   ) {
     const selectedOption = weekSelect.options[weekSelect.selectedIndex];
     const weekLabel = selectedOption ? selectedOption.text : targetDate;
-    rangeHeading.textContent = `${semesterLabel} (${yearVal}) • Tuần: ${weekLabel}`;
+    rangeHeading.textContent = `${semesterLabel} (${yearVal}) - Tuần: ${weekLabel}`;
   }
 
   return {

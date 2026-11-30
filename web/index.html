@@ -1,17 +1,44 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" class="overflow-x-clip">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>HTTPS - Quản lý Dữ liệu</title>
+    <meta name="description" content="Quản lý danh mục môn học, sinh viên, kỳ thi, phòng thi, đăng ký thi và nạp xuất dữ liệu Excel/CSV trên hệ thống HTTPS." />
+    <title>HTTPS - Quản lý dữ liệu</title>
     <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
     <!-- Tailwind CSS CDN theo 07. Technology stack.md -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
     <link rel="stylesheet" href="/css/layout.css" />
+    <style>
+      /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: none · nav: top-drawer · footer: none */
+      /* Hallmark · pre-emit critique: P4 H5 E5 S4 R5 V4 · weakest: S, modal backdrops used blur glass and bordered shadows; replaced with solid scrims, shadow-only elevation, and H1->H2->H3 hierarchy */
+      h1, h2, h3 {
+        text-wrap: balance;
+      }
+      button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+        outline: 2px solid var(--https-focus-ring);
+        outline-offset: 2px;
+      }
+      button:active {
+        transform: translateY(0.5px);
+      }
+      button:disabled, input:disabled, select:disabled {
+        background-color: var(--https-surface-subtle);
+        color: var(--https-muted);
+        opacity: 0.65;
+        cursor: not-allowed;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button:active {
+          transform: none;
+        }
+      }
+    </style>
   </head>
   <body
     data-admin-page="crud"
-    class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col"
+    class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col overflow-x-clip"
   >
     <div id="admin-layout-shell" class="flex-1 flex flex-col min-h-screen">
       <!-- Header 2 tầng & Right Collapsible Drawer được render dùng chung bởi web/js/admin/layout.js -->
@@ -23,39 +50,67 @@
       >
         <!-- MÀN HÌNH FIGMA 02: QUẢN LÝ DỮ LIỆU & IMPORT CSV/EXCEL (UC02 - UC07) -->
         <section id="tab-crud" class="admin-tab-section space-y-5">
+          <h1 class="sr-only">Quản lý dữ liệu thi học phần - HTTPS</h1>
           <div class="w-full space-y-6">
             <div
               id="crud-panel-mon_hoc"
               class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3
+                <h2
                   id="course-count-label"
                   class="text-sm font-bold text-slate-900"
                 >
-                  Danh mục Học phần / Môn thi
-                </h3>
+                  Danh sách học phần
+                </h2>
                 <div class="flex flex-wrap items-center gap-2">
                   <div
-                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs"
+                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600"
                   >
                     <input
                       id="course-search-input"
                       type="text"
                       oninput="renderCourseTable()"
                       placeholder="Tìm mã môn, tên môn học..."
-                      class="bg-transparent border-none outline-none text-slate-800 placeholder-slate-400 w-full"
+                      class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
                     />
-                    <span class="text-slate-400">🔍</span>
+                    <svg
+                      class="w-3.5 h-3.5 text-slate-400 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <path d="m21 21-4.3-4.3"></path>
+                    </svg>
                   </div>
                   <button
                     id="btn-open-import-modal"
                     data-open-import-modal
                     type="button"
                     onclick="openImportModal('mon_hoc')"
-                    class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap"
                   >
-                    📥 Nạp &amp; Xuất dữ liệu
+                    <svg
+                      class="w-3.5 h-3.5 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m21 16-4 4-4-4"></path>
+                      <path d="M17 20V4"></path>
+                      <path d="m3 8 4-4 4 4"></path>
+                      <path d="M7 4v16"></path>
+                    </svg>
+                    <span>Nạp &amp; xuất dữ liệu</span>
                   </button>
                   <button
                     id="btn-open-course-modal"
@@ -63,7 +118,7 @@
                     onclick="openCourseModal()"
                     class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap"
                   >
-                    + Thêm Môn học
+                    + Thêm môn học
                   </button>
                 </div>
               </div>
@@ -75,7 +130,7 @@
                       class="bg-slate-100 text-slate-700 font-bold border border-slate-200 rounded-lg text-center"
                     >
                       <th class="py-2.5 px-3">Mã môn</th>
-                      <th class="py-2.5 px-3">Tên học phần / Môn thi</th>
+                      <th class="py-2.5 px-3">Tên học phần / môn thi</th>
                       <th class="py-2.5 px-3">Thời lượng</th>
                       <th class="py-2.5 px-3">Số tín chỉ</th>
                       <th class="py-2.5 px-3">Thao tác</th>
@@ -95,32 +150,59 @@
               class="hidden bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3
+                <h2
                   id="student-count-label"
                   class="text-sm font-bold text-slate-900"
                 >
-                  Danh sách Sinh viên
-                </h3>
+                  Danh sách sinh viên
+                </h2>
                 <div class="flex flex-wrap items-center gap-2">
                   <div
-                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs"
+                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600"
                   >
                     <input
                       id="student-search-input"
                       type="text"
                       oninput="renderStudentTable()"
                       placeholder="Tìm MSSV, họ tên, email, lớp..."
-                      class="bg-transparent border-none outline-none text-slate-800 placeholder-slate-400 w-full"
+                      class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
                     />
-                    <span class="text-slate-400">🔍</span>
+                    <svg
+                      class="w-3.5 h-3.5 text-slate-400 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <path d="m21 21-4.3-4.3"></path>
+                    </svg>
                   </div>
                   <button
                     data-open-import-modal
                     type="button"
                     onclick="openImportModal('sinh_vien')"
-                    class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap"
                   >
-                    📥 Nạp &amp; Xuất dữ liệu
+                    <svg
+                      class="w-3.5 h-3.5 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m21 16-4 4-4-4"></path>
+                      <path d="M17 20V4"></path>
+                      <path d="m3 8 4-4 4 4"></path>
+                      <path d="M7 4v16"></path>
+                    </svg>
+                    <span>Nạp &amp; xuất dữ liệu</span>
                   </button>
                   <button
                     id="btn-open-student-modal"
@@ -128,7 +210,7 @@
                     onclick="openStudentModal()"
                     class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap"
                   >
-                    + Thêm Sinh viên
+                    + Thêm sinh viên
                   </button>
                 </div>
               </div>
@@ -160,32 +242,59 @@
               class="hidden bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3
+                <h2
                   id="exam-count-label"
                   class="text-sm font-bold text-slate-900"
                 >
-                  Danh sách Kỳ thi
-                </h3>
+                  Danh sách kỳ thi
+                </h2>
                 <div class="flex flex-wrap items-center gap-2">
                   <div
-                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs"
+                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600"
                   >
                     <input
                       id="exam-search-input"
                       type="text"
                       oninput="renderExamTable()"
                       placeholder="Tìm mã kỳ thi, tên kỳ thi, trạng thái..."
-                      class="bg-transparent border-none outline-none text-slate-800 placeholder-slate-400 w-full"
+                      class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
                     />
-                    <span class="text-slate-400">🔍</span>
+                    <svg
+                      class="w-3.5 h-3.5 text-slate-400 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <path d="m21 21-4.3-4.3"></path>
+                    </svg>
                   </div>
                   <button
                     data-open-import-modal
                     type="button"
                     onclick="openImportModal('ky_thi')"
-                    class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap"
                   >
-                    📥 Nạp &amp; Xuất dữ liệu
+                    <svg
+                      class="w-3.5 h-3.5 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m21 16-4 4-4-4"></path>
+                      <path d="M17 20V4"></path>
+                      <path d="m3 8 4-4 4 4"></path>
+                      <path d="M7 4v16"></path>
+                    </svg>
+                    <span>Nạp &amp; xuất dữ liệu</span>
                   </button>
                   <button
                     id="btn-open-exam-modal"
@@ -193,7 +302,7 @@
                     onclick="openExamModal()"
                     class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap"
                   >
-                    + Thêm Kỳ thi
+                    + Thêm kỳ thi
                   </button>
                 </div>
               </div>
@@ -226,32 +335,59 @@
               class="hidden bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3
+                <h2
                   id="room-count-label"
                   class="text-sm font-bold text-slate-900"
                 >
-                  Danh mục Phòng thi &amp; Sức chứa
-                </h3>
+                  Danh sách phòng thi
+                </h2>
                 <div class="flex flex-wrap items-center gap-2">
                   <div
-                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs"
+                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-56 text-xs focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600"
                   >
                     <input
                       id="room-search-input"
                       type="text"
                       oninput="renderRoomTable()"
                       placeholder="Tìm mã phòng, tên phòng, tòa nhà..."
-                      class="bg-transparent border-none outline-none text-slate-800 placeholder-slate-400 w-full"
+                      class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
                     />
-                    <span class="text-slate-400">🔍</span>
+                    <svg
+                      class="w-3.5 h-3.5 text-slate-400 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <path d="m21 21-4.3-4.3"></path>
+                    </svg>
                   </div>
                   <button
                     data-open-import-modal
                     type="button"
                     onclick="openImportModal('phong_thi')"
-                    class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap"
                   >
-                    📥 Nạp &amp; Xuất dữ liệu
+                    <svg
+                      class="w-3.5 h-3.5 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m21 16-4 4-4-4"></path>
+                      <path d="M17 20V4"></path>
+                      <path d="m3 8 4-4 4 4"></path>
+                      <path d="M7 4v16"></path>
+                    </svg>
+                    <span>Nạp &amp; xuất dữ liệu</span>
                   </button>
                   <button
                     id="btn-open-room-modal"
@@ -259,7 +395,7 @@
                     onclick="openRoomModal()"
                     class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap"
                   >
-                    + Thêm Phòng thi
+                    + Thêm phòng thi
                   </button>
                 </div>
               </div>
@@ -291,40 +427,67 @@
               class="hidden bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3
+                <h2
                   id="registration-count-label"
                   class="text-sm font-bold text-slate-900"
                 >
-                  Danh sách Đăng ký dự thi theo Môn học
-                </h3>
+                  Danh sách đăng ký dự thi
+                </h2>
                 <div class="flex flex-wrap items-center gap-2">
                   <select
                     id="registration-course-filter"
                     aria-label="Lọc danh sách đăng ký theo môn học"
                     onchange="renderRegistrationTable()"
-                    class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:outline-none focus:border-blue-500"
+                    class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                   >
                     <option value="ALL">Tất cả môn học</option>
                   </select>
                   <div
-                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-60 text-xs"
+                    class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 w-60 text-xs focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600"
                   >
                     <input
                       id="registration-search-input"
                       type="text"
                       oninput="renderRegistrationTable()"
                       placeholder="Tìm MSSV, họ tên SV, mã môn, tên môn..."
-                      class="bg-transparent border-none outline-none text-slate-800 placeholder-slate-400 w-full"
+                      class="bg-transparent border-none focus:outline-none text-slate-800 placeholder-slate-400 w-full"
                     />
-                    <span class="text-slate-400">🔍</span>
+                    <svg
+                      class="w-3.5 h-3.5 text-slate-400 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <path d="m21 21-4.3-4.3"></path>
+                    </svg>
                   </div>
                   <button
                     data-open-import-modal
                     type="button"
                     onclick="openImportModal('dang_ky_thi')"
-                    class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition whitespace-nowrap"
                   >
-                    📥 Nạp &amp; Xuất dữ liệu
+                    <svg
+                      class="w-3.5 h-3.5 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m21 16-4 4-4-4"></path>
+                      <path d="M17 20V4"></path>
+                      <path d="m3 8 4-4 4 4"></path>
+                      <path d="M7 4v16"></path>
+                    </svg>
+                    <span>Nạp &amp; xuất dữ liệu</span>
                   </button>
                   <button
                     id="btn-open-registration-modal"
@@ -332,7 +495,7 @@
                     onclick="openRegistrationModal()"
                     class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap"
                   >
-                    + Thêm Đăng ký thi
+                    + Thêm đăng ký thi
                   </button>
                 </div>
               </div>
@@ -370,10 +533,10 @@
         aria-modal="true"
         aria-labelledby="course-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'course-crud-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
@@ -382,7 +545,7 @@
               id="course-modal-title"
               class="text-sm font-bold text-slate-900"
             >
-              Thêm Môn học mới
+              Thêm môn học mới
             </h3>
             <button
               type="button"
@@ -390,7 +553,19 @@
               aria-label="Đóng cửa sổ môn học"
               class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
             >
-              ✕
+              <svg
+                class="w-4 h-4 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18"></path>
+                <path d="m6 6 12 12"></path>
+              </svg>
             </button>
           </div>
 
@@ -410,7 +585,7 @@
                 type="text"
                 placeholder="VD: IT009"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -418,14 +593,14 @@
               <label
                 for="course-form-ten"
                 class="block text-xs font-semibold text-slate-700"
-                >Tên học phần / Môn thi</label
+                >Tên học phần / môn thi</label
               >
               <input
                 id="course-form-ten"
                 type="text"
                 placeholder="Nhập tên học phần / môn thi"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -443,7 +618,7 @@
                   max="300"
                   value="90"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -459,7 +634,7 @@
                   max="10"
                   value="3"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
             </div>
@@ -484,7 +659,7 @@
                 type="submit"
                 class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition"
               >
-                + Thêm Môn học
+                + Thêm môn học
               </button>
             </div>
           </form>
@@ -498,10 +673,10 @@
         aria-modal="true"
         aria-labelledby="student-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'student-crud-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
@@ -510,7 +685,7 @@
               id="student-modal-title"
               class="text-sm font-bold text-slate-900"
             >
-              Thêm Sinh viên mới
+              Thêm sinh viên mới
             </h3>
             <button
               type="button"
@@ -518,7 +693,19 @@
               aria-label="Đóng cửa sổ sinh viên"
               class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
             >
-              ✕
+              <svg
+                class="w-4 h-4 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18"></path>
+                <path d="m6 6 12 12"></path>
+              </svg>
             </button>
           </div>
 
@@ -539,7 +726,7 @@
                   type="text"
                   placeholder="VD: 22110005"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -552,7 +739,7 @@
                   id="sv-form-lop"
                   type="text"
                   placeholder="VD: 22CNTT1"
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
             </div>
@@ -568,7 +755,7 @@
                 type="text"
                 placeholder="Nhập họ và tên sinh viên"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -582,7 +769,7 @@
                 id="sv-form-email"
                 type="email"
                 placeholder="VD: sv@univ.edu.vn"
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -606,7 +793,7 @@
                 type="submit"
                 class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition"
               >
-                + Thêm Sinh viên
+                + Thêm sinh viên
               </button>
             </div>
           </form>
@@ -620,16 +807,16 @@
         aria-modal="true"
         aria-labelledby="exam-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'exam-crud-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
           >
             <h3 id="exam-modal-title" class="text-sm font-bold text-slate-900">
-              Thêm Kỳ thi mới
+              Thêm kỳ thi mới
             </h3>
             <button
               type="button"
@@ -637,7 +824,19 @@
               aria-label="Đóng cửa sổ kỳ thi"
               class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
             >
-              ✕
+              <svg
+                class="w-4 h-4 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18"></path>
+                <path d="m6 6 12 12"></path>
+              </svg>
             </button>
           </div>
 
@@ -657,7 +856,7 @@
                 type="text"
                 placeholder="VD: KTHK2_2026"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -672,7 +871,7 @@
                 type="text"
                 placeholder="Nhập tên kỳ thi"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -687,7 +886,7 @@
                   id="exam-form-start"
                   type="date"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -700,7 +899,7 @@
                   id="exam-form-end"
                   type="date"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
             </div>
@@ -719,7 +918,7 @@
                   max="10"
                   value="4"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -730,7 +929,7 @@
                 >
                 <select
                   id="exam-form-status"
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 >
                   <option value="khoi_tao">Khởi tạo</option>
                   <option value="da_xep_lich">Đã xếp lịch</option>
@@ -759,7 +958,7 @@
                 type="submit"
                 class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition"
               >
-                + Thêm Kỳ thi
+                + Thêm kỳ thi
               </button>
             </div>
           </form>
@@ -773,16 +972,16 @@
         aria-modal="true"
         aria-labelledby="room-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'room-crud-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
           >
             <h3 id="room-modal-title" class="text-sm font-bold text-slate-900">
-              Thêm Phòng thi mới
+              Thêm phòng thi mới
             </h3>
             <button
               type="button"
@@ -790,7 +989,19 @@
               aria-label="Đóng cửa sổ phòng thi"
               class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
             >
-              ✕
+              <svg
+                class="w-4 h-4 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18"></path>
+                <path d="m6 6 12 12"></path>
+              </svg>
             </button>
           </div>
 
@@ -811,7 +1022,7 @@
                   type="text"
                   placeholder="VD: A103"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -827,7 +1038,7 @@
                   max="10000"
                   value="60"
                   required
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
             </div>
@@ -843,7 +1054,7 @@
                 type="text"
                 placeholder="VD: Phòng thi A103"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               />
             </div>
 
@@ -858,7 +1069,7 @@
                   id="room-form-building"
                   type="text"
                   placeholder="VD: Nhà A"
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 />
               </div>
               <div class="space-y-1">
@@ -869,7 +1080,7 @@
                 >
                 <select
                   id="room-form-active"
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
                 >
                   <option value="true">Đang sử dụng</option>
                   <option value="false">Tạm bảo trì</option>
@@ -897,7 +1108,7 @@
                 type="submit"
                 class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition"
               >
-                + Thêm Phòng thi
+                + Thêm phòng thi
               </button>
             </div>
           </form>
@@ -911,10 +1122,10 @@
         aria-modal="true"
         aria-labelledby="registration-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'registration-crud-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
@@ -923,7 +1134,7 @@
               id="registration-modal-title"
               class="text-sm font-bold text-slate-900"
             >
-              Thêm Đăng ký thi mới
+              Thêm đăng ký thi mới
             </h3>
             <button
               type="button"
@@ -931,7 +1142,19 @@
               aria-label="Đóng cửa sổ đăng ký thi"
               class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
             >
-              ✕
+              <svg
+                class="w-4 h-4 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18"></path>
+                <path d="m6 6 12 12"></path>
+              </svg>
             </button>
           </div>
 
@@ -949,7 +1172,7 @@
               <select
                 id="reg-form-ky-thi"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               ></select>
             </div>
 
@@ -962,7 +1185,7 @@
               <select
                 id="reg-form-ma-mon"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               ></select>
             </div>
 
@@ -975,7 +1198,7 @@
               <select
                 id="reg-form-mssv"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1"
               ></select>
             </div>
 
@@ -999,7 +1222,7 @@
                 type="submit"
                 class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition"
               >
-                + Thêm Đăng ký thi
+                + Thêm đăng ký thi
               </button>
             </div>
           </form>
@@ -1013,10 +1236,10 @@
         aria-modal="true"
         aria-labelledby="import-modal-title"
         onclick="handleCrudModalBackdropClick(event, 'import-data-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
@@ -1026,7 +1249,7 @@
                 id="import-modal-title"
                 class="text-sm font-bold text-slate-900"
               >
-                Nạp &amp; Xuất dữ liệu
+                Nạp &amp; xuất dữ liệu
               </h3>
             </div>
             <button
@@ -1035,7 +1258,19 @@
               aria-label="Đóng cửa sổ nạp dữ liệu"
               class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition shrink-0"
             >
-              ✕
+              <svg
+                class="w-4 h-4 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18"></path>
+                <path d="m6 6 12 12"></path>
+              </svg>
             </button>
           </div>
 
@@ -1047,7 +1282,9 @@
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 text-xs">
-                  <span class="font-semibold text-slate-700">Danh mục hiện tại:</span>
+                  <span class="font-semibold text-slate-700"
+                    >Danh mục hiện tại:</span
+                  >
                   <span
                     id="import-entity-display"
                     class="inline-flex items-center px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold"
@@ -1058,9 +1295,28 @@
                   id="btn-download-import-template"
                   type="button"
                   onclick="downloadImportTemplate()"
-                  class="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline transition"
+                  class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline transition"
                 >
-                  📄 Tải file mẫu (.csv)
+                  <svg
+                    class="w-3.5 h-3.5 shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"
+                    ></path>
+                    <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                    <path d="M8 13h2"></path>
+                    <path d="M14 13h2"></path>
+                    <path d="M8 17h2"></path>
+                    <path d="M14 17h2"></path>
+                  </svg>
+                  <span>Tải file mẫu (.csv)</span>
                 </button>
               </div>
               <input id="import-entity-select" type="hidden" value="mon_hoc" />
@@ -1073,7 +1329,10 @@
               <div class="font-semibold text-slate-700">
                 Cấu trúc cột chuẩn:
               </div>
-              <p id="import-required-cols" class="font-mono text-slate-700 break-words"></p>
+              <p
+                id="import-required-cols"
+                class="font-mono text-slate-700 break-words"
+              ></p>
             </div>
 
             <div
@@ -1090,11 +1349,29 @@
                 onchange="handleImportFileInputChange(event)"
                 class="hidden"
               />
-              <div class="text-xs font-bold text-slate-800">
-                📂 Nhấn để chọn hoặc kéo thả file .xlsx / .csv vào đây
+              <div
+                class="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-slate-800"
+              >
+                <svg
+                  class="w-4 h-4 text-blue-600 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
+                  ></path>
+                  <path d="M12 10v6"></path>
+                  <path d="m9 13 3-3 3 3"></path>
+                </svg>
+                <span>Nhấn để chọn hoặc kéo thả file .xlsx / .csv vào đây</span>
               </div>
-              <div class="text-[11px] text-slate-500">
-                sinh_vien.xlsx • mon_hoc.csv • dang_ky_thi.xlsx (Tối đa 5MB)
+              <div class="text-[11px] text-slate-600">
+                sinh_vien.xlsx, mon_hoc.csv, dang_ky_thi.xlsx (Tối đa 5MB)
               </div>
               <p
                 id="import-selected-file"
@@ -1132,9 +1409,23 @@
                 id="btn-export-excel"
                 type="button"
                 onclick="exportSelectedEntityData()"
-                class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
               >
-                📤 Export Excel
+                <svg
+                  class="w-3.5 h-3.5 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" x2="12" y1="3" y2="15"></line>
+                </svg>
+                <span>Export Excel</span>
               </button>
               <div class="flex items-center gap-2">
                 <button
@@ -1147,9 +1438,23 @@
                 <button
                   id="import-modal-submit"
                   type="submit"
-                  class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition"
                 >
-                  📥 Import CSV / Excel
+                  <svg
+                    class="w-3.5 h-3.5 shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" x2="12" y1="15" y2="3"></line>
+                  </svg>
+                  <span>Import CSV / Excel</span>
                 </button>
               </div>
             </div>
@@ -1165,10 +1470,10 @@
         aria-labelledby="delete-alert-title"
         aria-describedby="delete-alert-message"
         onclick="handleCrudModalBackdropClick(event, 'delete-confirm-modal')"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+          class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div class="p-6 flex items-start gap-4">
             <div
@@ -1236,5 +1541,6 @@
     <script src="/js/core/api.js"></script>
     <script src="/js/admin/layout.js"></script>
     <script src="/js/admin/crud.js"></script>
+    <script src="/js/core/motion.js" defer></script>
   </body>
 </html>

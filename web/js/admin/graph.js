@@ -21,8 +21,8 @@ const UNCOLORED_NODE_STYLE = {
 };
 
 const GRAPH_EXAM_OPTIONS = [
-  { ma_ky_thi: "KTHK1_2026", nam_hoc: "2026 - 2027", label: "KTHK1_2026 - Thi Cuối Kỳ HK1" },
-  { ma_ky_thi: "KTHK2_2025", nam_hoc: "2025 - 2026", label: "KTHK2_2025 - Thi Cuối Kỳ HK2" },
+  { ma_ky_thi: "KTHK1_2026", nam_hoc: "2026 - 2027", label: "KTHK1_2026 - Thi cuối kỳ HK1" },
+  { ma_ky_thi: "KTHK2_2025", nam_hoc: "2025 - 2026", label: "KTHK2_2025 - Thi cuối kỳ HK2" },
 ];
 
 const SAMPLE_COURSE_METADATA = {
@@ -48,7 +48,7 @@ const CYTOSCAPE_STYLE = [
       label: "data(label)",
       color: "#FFFFFF",
       "font-size": "12px",
-      "font-weight": "700",
+      "font-weight": "bold",
       "text-valign": "center",
       "text-halign": "center",
       width: "mapData(degree, 1, 5, 48, 68)",
@@ -468,7 +468,7 @@ function filterGraphByShift(shift) {
   updateClearFocusButtonVisibility();
 
   const info = getShiftColorInfo(shift);
-  setStatusBannerText(`Đang lọc ${info.label} · 0 cạnh nối giữa các môn cùng ca`);
+  setStatusBannerText(`Đang lọc ${info.label}: 0 cạnh nối giữa các môn cùng ca`);
 
   if (!cyInstance || typeof cyInstance.elements !== "function") return shift;
   const all = cyInstance.elements();
@@ -498,7 +498,7 @@ function clearGraphHighlight(resetSearchInput = true) {
   const res = computeGraphColoring(activeAlgorithm);
   const algoLabel = activeAlgorithm === "WELSH_POWELL" ? "Welsh-Powell" : "DSatur";
   setStatusBannerText(
-    `${getGraphNodesList().length} đỉnh · ${getGraphEdgesList().length} cạnh · ${algoLabel} (${res.chromaticNumber} ca)`
+    `${getGraphNodesList().length} đỉnh, ${getGraphEdgesList().length} cạnh, ${algoLabel} (${res.chromaticNumber} ca)`
   );
 }
 
@@ -600,7 +600,7 @@ function runAutoSchedule() {
 
   const algoLabel = activeAlgorithm === "WELSH_POWELL" ? "Welsh-Powell" : "DSatur";
   setStatusBannerText(
-    `Đã xếp lịch bằng ${algoLabel}: ${getGraphNodesList().length} môn · χ(G) = ${result.chromaticNumber} ca · ${result.conflicts} xung đột`
+    `Đã xếp lịch bằng ${algoLabel}: ${getGraphNodesList().length} môn, χ(G) = ${result.chromaticNumber} ca, ${result.conflicts} xung đột`
   );
   return result;
 }
@@ -630,7 +630,7 @@ function startColoringSimulation() {
     if (stepIdx >= result.steps.length) {
       stopColoringSimulation(true);
       setStatusBannerText(
-        `Hoàn tất ${algoLabel}: ${result.steps.length}/${result.steps.length} đỉnh · χ(G) = ${result.chromaticNumber} ca · ${result.conflicts} xung đột`
+        `Hoàn tất ${algoLabel}: ${result.steps.length}/${result.steps.length} đỉnh, χ(G) = ${result.chromaticNumber} ca, ${result.conflicts} xung đột`
       );
       return;
     }
@@ -639,7 +639,7 @@ function startColoringSimulation() {
     applyColoringToCytoscape(partialMap);
     renderNodeInspector(cur.nodeId);
     setStatusBannerText(
-      `${algoLabel} · Bước ${cur.step}/${result.steps.length}: Tô ${cur.nodeId} (deg=${cur.degree}) → Ca ${cur.shift}`
+      `${algoLabel} - Bước ${cur.step}/${result.steps.length}: Tô ${cur.nodeId} (deg=${cur.degree}) -> Ca ${cur.shift}`
     );
     stepIdx += 1;
   };
@@ -791,7 +791,6 @@ function initConflictGraph() {
     layout: getConcentricLayoutOptions(),
     minZoom: 0.4,
     maxZoom: 2.5,
-    wheelSensitivity: 0.25,
     userZoomingEnabled: true,
     userPanningEnabled: true,
     boxSelectionEnabled: false,
