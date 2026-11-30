@@ -1,6 +1,6 @@
 /**
- * Tiện ích xác thực JWT, lưu trữ localStorage & điều hướng phân quyền theo vai_tro (UC01 UI)
- * File: web/js/core/auth.js (TV4 Ngày 1 & Ngày 3)
+ * Tiện ích xác thực JWT, lưu trữ localStorage, bảo vệ route & đồng bộ /auth/me (UC01 UI)
+ * File: web/js/core/auth.js (TV4 Ngày 1, Ngày 3 & Ngày 8)
  */
 
 const AUTH_TOKEN_KEY = "access_token";
@@ -232,14 +232,152 @@ function enforceRouteGuard(options = {}) {
 }
 
 /**
- * Đăng xuất người dùng: xóa JWT khỏi localStorage và quay về màn hình đăng nhập.
+ * Chuyển đổi mã vai trò sang nhãn tiếng Việt hiển thị trên thanh điều hướng.
+ * @param {string | null | undefined} role
+ * @returns {string}
+ */
+function formatUserRoleLabel(role) {
+  const normalized = normalizeRole(role);
+  if (normalized === "admin") return "Quản trị viên";
+  if (normalized === "sinh_vien") return "Sinh viên";
+  return "";
+}
+
+/**
+ * Cập nhật tên người dùng & vai trò lên navbar Admin và Cổng Sinh viên (100% textContent an toàn XSS).
+ * @param {{ ten_dang_nhap?: string, vai_tro?: string, mssv?: string | null, ho_ten?: string | null } | null} user
+ */
+function renderAuthenticatedUserUI(user) {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") {
+    return;
+  }
+  const role = normalizeRole(user && user.vai_tro);
+  const displayName =
+    (user && (user.ho_ten || user.ten_dang_nhap)) ? String(user.ho_ten || user.ten_dang_nhap).trim() : "";
+  const roleLabel = formatUserRoleLabel(role);
+
+  const headerNameEl = document.getElementById("header-user-name");
+  const headerRoleEl = document.getElementById("header-user-role");
+  const headerWrapEl = document.getElementById("header-user-display");
+  if (headerNameEl) {
+    headerNameEl.textContent = displayName || "Tài khoản hệ thống";
+    if (typeof headerNameEl.setAttribute === "function" && displayName) {
+      headerNameEl.setAttribute("title", displayName);
+    }
+  } else if (headerWrapEl && displayName) {
+    headerWrapEl.textContent = roleLabel ? `${roleLabel}: ${displayName}` : displayName;
+  }
+  if (headerRoleEl) {
+    headerRoleEl.textContent = roleLabel || "";
+    if (headerRoleEl.classList) {
+      headerRoleEl.classList.toggle("hidden", !roleLabel);
+    }
+  }
+
+  const sidebarUserEl = document.getElementById("sidebar-user-display");
+  if (sidebarUserEl && displayName) {
+    sidebarUserEl.textContent = roleLabel ? `${roleLabel}: ${displayName}` : displayName;
+  }
+
+  const studentNameEl = document.getElementById("student-user-display");
+  const studentRoleEl = document.getElementById("student-role-badge");
+  const studentMssvEl = document.getElementById("student-mssv-badge");
+  const studentHeadingEl = document.getElementById("student-exam-list-heading");
+  const mssv = user && (user.mssv || user.ten_dang_nhap) ? String(user.mssv || user.ten_dang_nhap).trim() : "";
+
+  if (studentNameEl && displayName) {
+    studentNameEl.textContent = mssv && mssv !== displayName ? `${displayName} (${mssv})` : displayName;
+  }
+  if (studentRoleEl && role) {
+    studentRoleEl.textContent = `${roleLabel} (${role})`;
+  }
+  if (studentMssvEl && mssv) {
+    studentMssvEl.textContent = `MSSV: ${mssv}`;
+  }
+  if (studentHeadingEl && mssv) {
+    studentHeadingEl.textContent = `Danh sách môn thi cá nhân (MSSV ${mssv})`;
+  }
+}
+
+/**
+ * Gọi GET /api/v1/auth/me thông qua apiGet('/auth/me') để xác thực phiên từ máy chủ
+ * và cập nhật tên, vai trò người dùng lên thanh điều hướng.
+ * @returns {Promise<Record<string, any> | null>}
+ */
+async function syncCurrentUserProfile() {
+  const token = getAccessToken();
+  if (!token) return null;
+  if (typeof apiGet !== "function") {
+    const cached = getCurrentUser();
+    if (cached) renderAuthenticatedUserUI(cached);
+    return cached;
+  }
+
+  try {
+    const profile = await apiGet("/auth/me");
+    const role = normalizeRole(profile && profile.vai_tro);
+    if (!profile || !role) {
+      clearAuthSession();
+      enforceRouteGuard({ requireAuth: true });
+      return null;
+    }
+
+    const normalizedUser = {
+      id: profile.id || null,
+      ten_dang_nhap: profile.ten_dang_nhap || "",
+      vai_tro: role,
+      mssv: profile.mssv || null,
+      ho_ten: profile.ho_ten || profile.ten_dang_nhap || "",
+      email: profile.email || null,
+    };
+
+    try {
+      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(normalizedUser));
+    } catch (_) {}
+
+    const path = (window.location && window.location.pathname) || "";
+    if (!path.endsWith("/login.html")) {
+      navigateByRole(role);
+    }
+    renderAuthenticatedUserUI(normalizedUser);
+    return normalizedUser;
+  } catch (err) {
+    if (err && err.status === 401) {
+      return null;
+    }
+    const fallback = getCurrentUser();
+    if (fallback) {
+      renderAuthenticatedUserUI(fallback);
+    }
+    return fallback;
+  }
+}
+
+/**
+ * Đăng xuất người dùng: xóa sạch phiên JWT trong localStorage, đặt lại hiển thị và quay về /login.html.
  */
 function handleLogout() {
   clearAuthSession();
-  window.location.href = "/login.html";
+  renderAuthenticatedUserUI(null);
+  if (typeof window !== "undefined" && window.location) {
+    window.location.href = "/login.html";
+  }
 }
 
-// Đồng bộ phân quyền từ JWT khi tải trang (chế độ Lựa chọn A cuối Tuần 1: requireAuth=false, sang Ngày 8 bật true)
+// Đồng bộ đăng xuất giữa các tab trình duyệt khi token bị xóa ở tab khác
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("storage", (evt) => {
+    if (evt && evt.key === AUTH_TOKEN_KEY && !evt.newValue) {
+      enforceRouteGuard({ requireAuth: true });
+    }
+  });
+}
+
+// Bảo vệ toàn bộ trang được phân quyền ngay khi tải trang (Ngày 8: requireAuth = true) và đồng bộ /auth/me
 document.addEventListener("DOMContentLoaded", () => {
-  enforceRouteGuard({ requireAuth: false });
+  const user = enforceRouteGuard({ requireAuth: true });
+  if (user) {
+    renderAuthenticatedUserUI(user);
+    syncCurrentUserProfile();
+  }
 });
