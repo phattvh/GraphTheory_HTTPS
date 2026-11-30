@@ -374,11 +374,41 @@ function handleLogout() {
   }
 }
 
-// Đồng bộ đăng xuất giữa các tab trình duyệt khi token bị xóa ở tab khác
+// Đồng bộ đăng xuất hoặc thay đổi phiên/vai trò giữa các tab trình duyệt
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("storage", (evt) => {
-    if (evt && evt.key === AUTH_TOKEN_KEY && !evt.newValue) {
-      enforceRouteGuard({ requireAuth: true });
+    if (!evt) return;
+
+    if (evt.key === null) {
+      if (!getAccessToken()) {
+        renderAuthenticatedUserUI(null);
+        enforceRouteGuard({ requireAuth: true });
+      }
+      return;
+    }
+
+    if (evt.key === AUTH_TOKEN_KEY) {
+      if (!evt.newValue) {
+        renderAuthenticatedUserUI(null);
+        enforceRouteGuard({ requireAuth: true });
+        return;
+      }
+
+      const prevClaims = evt.oldValue ? parseJwtPayload(evt.oldValue) : null;
+      const user = enforceRouteGuard({ requireAuth: true });
+      if (!user) {
+        renderAuthenticatedUserUI(null);
+        return;
+      }
+
+      const changed =
+        !prevClaims ||
+        normalizeRole(prevClaims.vai_tro) !== user.vai_tro ||
+        String(prevClaims.sub || "") !== String(user.ten_dang_nhap || "");
+      if (changed) {
+        renderAuthenticatedUserUI(user);
+        syncCurrentUserProfile();
+      }
     }
   });
 }
