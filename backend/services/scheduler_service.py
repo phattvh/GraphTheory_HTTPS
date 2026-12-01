@@ -1174,3 +1174,210 @@ def run_exam_schedule(
         "lich_thi_inserted": lich_thi_inserted,
         "trang_thai": exam_status,
     }
+
+
+# Bảng màu phân biệt cho các ca thi trên Cytoscape.js (đồng bộ 5 màu đầu với web/js/admin/graph.js)
+CYTOSCAPE_SHIFT_COLOR_PALETTE: Tuple[Tuple[str, str], ...] = (
+    ("#2563EB", "#1E3A8A"),  # Ca 1 - Blue
+    ("#10B981", "#065F46"),  # Ca 2 - Emerald
+    ("#F59E0B", "#92400E"),  # Ca 3 - Amber
+    ("#8B5CF6", "#5B21B6"),  # Ca 4 - Violet
+    ("#EC4899", "#9D174D"),  # Ca 5 - Pink
+    ("#06B6D4", "#155E75"),  # Ca 6 - Cyan
+    ("#EF4444", "#991B1B"),  # Ca 7 - Red
+    ("#84CC16", "#3F6212"),  # Ca 8 - Lime
+    ("#F97316", "#9A3412"),  # Ca 9 - Orange
+    ("#6366F1", "#3730A3"),  # Ca 10 - Indigo
+)
+UNCOLORED_NODE_COLORS: Tuple[str, str] = ("#CBD5E1", "#64748B")
+
+SQL_FETCH_EXAM_GRAPH_META = text(
+    """
+    SELECT id, ma_ky_thi, ten_ky_thi, trang_thai
+    FROM ky_thi
+    WHERE id = :ky_thi_id
+    LIMIT 1
+    """
+)
+
+SQL_FETCH_EXAM_GRAPH_ASSIGNMENTS = text(
+    """
+    SELECT
+        m.ma_mon,
+        ct.stt_ca,
+        ct.ngay_thi,
+        ct.gio_bat_dau,
+        ct.gio_ket_thuc,
+        ct.thuat_toan,
+        p.ma_phong
+    FROM ca_thi ct
+    JOIN lich_thi lt ON lt.ca_thi_id = ct.id
+    JOIN mon_hoc m ON m.id = lt.mon_hoc_id
+    JOIN phong_thi p ON p.id = lt.phong_thi_id
+    WHERE ct.ky_thi_id = :ky_thi_id
+    ORDER BY ct.stt_ca ASC, m.ma_mon ASC, p.ma_phong ASC
+    """
+)
+
+
+def _coerce_time_value(value: Any) -> Optional[dt_time]:
+    """Chuẩn hóa giá trị giờ từ PostgreSQL (`datetime.time`) hoặc SQLite (`str` HH:MM[:SS])."""
+    if value is None:
+        return None
+    if isinstance(value, dt_time) and not isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return None
+        return dt_time.fromisoformat(raw[:8] if len(raw) >= 8 else raw)
+    raise ValueError(f"Giá trị giờ thi không hợp lệ: {value!r}")
+
+
+def get_shift_node_colors(stt_ca: Optional[int]) -> Tuple[str, str]:
+    """Trả về cặp màu `(color, borderColor)` tương ứng với `stt_ca` cho Cytoscape.js."""
+    if stt_ca is None or isinstance(stt_ca, bool) or not isinstance(stt_ca, int) or stt_ca <= 0:
+        return UNCOLORED_NODE_COLORS
+    return CYTOSCAPE_SHIFT_COLOR_PALETTE[(stt_ca - 1) % len(CYTOSCAPE_SHIFT_COLOR_PALETTE)]
+
+
+def get_exam_conflict_graph_payload(db: Session, ky_thi_id: int) -> Dict[str, Any]:
+    """Trích xuất đồ thị xung đột G=(V,E,W) kèm phân ca/màu/phòng theo cấu trúc Cytoscape.js (UC09 - TV3 Ngày 10).
+
+    Args:
+        db: SQLAlchemy Session kết nối tới CSDL.
+        ky_thi_id: ID kỳ thi cần lấy đồ thị.
+
+    Returns:
+        Dict tương thích 100% với `ExamGraphResponse` gồm `nodes` và `edges` chuẩn Cytoscape.js.
+
+    Raises:
+        ValueError: Nếu `ky_thi_id` nằm ngoài phạm vi BIGINT dương.
+        ExamNotFoundError: Nếu không tìm thấy kỳ thi có `id=ky_thi_id`.
+    """
+    exam_id = _validate_ky_thi_id(ky_thi_id)
+
+    exam_row = db.execute(SQL_FETCH_EXAM_GRAPH_META, {"ky_thi_id": exam_id}).mappings().first()
+    if exam_row is None:
+        raise ExamNotFoundError(
+            f"Không tìm thấy kỳ thi có id={exam_id} trong cơ sở dữ liệu."
+        )
+
+    G = build_conflict_graph_from_db(db, exam_id, verify_exam_exists=False)
+    graph_metrics = get_graph_metrics(G)
+
+    assignment_rows = (
+        db.execute(SQL_FETCH_EXAM_GRAPH_ASSIGNMENTS, {"ky_thi_id": exam_id}).mappings().all()
+    )
+
+    assignment_by_course: Dict[str, Dict[str, Any]] = {}
+    used_shifts: set[int] = set()
+    detected_algorithm: Optional[str] = None
+
+    for row in assignment_rows:
+        ma_mon = str(row["ma_mon"]).strip()
+        stt_ca = int(row["stt_ca"])
+        used_shifts.add(stt_ca)
+        if detected_algorithm is None and row.get("thuat_toan"):
+            detected_algorithm = str(row["thuat_toan"]).strip()
+
+        if ma_mon not in assignment_by_course:
+            assignment_by_course[ma_mon] = {
+                "stt_ca": stt_ca,
+                "ngay_thi": _coerce_date(row["ngay_thi"], "ngay_thi"),
+                "gio_bat_dau": _coerce_time_value(row["gio_bat_dau"]),
+                "gio_ket_thuc": _coerce_time_value(row["gio_ket_thuc"]),
+                "rooms": [],
+            }
+        ma_phong = str(row["ma_phong"]).strip()
+        if ma_phong and ma_phong not in assignment_by_course[ma_mon]["rooms"]:
+            assignment_by_course[ma_mon]["rooms"].append(ma_phong)
+
+    nodes_payload: List[Dict[str, Any]] = []
+    shift_by_node: Dict[str, Optional[int]] = {}
+
+    sorted_nodes = sorted(
+        G.nodes(data=True),
+        key=lambda item: (-G.degree(item[0]), str(item[0])),
+    )
+    for ma_mon, attrs in sorted_nodes:
+        deg = int(G.degree(ma_mon))
+        assigned = assignment_by_course.get(ma_mon)
+        stt_ca = assigned["stt_ca"] if assigned else None
+        shift_by_node[ma_mon] = stt_ca
+        bg_color, border_color = get_shift_node_colors(stt_ca)
+
+        nodes_payload.append(
+            {
+                "data": {
+                    "id": ma_mon,
+                    "label": ma_mon,
+                    "mon_hoc_id": int(attrs.get("mon_hoc_id", 0)),
+                    "ma_mon": ma_mon,
+                    "ten_mon": str(attrs.get("ten_mon") or ""),
+                    "so_sv": int(attrs.get("size", 0)),
+                    "degree": deg,
+                    "deg": deg,
+                    "shift": stt_ca,
+                    "stt_ca": stt_ca,
+                    "ngay_thi": assigned["ngay_thi"] if assigned else None,
+                    "gio_bat_dau": assigned["gio_bat_dau"] if assigned else None,
+                    "gio_ket_thuc": assigned["gio_ket_thuc"] if assigned else None,
+                    "rooms": list(assigned["rooms"]) if assigned else [],
+                    "color": bg_color,
+                    "borderColor": border_color,
+                }
+            }
+        )
+
+    edges_payload: List[Dict[str, Any]] = []
+    conflict_edges_count = 0
+    sorted_edges = sorted(
+        G.edges(data=True),
+        key=lambda e: (-int(e[2].get("weight", 0)), min(str(e[0]), str(e[1])), max(str(e[0]), str(e[1]))),
+    )
+    for idx, (u_raw, v_raw, attrs) in enumerate(sorted_edges, start=1):
+        mon_u, mon_v = (str(u_raw), str(v_raw)) if str(u_raw) <= str(v_raw) else (str(v_raw), str(u_raw))
+        weight = int(attrs.get("weight", 1))
+        su = shift_by_node.get(mon_u)
+        sv = shift_by_node.get(mon_v)
+        same_shift_conflict = su is not None and sv is not None and su == sv
+        if same_shift_conflict:
+            conflict_edges_count += 1
+
+        edges_payload.append(
+            {
+                "data": {
+                    "id": f"e{idx}_{mon_u}_{mon_v}",
+                    "source": mon_u,
+                    "target": mon_v,
+                    "mon_u": mon_u,
+                    "mon_v": mon_v,
+                    "weight": weight,
+                    "trong_so_xung_dot": weight,
+                    "weightLabel": f"{weight} SV",
+                    "same_shift_conflict": same_shift_conflict,
+                }
+            }
+        )
+
+    is_colored = bool(nodes_payload) and all(
+        shift_by_node.get(n["data"]["id"]) is not None for n in nodes_payload
+    )
+
+    return {
+        "ky_thi_id": int(exam_row["id"]),
+        "ma_ky_thi": str(exam_row["ma_ky_thi"]).strip(),
+        "ten_ky_thi": str(exam_row["ten_ky_thi"]).strip(),
+        "trang_thai": str(exam_row["trang_thai"]).strip(),
+        "thuat_toan": detected_algorithm,
+        "total_nodes": len(nodes_payload),
+        "total_edges": len(edges_payload),
+        "total_shifts": len(used_shifts),
+        "is_colored": is_colored,
+        "conflict_edges_count": conflict_edges_count,
+        "graph_metrics": graph_metrics,
+        "nodes": nodes_payload,
+        "edges": edges_payload,
+    }
+

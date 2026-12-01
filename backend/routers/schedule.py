@@ -1,6 +1,7 @@
 """Schedule router:
 - POST /api/v1/exams/{exam_id}/schedule (UC08 - Ngày 8, TV3)
 - GET  /api/v1/exams/{exam_id}/schedule (UC10 - Ngày 9, TV4)
+- GET  /api/v1/exams/{exam_id}/graph    (UC09 - Ngày 10, TV3)
 
 Tham chiếu: docs/03. Architecture and algorithms.md, docs/06. Security and authorization.md
 """
@@ -17,6 +18,7 @@ from backend.core.security import require_admin
 from backend.models import CaThi, KyThi, LichThi, MonHoc, NguoiDung, PhongThi
 from backend.schemas.master_data import MAX_PG_BIGINT
 from backend.schemas.schedule import (
+    ExamGraphResponse,
     ExamScheduleItemOut,
     ExamScheduleListResponse,
     ScheduleRunRequest,
@@ -25,6 +27,7 @@ from backend.schemas.schedule import (
 from backend.services.scheduler_service import (
     ExamNotFoundError,
     SchedulingBusinessError,
+    get_exam_conflict_graph_payload,
     run_exam_schedule,
 )
 
@@ -203,3 +206,30 @@ def trigger_exam_schedule(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         ) from exc
+
+
+@router.get("/{exam_id}/graph", response_model=ExamGraphResponse)
+def get_exam_conflict_graph(
+    exam_id: int = Path(
+        ...,
+        ge=1,
+        le=MAX_PG_BIGINT,
+        description="ID kỳ thi cần lấy đồ thị xung đột cấu trúc Cytoscape.js.",
+    ),
+    db: Session = Depends(get_db),
+    _admin: NguoiDung = Depends(require_admin),
+):
+    """Trả về đồ thị xung đột G=(V,E,W) cấu trúc Cytoscape.js gồm nodes (kèm ca/màu/phòng) và edges (UC09)."""
+    try:
+        return get_exam_conflict_graph_payload(db, exam_id)
+    except ExamNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+

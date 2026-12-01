@@ -47,9 +47,11 @@ def transactional_scope(db: Session) -> Iterator[Session]:
 
 
 from .scheduler_service import (
+    CYTOSCAPE_SHIFT_COLOR_PALETTE,
     DEFAULT_DAILY_SHIFT_SLOTS,
     ExamNotFoundError,
     SchedulingBusinessError,
+    UNCOLORED_NODE_COLORS,
     build_conflict_graph_from_db,
     build_daily_shift_slots,
     enrich_shifts_with_datetime,
@@ -57,12 +59,15 @@ from .scheduler_service import (
     fetch_active_rooms,
     fetch_conflict_graph_edges,
     fetch_conflict_graph_nodes,
+    get_exam_conflict_graph_payload,
+    get_shift_node_colors,
     map_shift_index_to_datetime,
     persist_exam_schedule,
     run_exam_schedule,
 )
 
 __all__ = [
+    "CYTOSCAPE_SHIFT_COLOR_PALETTE",
     "DEFAULT_DAILY_SHIFT_SLOTS",
     "DangKyThiImportRow",
     "ExamNotFoundError",
@@ -73,6 +78,7 @@ __all__ = [
     "ImportRowError",
     "ImportValidationError",
     "SchedulingBusinessError",
+    "UNCOLORED_NODE_COLORS",
     "build_conflict_graph_from_db",
     "build_daily_shift_slots",
     "enrich_shifts_with_datetime",
@@ -80,6 +86,8 @@ __all__ = [
     "fetch_active_rooms",
     "fetch_conflict_graph_edges",
     "fetch_conflict_graph_nodes",
+    "get_exam_conflict_graph_payload",
+    "get_shift_node_colors",
     "map_shift_index_to_datetime",
     "neutralize_formula_cell",
     "parse_import_bytes",
