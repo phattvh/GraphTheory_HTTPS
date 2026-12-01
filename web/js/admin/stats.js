@@ -526,6 +526,67 @@ function handleStatsExamChange() {
   return initStatsCharts(selectedCode);
 }
 
+function deriveStatsAcademicYear(dateStr) {
+  const match = String(dateStr || "").match(/^(\d{4})-(\d{2})/);
+  if (!match) return "2026 - 2027";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  return month >= 8 ? `${year} - ${year + 1}` : `${year - 1} - ${year}`;
+}
+
+async function loadStatsExamsFromApi() {
+  if (typeof apiFetch !== "function") return;
+  if (typeof getCurrentUser === "function") {
+    const u = getCurrentUser();
+    if (u && u.vai_tro && u.vai_tro !== "admin") return;
+  }
+  if (typeof getAccessToken === "function" && !getAccessToken()) return;
+
+  try {
+    const exams = await apiFetch("/ky-thi");
+    if (!Array.isArray(exams) || exams.length === 0) return;
+
+    exams.forEach((exam) => {
+      const code = String(exam.ma_ky_thi || "").trim();
+      if (!code) return;
+      const namHoc = deriveStatsAcademicYear(exam.ngay_bat_dau);
+      if (!STATS_EXAM_DATASETS[code]) {
+        STATS_EXAM_DATASETS[code] = {
+          ma_ky_thi: code,
+          ten_ky_thi: exam.ten_ky_thi || code,
+          short_label: `${code}: ${exam.ten_ky_thi || code}`,
+          nam_hoc: namHoc,
+          total_courses: 0,
+          total_edges: 0,
+          total_students: 0,
+          total_registrations: 0,
+          min_shifts_dsatur: 0,
+          min_shifts_welsh_powell: 0,
+          avg_room_utilization: 0,
+          rooms_used: 0,
+          total_rooms: 0,
+          shifts: [],
+          daily_exam_distribution: [
+            { label: "1 môn / ngày", count: 0, color: "#10B981" },
+            { label: "2 môn / ngày", count: 0, color: "#2563EB" },
+            { label: "≥ 3 môn / ngày", count: 0, color: "#F59E0B" },
+          ],
+        };
+      } else {
+        STATS_EXAM_DATASETS[code].ten_ky_thi = exam.ten_ky_thi || STATS_EXAM_DATASETS[code].ten_ky_thi;
+        STATS_EXAM_DATASETS[code].short_label = `${code}: ${exam.ten_ky_thi || code}`;
+        STATS_EXAM_DATASETS[code].nam_hoc = namHoc;
+      }
+    });
+
+    const firstCode = String(exams[0].ma_ky_thi || "KTHK1_2026").trim();
+    initStatsCharts(firstCode);
+  } catch (_) {
+    // Giữ dữ liệu mặc định khi chưa kết nối API
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   initStatsCharts("KTHK1_2026");
+  loadStatsExamsFromApi();
 });

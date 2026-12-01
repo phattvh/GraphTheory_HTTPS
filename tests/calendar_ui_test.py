@@ -47,6 +47,7 @@ def test_calendar_html_fullcalendar_cdn_and_views():
         "Tuần",
         "14/12/2026-20/12/2026",
         "18/01/2027-24/01/2027",
+        "Chế độ xem:",
         'id="btn-view-week"',
         'data-calendar-view="timeGridWeek"',
         'id="btn-view-month"',
@@ -60,12 +61,18 @@ def test_calendar_html_fullcalendar_cdn_and_views():
     ]:
         assert required_marker in html, f"web/calendar.html thiếu thành phần bắt buộc: {required_marker}"
 
+    assert html.index("Chế độ xem:") < html.index('id="btn-view-week"'), (
+        "Nhãn 'Chế độ xem:' phải nằm ngay trước cụm nút Tuần / Tháng"
+    )
+
     for removed_text in [
         "Lịch thi Toàn trường: Học kỳ 1",
         "0% Trùng ca SV",
         "Khung thời gian đợt thi:",
         "Đang hiển thị: Tất cả 15 môn",
         "Tuần: Chia theo giờ",
+        'id="calendar-view-badge"',
+        'id="calendar-current-range"',
     ]:
         assert removed_text not in html, f"web/calendar.html vẫn còn chuỗi cần xóa: {removed_text}"
 
@@ -75,6 +82,8 @@ def test_calendar_html_fullcalendar_cdn_and_views():
         "function adjustCalendarColumnWidths",
         "function scheduleCalendarLayoutSync",
         "function formatSlotLabelByMode",
+        "function renderShiftSlotLabelContent",
+        "function renderDayHeaderContent",
         "function renderCustomEventContent",
         "function switchCalendarView",
         "function handleAcademicPeriodChange",
@@ -83,6 +92,9 @@ def test_calendar_html_fullcalendar_cdn_and_views():
         "function resetCalendarFilters",
         "SHIFT_AXIS_ROWS",
         "SHIFT_COMPACT_TIME_RANGES",
+        "function mapScheduleApiItemsToEvents",
+        "function setCalendarEvents",
+        "function loadCalendarScheduleFromApi",
         "hiddenDays: [0]",
         "slotEventOverlap: false",
         "expandRows: false",
@@ -94,13 +106,14 @@ def test_calendar_html_fullcalendar_cdn_and_views():
     ]:
         assert js_marker in js, f"web/js/admin/calendar.js thiếu hàm/cấu hình: {js_marker}"
 
+    assert "SAMPLE_EXAM_EVENTS" not in js, "Đã gỡ dữ liệu mẫu hard-code SAMPLE_EXAM_EVENTS khỏi calendar.js"
     assert "Nghỉ chuyển ca" not in js and "Nghỉ trưa" not in js, "Không được còn các hàng nghỉ giữa ca"
     assert "truncate" not in js, "Tên môn thi dài phải tự động xuống dòng, không dùng truncate (...)"
     assert "innerHTML" not in js, "web/js/admin/calendar.js không được dùng innerHTML để tránh XSS"
 
 
 def test_calendar_js_runtime_view_switch_and_filters():
-    """Chạy kiểm thử runtime bằng Node.js cho chế độ xem Tuần/Tháng, thu nhỏ cột trống và bộ lọc tìm kiếm."""
+    """Chạy kiểm thử runtime bằng Node.js cho chế độ xem Tuần/Tháng, nạp dữ liệu API và bộ lọc tìm kiếm."""
     if not shutil.which("node"):
         return
 
@@ -127,6 +140,8 @@ const elements = {
   "calendar-view-badge": { textContent: "" },
   "calendar-current-range": { textContent: "" },
   "calendar-search-input": { value: "" },
+  "calendar-search-suggestions": { children: [], replaceChildren: function(...nodes) { this.children = nodes; } },
+  "calendar-empty-notice": { textContent: "", classList: makeClassList(["hidden"]) },
   "calendar-active-filter-summary": { textContent: "" },
   "admin-fullcalendar": { classList: makeClassList(["is-shift-axis"]), style: { setProperty: () => {} } },
 };
@@ -143,6 +158,7 @@ class FakeFullCalendar {
     this.view = { title: "15 – 20 Thg 12, 2026" };
   }
   render() {}
+  gotoDate() {}
   changeView(viewName) {
     renderedView = viewName;
     this.view.title = viewName === "dayGridMonth" ? "Tháng 12 Năm 2026" : "15 – 20 Thg 12, 2026";
@@ -162,6 +178,7 @@ const sandbox = {
       tagName: tag,
       className: "",
       textContent: "",
+      value: "",
       children: [],
       appendChild: function(c) { this.children.push(c); },
       addEventListener: () => {},
@@ -176,7 +193,7 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync("web/js/admin/calendar.js", "utf8"), sandbox);
 
-// 1. Khởi tạo mặc định ở chế độ xem Tuần (timeGridWeek) với 4 hàng Ca gộp liền nhau, không có Chủ nhật
+// 1. Khởi tạo mặc định: không còn dữ liệu mẫu hard-code (0 sự kiện, hiện thông báo trống)
 const cal = sandbox.initExamFullCalendar();
 assert.ok(cal);
 assert.strictEqual(renderedView, "timeGridWeek");
@@ -187,9 +204,29 @@ assert.strictEqual(cal.config.expandRows, false);
 assert.strictEqual(cal.config.dayMaxEvents, false);
 assert.deepStrictEqual(Array.from(cal.config.hiddenDays), [0]);
 assert.strictEqual(elements["btn-view-week"]["aria-pressed"], "true");
-assert.strictEqual(currentEvents.length, 15);
+assert.strictEqual(currentEvents.length, 0);
+assert.strictEqual(elements["calendar-empty-notice"].classList.contains("hidden"), false);
 
-// 2. Mọi ô môn thi (kể cả ngày có 2 môn như IT002/IT005 và ngày chỉ có 1 môn như IT009) đều có kích thước bằng nhau
+// 2. Nạp dữ liệu từ cấu trúc API GET /api/v1/exams/{id}/schedule (gộp nhiều phòng cùng môn + đủ 4 màu ca + ca ngày thứ 2 stt_ca=5)
+const apiScheduleItems = [
+  { ma_mon: "IT002", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A101", so_luong_sv: 100 },
+  { ma_mon: "IT002", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A102", so_luong_sv: 80 },
+  { ma_mon: "IT005", ten_mon: "An toàn & Bảo mật Thông tin", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "B201", so_luong_sv: 95 },
+  { ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", stt_ca: 2, ngay_thi: "2026-12-15", gio_bat_dau: "09:30:00", gio_ket_thuc: "11:00:00", ma_phong: "A101", so_luong_sv: 145 },
+  { ma_mon: "IT008", ten_mon: "Toán Rời rạc & Tổ hợp", stt_ca: 3, ngay_thi: "2026-12-15", gio_bat_dau: "13:30:00", gio_ket_thuc: "15:00:00", ma_phong: "A101", so_luong_sv: 175 },
+  { ma_mon: "IT003", ten_mon: "Hệ Quản trị CSDL PostgreSQL", stt_ca: 4, ngay_thi: "2026-12-15", gio_bat_dau: "15:30:00", gio_ket_thuc: "17:00:00", ma_phong: "B201", so_luong_sv: 132 },
+  { ma_mon: "IT009", ten_mon: "Giải tích 1", stt_ca: 5, ngay_thi: "2026-12-16", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A101", so_luong_sv: 190 },
+];
+const mapped = sandbox.mapScheduleApiItemsToEvents(apiScheduleItems);
+assert.strictEqual(mapped.length, 6, "2 phòng của IT002 phải được gộp thành 1 thẻ sự kiện");
+assert.deepStrictEqual(Array.from(mapped[0].rooms), ["A101", "A102"]);
+assert.strictEqual(mapped[0].so_luong_sv, 180);
+
+sandbox.setCalendarEvents(mapped);
+assert.strictEqual(currentEvents.length, 6);
+assert.strictEqual(elements["calendar-empty-notice"].classList.contains("hidden"), true);
+
+// Mọi ô môn thi (kể cả ngày có 2 môn và ngày chỉ có 1 môn như IT009 stt_ca=5 -> hàng Ca 1) đều có chiều cao đồng nhất
 assert.strictEqual(currentEvents[0].start, "2026-12-15T01:00:00");
 assert.strictEqual(currentEvents[0].end, "2026-12-15T01:30:00");
 assert.strictEqual(currentEvents[1].start, "2026-12-15T01:30:00");
@@ -215,26 +252,50 @@ assert.strictEqual(elements["calendar-month-select-group"].classList.contains("h
 // 4. Kiểm tra ô tìm kiếm & Đặt lại
 const shift1Events = sandbox.applyCalendarSearchKeyword("Ca 1");
 assert.strictEqual(elements["calendar-search-input"].value, "Ca 1");
-assert.ok(shift1Events.length > 0 && shift1Events.length < 15);
-assert.strictEqual(currentEvents.length, shift1Events.length);
+assert.strictEqual(shift1Events.length, 3);
+assert.strictEqual(currentEvents.length, 3);
 
 const allEvents = sandbox.resetCalendarFilters();
 assert.strictEqual(elements["calendar-search-input"].value, "");
-assert.strictEqual(allEvents.length, 15);
-assert.strictEqual(currentEvents.length, 15);
+assert.strictEqual(allEvents.length, 6);
+assert.strictEqual(currentEvents.length, 6);
 
-// 5. Kiểm tra formatSlotLabelByMode hoạt động an toàn với Date khác realm (Node vm)
+// 5. Kiểm tra trục Ca 2 dòng căn giữa (Ca X xuống dòng giờ thi) và tiêu đề Thứ + ngày/tháng/năm
 assert.strictEqual(
   sandbox.formatSlotLabelByMode(new Date("2026-12-15T01:00:00"), "shift"),
-  "Ca 1: 7h30 - 9h00"
+  "Ca 1\n7h30 - 9h00"
 );
 assert.strictEqual(
   sandbox.formatSlotLabelByMode(new Date("2026-12-15T04:00:00"), "shift"),
-  "Ca 4: 15h30 - 17h00"
+  "Ca 4\n15h30 - 17h00"
 );
 assert.strictEqual(sandbox.formatSlotLabelByMode(null, "shift"), "");
 
-// 6. Kiểm tra TV4 Ngày 5: Sự kiện mẫu có đầy đủ môn thi, thời gian ca, phòng thi và 4 màu phân biệt theo ca
+const slotDom = sandbox.renderShiftSlotLabelContent({ date: new Date("2026-12-15T01:00:00") });
+assert.ok(slotDom && Array.isArray(slotDom.domNodes) && slotDom.domNodes.length === 1);
+assert.ok(slotDom.domNodes[0].className.includes("items-center"));
+assert.ok(slotDom.domNodes[0].className.includes("text-center"));
+assert.strictEqual(slotDom.domNodes[0].children.length, 2);
+assert.strictEqual(slotDom.domNodes[0].children[0].textContent, "Ca 1");
+assert.strictEqual(slotDom.domNodes[0].children[1].textContent, "7h30 - 9h00");
+
+const weekHeaderDom = sandbox.renderDayHeaderContent({
+  date: new Date("2026-12-14T00:00:00"),
+  view: { type: "timeGridWeek" },
+});
+assert.ok(weekHeaderDom && Array.isArray(weekHeaderDom.domNodes) && weekHeaderDom.domNodes.length === 1);
+assert.strictEqual(weekHeaderDom.domNodes[0].children.length, 2);
+assert.strictEqual(weekHeaderDom.domNodes[0].children[0].textContent, "Thứ 2");
+assert.strictEqual(weekHeaderDom.domNodes[0].children[1].textContent, "14/12/2026");
+
+const monthHeaderDom = sandbox.renderDayHeaderContent({
+  date: new Date("2026-12-14T00:00:00"),
+  view: { type: "dayGridMonth" },
+});
+assert.strictEqual(monthHeaderDom.domNodes[0].children.length, 1);
+assert.strictEqual(monthHeaderDom.domNodes[0].children[0].textContent, "Thứ 2");
+
+// 6. Kiểm tra đủ 4 màu phân biệt theo ca và DOM thẻ sự kiện
 const distinctBgColors = new Set(currentEvents.map((e) => e.backgroundColor));
 const distinctBorderColors = new Set(currentEvents.map((e) => e.borderColor));
 const distinctTextColors = new Set(currentEvents.map((e) => e.textColor));
