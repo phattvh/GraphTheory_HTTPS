@@ -22,8 +22,6 @@ def test_graph_html_elements():
         'id="tab-graph"',
         'id="graph-year-select"',
         'id="graph-exam-select"',
-        'id="btn-algo-dsatur"',
-        'id="btn-algo-welsh-powell"',
         'id="btn-run-schedule"',
         'id="graph-node-search"',
         'id="cy"',
@@ -45,6 +43,15 @@ def test_graph_html_elements():
         'src="/js/admin/graph.js"',
     ]:
         assert marker in html, f"Thiếu phần tử UI đồ thị trong graph.html: {marker}"
+    assert 'id="btn-algo-dsatur"' not in html and 'id="btn-algo-welsh-powell"' not in html, (
+        "Đã gỡ thanh công cụ DSatur/Welsh-Powell thứ hai phía dưới header"
+    )
+    assert (
+        html.index('id="graph-node-search"')
+        < html.index('id="graph-year-select"')
+        < html.index('id="graph-exam-select"')
+        < html.index('id="btn-run-schedule"')
+    ), "Thứ tự trên header phải là: Tìm kiếm | Năm học | Kỳ thi | Xếp lịch thi tự động"
     assert "lg:col-span-8" not in html and "lg:col-span-4" not in html, (
         "Khung đồ thị phải mở rộng toàn màn hình, không chia cột 8/4"
     )
