@@ -169,6 +169,10 @@ def test_caddy_serves_api_js_if_running():
             body = resp.read().decode("utf-8")
             assert resp.status == 200
             assert "async function apiFetch" in body
+        with urllib.request.urlopen(BASE_URL + "/js/core/motion.js", context=SSL_CTX, timeout=3) as resp:
+            motion_body = resp.read().decode("utf-8")
+            assert resp.status == 200
+            assert "httpsMotion" in motion_body
     except urllib.error.HTTPError:
         raise
     except urllib.error.URLError:
@@ -176,29 +180,150 @@ def test_caddy_serves_api_js_if_running():
 
 
 def test_pinned_cdn_sri_and_html_script_wiring():
-    """Đảm bảo mọi thư viện jsDelivr cố định phiên bản đều có SRI sha384 và các trang đều nạp api.js."""
+    """Đảm bảo mọi thư viện jsDelivr cố định phiên bản đều có SRI sha384 và các trang đều nạp api.js / motion.js."""
     sri_pages = {
-        "calendar.html": 2,
-        "graph.html": 1,
-        "stats.html": 1,
+        "index.html": 1,
+        "login.html": 1,
+        "student.html": 1,
+        "graph.html": 2,
+        "stats.html": 2,
+        "calendar.html": 3,
     }
+    gsap_script_tag = (
+        'src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" '
+        'integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" '
+        'crossorigin="anonymous"'
+    )
     for filename, expected_count in sri_pages.items():
         html = (WEB_DIR / filename).read_text(encoding="utf-8")
         assert html.count('integrity="sha384-') == expected_count, (
-            f"{filename} thiếu mã băm SRI sha384 trên script CDN"
+            f"{filename} thiếu hoặc lệch số lượng mã băm SRI sha384 trên script CDN"
         )
         assert html.count('crossorigin="anonymous"') == expected_count, (
-            f"{filename} thiếu crossorigin='anonymous' đi kèm SRI"
+            f"{filename} thiếu hoặc lệch số lượng crossorigin='anonymous' đi kèm SRI"
         )
+        assert gsap_script_tag in html, f"{filename} thiếu script GSAP 3.15.1 có SRI sha384"
+        assert 'src="/js/core/motion.js"' in html, f"{filename} chưa nhúng /js/core/motion.js"
 
     for page in ("index.html", "calendar.html", "graph.html", "stats.html", "student.html"):
         html = (WEB_DIR / page).read_text(encoding="utf-8")
         assert 'src="/js/core/api.js"' in html, f"{page} chưa nhúng /js/core/api.js"
 
 
+def test_motion_js_xss_and_runtime_guards():
+    """Đảm bảo motion.js không chứa innerHTML, an toàn khi thiếu GSAP và tôn trọng prefers-reduced-motion."""
+    motion_js_path = WEB_DIR / "js" / "core" / "motion.js"
+    assert motion_js_path.is_file(), f"Thiếu file bắt buộc: {motion_js_path}"
+    content = motion_js_path.read_text(encoding="utf-8")
+    assert "innerHTML" not in content, "web/js/core/motion.js không được chứa innerHTML"
+    assert "matchMedia" in content, "web/js/core/motion.js phải dùng gsap.matchMedia()"
+    assert "prefers-reduced-motion: no-preference" in content
+
+    if not shutil.which("node"):
+        return
+
+    script = r"""
+const fs = require("fs");
+const vm = require("vm");
+const assert = require("assert");
+
+const motionSrc = fs.readFileSync("web/js/core/motion.js", "utf8");
+
+// 1. Khi không có window.gsap (ví dụ môi trường test/CDN chậm), mọi helper phải an toàn (no-op)
+const noGsapSandbox = {
+  window: {},
+  document: {
+    readyState: "loading",
+    addEventListener: () => {},
+  },
+};
+vm.createContext(noGsapSandbox);
+vm.runInContext(motionSrc, noGsapSandbox);
+assert.ok(noGsapSandbox.window.httpsMotion);
+noGsapSandbox.window.httpsMotion.animateModalOpen({ firstElementChild: {} });
+noGsapSandbox.window.httpsMotion.animatePanelSwitch({});
+noGsapSandbox.window.httpsMotion.killModalTweens({ firstElementChild: {} });
+
+// 2. Khi prefers-reduced-motion: reduce bật, matchMedia không chạy tween
+let tweenCallsReduced = 0;
+const reducedSandbox = {
+  window: {
+    gsap: {
+      matchMedia: () => ({
+        add: (_query, _cb) => {},
+      }),
+      fromTo: () => { tweenCallsReduced += 1; },
+      killTweensOf: () => {},
+      set: () => {},
+    },
+  },
+  document: {
+    readyState: "loading",
+    addEventListener: () => {},
+  },
+};
+vm.createContext(reducedSandbox);
+vm.runInContext(motionSrc, reducedSandbox);
+reducedSandbox.window.httpsMotion.animateModalOpen({ firstElementChild: { id: "panel" } });
+reducedSandbox.window.httpsMotion.animatePanelSwitch({ id: "crud-panel-mon_hoc" });
+assert.strictEqual(tweenCallsReduced, 0);
+
+// 3. Khi prefers-reduced-motion: no-preference bật, chỉ tween GPU props + clearProps + killTweensOf
+const fromToCalls = [];
+const killedTargets = [];
+const activeSandbox = {
+  window: {
+    gsap: {
+      matchMedia: () => ({
+        add: (query, cb) => {
+          if (query === "(prefers-reduced-motion: no-preference)") cb();
+        },
+      }),
+      fromTo: (target, fromVars, toVars) => {
+        fromToCalls.push({ target, fromVars, toVars });
+      },
+      killTweensOf: (target) => {
+        killedTargets.push(target);
+      },
+      set: () => {},
+    },
+  },
+  document: {
+    readyState: "loading",
+    addEventListener: () => {},
+  },
+};
+vm.createContext(activeSandbox);
+vm.runInContext(motionSrc, activeSandbox);
+const modalPanel = { id: "modal-panel" };
+const modalWrap = { id: "course-crud-modal", firstElementChild: modalPanel };
+activeSandbox.window.httpsMotion.animateModalOpen(modalWrap);
+assert.strictEqual(fromToCalls.length, 1);
+assert.strictEqual(fromToCalls[0].target, modalPanel);
+assert.strictEqual(fromToCalls[0].toVars.clearProps, "transform,opacity");
+assert.strictEqual(fromToCalls[0].toVars.overwrite, true);
+for (const forbidden of ["width", "height", "top", "left"]) {
+  assert.strictEqual(forbidden in fromToCalls[0].fromVars, false);
+  assert.strictEqual(forbidden in fromToCalls[0].toVars, false);
+}
+activeSandbox.window.httpsMotion.killModalTweens(modalWrap);
+assert.ok(killedTargets.includes(modalPanel));
+assert.ok(killedTargets.includes(modalWrap));
+"""
+    res = subprocess.run(
+        ["node", "-e", script],
+        cwd=str(ROOT_DIR),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, f"Node runtime motion.js test failed:\n{res.stderr or res.stdout}"
+
+
 if __name__ == "__main__":
     test_api_js_exists_and_xss_clean()
     test_api_js_runtime_behavior()
     test_pinned_cdn_sri_and_html_script_wiring()
+    test_motion_js_xss_and_runtime_guards()
     test_caddy_serves_api_js_if_running()
     print("ALL API CLIENT TESTS PASSED!")
