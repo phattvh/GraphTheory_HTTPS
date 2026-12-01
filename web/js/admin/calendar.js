@@ -9,11 +9,21 @@
  */
 
 const SHIFT_AXIS_ROWS = {
-  "01:00": "Ca 1: 7h30 - 9h00",
-  "02:00": "Ca 2: 9h30 - 11h00",
-  "03:00": "Ca 3: 13h30 - 15h00",
-  "04:00": "Ca 4: 15h30 - 17h00",
+  "01:00": "Ca 1\n7h30 - 9h00",
+  "02:00": "Ca 2\n9h30 - 11h00",
+  "03:00": "Ca 3\n13h30 - 15h00",
+  "04:00": "Ca 4\n15h30 - 17h00",
 };
+
+const WEEKDAY_LABELS_VI = [
+  "Chủ nhật",
+  "Thứ 2",
+  "Thứ 3",
+  "Thứ 4",
+  "Thứ 5",
+  "Thứ 6",
+  "Thứ 7",
+];
 
 const SHIFT_COMPACT_TIME_RANGES = {
   1: { startSlot: "01:00:00", endSlot: "02:00:00", realTime: "7h30 - 9h00" },
@@ -253,9 +263,9 @@ function adjustCalendarColumnWidths(eventsList = activeFilteredEvents) {
   const activeCount = colHasExam.filter(Boolean).length;
   const emptyCount = numCols - activeCount;
   const shouldAdjust = activeCount > 0 && emptyCount > 0;
-  const emptyWidthCss = "76px";
+  const emptyWidthCss = "92px";
   const activeWidthCss = shouldAdjust
-    ? `calc((100% - ${emptyCount * 76}px) / ${activeCount})`
+    ? `calc((100% - ${emptyCount * 92}px) / ${activeCount})`
     : "";
 
   const widthForCol = (idx) => (shouldAdjust ? (colHasExam[idx] ? activeWidthCss : emptyWidthCss) : "");
@@ -327,7 +337,7 @@ function scheduleCalendarLayoutSync(eventsList = activeFilteredEvents) {
 }
 
 /**
- * Định dạng nhãn trục giờ của FullCalendar theo 4 hàng Ca thi cố định (Ca 1..Ca 4).
+ * Định dạng nhãn trục giờ của FullCalendar theo 4 hàng Ca thi cố định (Ca 1..Ca 4, xuống dòng giờ thi).
  * Dùng duck-typing getTime() thay vì instanceof Date để hoạt động an toàn cross-realm.
  * @param {Date} dateObj
  * @param {string} mode
@@ -345,14 +355,89 @@ function formatSlotLabelByMode(dateObj, mode = "shift") {
       return SHIFT_AXIS_ROWS[key];
     }
     const realHourToShiftMap = {
-      "07:30": "Ca 1: 7h30 - 9h00",
-      "09:30": "Ca 2: 9h30 - 11h00",
-      "13:30": "Ca 3: 13h30 - 15h00",
-      "15:30": "Ca 4: 15h30 - 17h00",
+      "07:30": "Ca 1\n7h30 - 9h00",
+      "09:30": "Ca 2\n9h30 - 11h00",
+      "13:30": "Ca 3\n13h30 - 15h00",
+      "15:30": "Ca 4\n15h30 - 17h00",
     };
     return realHourToShiftMap[key] || "";
   }
   return mm === "00" ? `${hh}:00` : "";
+}
+
+/**
+ * Render DOM 2 dòng căn giữa cho trục dọc Ca thi (Dòng 1: Ca X, Dòng 2: giờ thi).
+ * @param {Record<string, any>} arg
+ */
+function renderShiftSlotLabelContent(arg) {
+  const rawLabel = formatSlotLabelByMode(arg && arg.date, "shift");
+  if (!rawLabel || typeof document === "undefined" || typeof document.createElement !== "function") {
+    return rawLabel;
+  }
+  const [shiftTitle, timeRange] = rawLabel.split("\n");
+  const wrapper = document.createElement("div");
+  wrapper.className = "flex flex-col items-center justify-center text-center leading-snug";
+
+  const titleEl = document.createElement("span");
+  titleEl.className = "font-bold text-slate-900";
+  titleEl.textContent = shiftTitle || "";
+  wrapper.appendChild(titleEl);
+
+  if (timeRange) {
+    const timeEl = document.createElement("span");
+    timeEl.className = "text-[11px] font-semibold text-slate-600 tabular-nums whitespace-nowrap mt-0.5";
+    timeEl.textContent = timeRange;
+    wrapper.appendChild(timeEl);
+  }
+  return { domNodes: [wrapper] };
+}
+
+/**
+ * Trả về cặp { weekday, fullDate } theo chuẩn Tiếng Việt (Thứ 2 .. Thứ 7, dd/mm/yyyy).
+ * @param {Date} dateObj
+ */
+function formatDayHeaderParts(dateObj) {
+  if (!dateObj || typeof dateObj.getTime !== "function" || Number.isNaN(dateObj.getTime())) {
+    return { weekday: "", fullDate: "" };
+  }
+  const weekday = WEEKDAY_LABELS_VI[dateObj.getDay()] || "";
+  const dd = String(dateObj.getDate()).padStart(2, "0");
+  const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const yyyy = String(dateObj.getFullYear());
+  return { weekday, fullDate: `${dd}/${mm}/${yyyy}` };
+}
+
+/**
+ * Render DOM tiêu đề cột ngày: ở chế độ xem Tuần hiển thị 2 dòng (Thứ X xuống dòng dd/mm/yyyy),
+ * ở chế độ xem Tháng hiển thị tên Thứ căn giữa.
+ * @param {Record<string, any>} arg
+ */
+function renderDayHeaderContent(arg) {
+  const dateObj = arg && arg.date;
+  const viewType = (arg && arg.view && arg.view.type) || currentCalendarView;
+  const { weekday, fullDate } = formatDayHeaderParts(dateObj);
+  if (!weekday) return "";
+
+  if (typeof document === "undefined" || typeof document.createElement !== "function") {
+    return viewType === "dayGridMonth" ? weekday : `${weekday}\n${fullDate}`;
+  }
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "flex flex-col items-center justify-center text-center leading-tight";
+
+  const dayEl = document.createElement("span");
+  dayEl.className = "font-bold";
+  dayEl.textContent = weekday;
+  wrapper.appendChild(dayEl);
+
+  if (viewType !== "dayGridMonth" && fullDate) {
+    const dateEl = document.createElement("span");
+    dateEl.className = "text-[11px] font-medium tabular-nums mt-0.5 opacity-90";
+    dateEl.textContent = fullDate;
+    wrapper.appendChild(dateEl);
+  }
+
+  return { domNodes: [wrapper] };
 }
 
 /**
@@ -528,7 +613,8 @@ function getCalendarViewConfig(initialView = "timeGridWeek") {
     slotDuration: "01:00:00",
     slotLabelInterval: "01:00:00",
     slotEventOverlap: false,
-    slotLabelContent: (arg) => formatSlotLabelByMode(arg.date, "shift"),
+    slotLabelContent: (arg) => renderShiftSlotLabelContent(arg),
+    dayHeaderContent: (arg) => renderDayHeaderContent(arg),
     eventDisplay: "block",
     eventContent: (arg) => renderCustomEventContent(arg),
     datesSet: () => {
@@ -564,8 +650,6 @@ function updateCalendarViewButtons(viewName) {
   const monthBtn = document.getElementById("btn-view-month");
   const weekSelectGroup = document.getElementById("calendar-week-select-group");
   const monthSelectGroup = document.getElementById("calendar-month-select-group");
-  const viewBadge = document.getElementById("calendar-view-badge");
-  const rangeHeading = document.getElementById("calendar-current-range");
   const fcContainer = document.getElementById("admin-fullcalendar");
 
   const isMonth = viewName === "dayGridMonth";
@@ -595,20 +679,6 @@ function updateCalendarViewButtons(viewName) {
   if (fcContainer && fcContainer.classList) {
     fcContainer.classList.add("is-shift-axis");
   }
-
-  if (viewBadge) {
-    viewBadge.textContent = isMonth ? "Chế độ xem: Tháng" : "Chế độ xem: Tuần";
-  }
-
-  if (rangeHeading) {
-    if (adminCalendarInstance && adminCalendarInstance.view && adminCalendarInstance.view.title) {
-      rangeHeading.textContent = adminCalendarInstance.view.title;
-    } else {
-      rangeHeading.textContent = isMonth
-        ? "Tháng 12 / 2026 (Toàn bộ đợt thi Học kỳ 1)"
-        : "Tuần thi: Thứ Hai 15/12/2026 - Thứ Bảy 20/12/2026";
-    }
-  }
 }
 
 /**
@@ -636,7 +706,6 @@ function handleAcademicPeriodChange(changedField = "week") {
   const semesterSelect = document.getElementById("calendar-select-semester");
   const weekSelect = document.getElementById("calendar-select-week");
   const monthSelect = document.getElementById("calendar-select-month");
-  const rangeHeading = document.getElementById("calendar-current-range");
 
   const yearVal = yearSelect ? yearSelect.value : "2026-2027";
   const semesterVal = semesterSelect ? semesterSelect.value : "HK1";
@@ -666,30 +735,6 @@ function handleAcademicPeriodChange(changedField = "week") {
   }
 
   updateCalendarViewButtons(currentCalendarView);
-
-  const semesterLabel =
-    semesterVal === "HK2" ? "Học kỳ 2" : semesterVal === "HK3" ? "Học kỳ hè" : "Học kỳ 1";
-
-  if (
-    rangeHeading &&
-    isMonthView &&
-    monthSelect &&
-    monthSelect.options &&
-    monthSelect.selectedIndex >= 0
-  ) {
-    const selectedMonthOpt = monthSelect.options[monthSelect.selectedIndex];
-    const monthLabel = selectedMonthOpt ? selectedMonthOpt.text : targetDate;
-    rangeHeading.textContent = `${semesterLabel} (${yearVal}) - ${monthLabel}`;
-  } else if (
-    rangeHeading &&
-    weekSelect &&
-    weekSelect.options &&
-    weekSelect.selectedIndex >= 0
-  ) {
-    const selectedOption = weekSelect.options[weekSelect.selectedIndex];
-    const weekLabel = selectedOption ? selectedOption.text : targetDate;
-    rangeHeading.textContent = `${semesterLabel} (${yearVal}) - Tuần: ${weekLabel}`;
-  }
 
   return {
     year: yearVal,
