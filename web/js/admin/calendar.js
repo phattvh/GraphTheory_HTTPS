@@ -1300,6 +1300,10 @@ async function loadCalendarScheduleFromApi(preferredExamId = null, options = {})
     return [];
   }
 
+  if (preferredExamId != null) {
+    activeCalendarExamId = preferredExamId;
+  }
+
   setCalendarErrorState("");
   setCalendarLoadingState(true);
 
