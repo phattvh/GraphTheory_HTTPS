@@ -919,7 +919,7 @@ async function loadScheduleExams() {
       const code = exam.ma_ky_thi || `KYTHI_${id}`;
       const name = exam.ten_ky_thi || "Kỳ thi";
       opt.value = String(id);
-      opt.textContent = `${code} — ${name}`;
+      opt.textContent = `${code}: ${name}`;
       selectEl.appendChild(opt);
     });
 
@@ -944,6 +944,9 @@ function openScheduleModal() {
   if (document.body && document.body.classList) {
     document.body.classList.add("overflow-hidden");
   }
+  if (typeof window !== "undefined" && window.httpsMotion && typeof window.httpsMotion.animateModalOpen === "function") {
+    window.httpsMotion.animateModalOpen(modal);
+  }
 
   loadScheduleExams();
 }
@@ -952,6 +955,9 @@ function closeScheduleModal() {
   if (isSchedulingRunning) return;
   const modal = document.getElementById("schedule-run-modal");
   if (!modal) return;
+  if (typeof window !== "undefined" && window.httpsMotion && typeof window.httpsMotion.killModalTweens === "function") {
+    window.httpsMotion.killModalTweens(modal);
+  }
   modal.classList.add("hidden");
   if (document.body && document.body.classList) {
     document.body.classList.remove("overflow-hidden");
