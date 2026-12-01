@@ -50,7 +50,7 @@
       <!-- MÀN HÌNH 03: ĐỒ THỊ XUNG ĐỘT & XẾP LỊCH DSATUR (UC08, UC09) -->
       <section id="tab-graph" class="admin-tab-section flex-1 space-y-5">
 
-        <!-- Thanh tiêu đề & Bộ lọc 2 cấp Năm học -> Kỳ thi đồng bộ với trang Thống kê -->
+        <!-- Thanh tiêu đề & Cụm tìm kiếm | Năm học - Kỳ thi | Xếp lịch tự động -->
         <header class="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-slate-200">
           <div>
             <h1 id="graph-page-heading" class="text-lg font-bold text-slate-900">
@@ -58,7 +58,25 @@
             </h1>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3 no-print">
+          <div class="flex flex-wrap items-center justify-end gap-3 no-print">
+            <!-- Tìm kiếm & định vị nhanh đỉnh môn học (bên trái ô Năm học) -->
+            <div class="relative w-64 sm:w-72">
+              <svg class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input
+                id="graph-node-search"
+                type="search"
+                oninput="searchGraphNode(this.value)"
+                placeholder="Tìm mã môn (VD: IT002,...)"
+                aria-label="Tìm kiếm và định vị môn học trên đồ thị"
+                class="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 focus:bg-white text-slate-800 border border-slate-300 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1 transition"
+              />
+            </div>
+
+            <span class="hidden sm:inline-block h-5 w-px bg-slate-200" aria-hidden="true"></span>
+
             <div class="flex items-center gap-2">
               <label for="graph-year-select" class="text-xs font-semibold text-slate-600">Năm học:</label>
               <select
@@ -83,53 +101,10 @@
                 <option value="KTHK1_2026" selected>KTHK1_2026 - Thi cuối kỳ HK1</option>
               </select>
             </div>
-          </div>
-        </header>
 
-        <!-- Thanh công cụ Thuật toán, Nút chạy Xếp lịch & Tìm kiếm nhanh căn lề phải -->
-        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-sm no-print">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <!-- Chuyển đổi thuật toán DSatur / Welsh-Powell -->
-            <div class="inline-flex items-center gap-1.5" role="group" aria-label="Chọn thuật toán tô màu">
-              <button
-                id="btn-algo-dsatur"
-                type="button"
-                aria-pressed="true"
-                onclick="selectGraphAlgorithm('DSATUR')"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white active:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 transition cursor-pointer"
-              >
-                DSatur
-              </button>
-              <button
-                id="btn-algo-welsh-powell"
-                type="button"
-                aria-pressed="false"
-                onclick="selectGraphAlgorithm('WELSH_POWELL')"
-                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 transition cursor-pointer"
-              >
-                Welsh-Powell
-              </button>
-            </div>
-          </div>
+            <span class="hidden sm:inline-block h-5 w-px bg-slate-200" aria-hidden="true"></span>
 
-          <div class="flex flex-wrap items-center justify-end gap-2.5 ml-auto">
-            <!-- Tìm kiếm & định vị nhanh đỉnh môn học -->
-            <div class="relative w-72">
-              <svg class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8"></circle>
-                <path d="m21 21-4.3-4.3"></path>
-              </svg>
-              <input
-                id="graph-node-search"
-                type="search"
-                oninput="searchGraphNode(this.value)"
-                placeholder="Tìm mã môn (VD: IT002,...)"
-                aria-label="Tìm kiếm và định vị môn học trên đồ thị"
-                class="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs font-medium bg-slate-50 hover:bg-slate-100 focus:bg-white text-slate-800 border border-slate-200 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1 transition"
-              />
-            </div>
-
-            <!-- Nút mở modal chọn thuật toán & chạy xếp lịch tự động -->
+            <!-- Nút mở modal chọn thuật toán & chạy xếp lịch tự động (bên phải ô Kỳ thi) -->
             <button
               id="btn-run-schedule"
               type="button"
@@ -142,7 +117,7 @@
               <span>Xếp lịch thi tự động</span>
             </button>
           </div>
-        </div>
+        </header>
 
         <!-- Khung hiển thị Đồ thị Cytoscape.js toàn màn hình kèm bảng Chi tiết kéo thả 4 góc bên trong -->
         <div id="cytoscape-container-shell" class="w-full flex-1 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
@@ -154,8 +129,8 @@
           </div>
 
           <!-- Vùng Canvas tương tác Cytoscape.js toàn màn hình + Inspector kéo thả 4 góc + Nút Zoom góc dưới phải -->
-          <div id="graph-canvas-stage" class="relative flex-1 bg-slate-50/70 min-h-[560px]">
-            <div id="cy" class="w-full h-[calc(100vh-290px)] min-h-[560px]"></div>
+          <div id="graph-canvas-stage" class="relative flex-1 bg-slate-50/70 min-h-[580px]">
+            <div id="cy" class="w-full h-[calc(100vh-220px)] min-h-[580px]"></div>
 
             <svg id="cy-fallback-svg" role="img" aria-label="Sơ đồ minh họa đồ thị xung đột môn thi" class="absolute inset-4 w-[calc(100%-2rem)] h-[calc(100%-2rem)] pointer-events-none" viewBox="0 0 720 460" fill="none" xmlns="http://www.w3.org/2000/svg">
               <line x1="360" y1="220" x2="200" y2="110" stroke="#94A3B8" stroke-width="3"/>
