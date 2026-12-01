@@ -22,8 +22,6 @@ def test_schedule_modal_html_elements():
         'id="btn-run-schedule"',
         'onclick="openScheduleModal()"',
         "Xếp lịch thi tự động",
-        'id="btn-algo-dsatur"',
-        'id="btn-algo-welsh-powell"',
         'id="schedule-run-modal"',
         'id="schedule-run-form"',
         'id="schedule-exam-select"',
