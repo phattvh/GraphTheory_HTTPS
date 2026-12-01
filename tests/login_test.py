@@ -90,15 +90,28 @@ def test_jwt_storage_and_role_redirection():
         "function getAuthHeaders",
         "function clearAuthSession",
         "function navigateByRole",
+        "function formatUserRoleLabel",
+        "function renderAuthenticatedUserUI",
+        "async function syncCurrentUserProfile",
         "function handleLogout",
+        "enforceRouteGuard({ requireAuth: true })",
+        'apiGet("/auth/me")',
         "localStorage.setItem",
         "localStorage.getItem",
         "localStorage.removeItem",
         "Bearer ",
         '"/student.html"',
         '"/index.html"',
+        'window.addEventListener("storage"',
+        "evt.key === null",
+        "evt.key === AUTH_TOKEN_KEY",
+        "renderAuthenticatedUserUI(null)",
+        "syncCurrentUserProfile()",
     ]:
         assert auth_marker in auth_js, f"web/js/core/auth.js thiếu thành phần JWT/Role: {auth_marker}"
+    assert "enforceRouteGuard({ requireAuth: false })" not in auth_js, (
+        "Ngày 8 phải bật requireAuth: true trong DOMContentLoaded của auth.js"
+    )
     assert 'method: "HEAD"' not in auth_js, "handleLogout không được gửi request HEAD thừa"
 
     for login_marker in [
@@ -122,13 +135,20 @@ const vm = require("vm");
 const assert = require("assert");
 
 const store = new Map();
+const storageHandlers = [];
 const sandbox = {
   localStorage: {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
     setItem: (k, v) => store.set(k, String(v)),
     removeItem: (k) => store.delete(k),
+    clear: () => store.clear(),
   },
-  window: { location: { pathname: "/login.html", search: "", href: "/login.html" } },
+  window: {
+    location: { pathname: "/login.html", search: "", href: "/login.html" },
+    addEventListener: (name, fn) => {
+      if (name === "storage" && typeof fn === "function") storageHandlers.push(fn);
+    },
+  },
   document: { addEventListener: () => {}, querySelector: () => null },
   URLSearchParams,
   atob: (b64) => Buffer.from(b64, "base64").toString("binary"),
@@ -254,6 +274,82 @@ sandbox.enforceRouteGuard({ requireAuth: false });
 assert.strictEqual(sandbox.window.location.href, "/graph.html?role=sinh_vien");
 sandbox.enforceRouteGuard({ requireAuth: true });
 assert.strictEqual(sandbox.window.location.href, "/login.html");
+
+// 15. Day 8: syncCurrentUserProfile calls apiGet('/auth/me') and renders user name & role on Admin/Student navbar
+const domNodes = {
+  "header-user-name": { textContent: "", setAttribute: () => {} },
+  "header-user-role": { textContent: "", classList: { toggle: () => {} } },
+  "sidebar-user-display": { textContent: "" },
+  "student-user-display": { textContent: "" },
+  "student-role-badge": { textContent: "" },
+  "student-mssv-badge": { textContent: "" },
+  "student-exam-list-heading": { textContent: "" },
+};
+sandbox.document.getElementById = (id) => domNodes[id] || null;
+const apiCalls = [];
+sandbox.apiGet = async (ep) => {
+  apiCalls.push(ep);
+  return {
+    id: 1,
+    ten_dang_nhap: "admin",
+    vai_tro: "admin",
+    mssv: null,
+    ho_ten: "Phòng Đào tạo ĐH",
+    email: "pdt@univ.edu.vn",
+  };
+};
+sandbox.window.location = { pathname: "/index.html", search: "", href: "/index.html" };
+sandbox.saveAuthSession({ access_token: adminJwt });
+
+(async () => {
+  const synced = await sandbox.syncCurrentUserProfile();
+  assert.deepStrictEqual(apiCalls, ["/auth/me"]);
+  assert.strictEqual(synced.ho_ten, "Phòng Đào tạo ĐH");
+  assert.strictEqual(domNodes["header-user-name"].textContent, "Phòng Đào tạo ĐH");
+  assert.strictEqual(domNodes["header-user-role"].textContent, "Quản trị viên");
+  assert.strictEqual(domNodes["sidebar-user-display"].textContent, "Quản trị viên: Phòng Đào tạo ĐH");
+
+  // Student navbar rendering via /auth/me
+  sandbox.window.location = { pathname: "/student.html", search: "", href: "/student.html" };
+  sandbox.saveAuthSession({ access_token: svJwt });
+  sandbox.apiGet = async () => ({
+    id: 2,
+    ten_dang_nhap: "22110399",
+    vai_tro: "sinh_vien",
+    mssv: "22110399",
+    ho_ten: "Bùi Thiên Phúc",
+    email: "phuc@univ.edu.vn",
+  });
+  await sandbox.syncCurrentUserProfile();
+  assert.strictEqual(domNodes["student-user-display"].textContent, "Bùi Thiên Phúc (22110399)");
+  assert.strictEqual(domNodes["student-role-badge"].textContent, "Sinh viên (sinh_vien)");
+  assert.strictEqual(domNodes["student-mssv-badge"].textContent, "MSSV: 22110399");
+  assert.strictEqual(domNodes["student-exam-list-heading"].textContent, "Danh sách môn thi cá nhân (MSSV 22110399)");
+
+  // Logout clears session & redirects cleanly
+  sandbox.handleLogout();
+  assert.strictEqual(store.size, 0);
+  assert.strictEqual(sandbox.window.location.href, "/login.html");
+
+  // Multi-tab storage sync: localStorage.clear() (evt.key === null) + cross-tab role switch
+  assert.strictEqual(storageHandlers.length, 1);
+  const onStorage = storageHandlers[0];
+
+  sandbox.saveAuthSession({ access_token: adminJwt });
+  sandbox.window.location = { pathname: "/index.html", search: "", href: "/index.html" };
+  store.clear();
+  onStorage({ key: null, newValue: null, oldValue: null });
+  assert.strictEqual(sandbox.window.location.href, "/login.html");
+  assert.strictEqual(domNodes["header-user-name"].textContent, "Tài khoản hệ thống");
+
+  sandbox.window.location = { pathname: "/index.html", search: "", href: "/index.html" };
+  store.set("access_token", svJwt);
+  onStorage({ key: "access_token", newValue: svJwt, oldValue: adminJwt });
+  assert.strictEqual(sandbox.window.location.href, "/student.html");
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
 """
     res = subprocess.run(
         ["node", "-e", script],

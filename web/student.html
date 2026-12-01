@@ -16,6 +16,20 @@
     h1, h2, h3 {
       text-wrap: balance;
     }
+    #student-header h1 {
+      font-size: 1.375rem;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+    }
+    #student-main-content h2 {
+      font-size: 1.05rem;
+      line-height: 1.4;
+      letter-spacing: -0.01em;
+    }
+    #student-main-content h3 {
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
     button {
       white-space: nowrap;
     }
@@ -56,16 +70,21 @@
 
     <div class="flex items-center gap-3 flex-wrap">
       <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">
-        <span>JWT Role: sinh_vien</span>
+        <span id="student-role-badge">Sinh viên (sinh_vien)</span>
         <span class="h-3 w-px bg-slate-600" aria-hidden="true"></span>
-        <span>MSSV: 22110399 (Chống IDOR)</span>
+        <span id="student-mssv-badge">MSSV: --</span>
       </span>
-      <span class="text-sm font-semibold text-slate-800" id="student-user-display">
-        Bùi Thiên Phúc (22110399)
+      <span class="text-sm font-semibold text-slate-800 truncate max-w-[220px]" id="student-user-display">
+        Đang xác thực tài khoản...
       </span>
-      <button type="button" onclick="handleLogout()"
-        class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-slate-800 whitespace-nowrap transition">
-        Đăng xuất
+      <button type="button" id="btn-student-logout" onclick="handleLogout()"
+        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-red-50 hover:text-red-700 hover:border-red-200 active:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-slate-800 whitespace-nowrap transition">
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" x2="9" y1="12" y2="12"></line>
+        </svg>
+        <span>Đăng xuất</span>
       </button>
     </div>
   </header>
@@ -99,7 +118,7 @@
 
       <!-- Cột trái (5/12): Danh sách phẳng 4 môn thi cá nhân (không lồng card) -->
       <section class="lg:col-span-5 bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col">
-        <h3 class="text-sm font-bold text-slate-900 pb-3 border-b border-slate-200">Danh sách môn thi cá nhân (MSSV 22110399)</h3>
+        <h3 id="student-exam-list-heading" class="text-sm font-bold text-slate-900 pb-3 border-b border-slate-200">Danh sách môn thi cá nhân</h3>
 
         <ul class="divide-y divide-slate-200 flex-1">
           <li class="py-3.5 text-xs space-y-1.5">
