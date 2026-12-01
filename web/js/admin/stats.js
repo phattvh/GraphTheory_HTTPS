@@ -303,7 +303,7 @@ function buildShiftUtilizationChartConfig(dataset) {
             label: (ctx) => {
               const s = shifts[ctx.dataIndex];
               if (!s) return `${ctx.parsed.y}%`;
-              return `${s.utilization_percent}% (${s.students}/${s.capacity_used} chỗ · ${s.course_count} môn · ${s.rooms_used} phòng)`;
+              return `${s.utilization_percent}% (${s.students}/${s.capacity_used} chỗ, ${s.course_count} môn, ${s.rooms_used} phòng)`;
             },
           },
         },
@@ -344,7 +344,7 @@ function buildDailyExamDistributionChartConfig(dataset) {
     data: {
       labels: buckets.map((item) => {
         const pct = ((Number(item.students || 0) / totalStudents) * 100).toFixed(1);
-        return `${item.label} (${item.students} SV · ${pct}%)`;
+        return `${item.label} (${item.students} SV, ${pct}%)`;
       }),
       datasets: [
         {

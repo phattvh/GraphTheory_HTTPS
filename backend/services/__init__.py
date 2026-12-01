@@ -41,14 +41,33 @@ def transactional_scope(db: Session) -> Iterator[Session]:
         raise
 
 
+from .scheduler_service import (
+    ExamNotFoundError,
+    SchedulingBusinessError,
+    build_conflict_graph_from_db,
+    execute_scheduling_pipeline,
+    fetch_active_rooms,
+    fetch_conflict_graph_edges,
+    fetch_conflict_graph_nodes,
+    run_exam_schedule,
+)
+
 __all__ = [
     "DangKyThiImportRow",
+    "ExamNotFoundError",
     "ImportCommitResult",
     "ImportParseResult",
     "ImportRowError",
     "ImportValidationError",
+    "SchedulingBusinessError",
+    "build_conflict_graph_from_db",
+    "execute_scheduling_pipeline",
+    "fetch_active_rooms",
+    "fetch_conflict_graph_edges",
+    "fetch_conflict_graph_nodes",
     "parse_import_bytes",
     "parse_upload_file",
     "persist_import_result",
+    "run_exam_schedule",
     "transactional_scope",
 ]

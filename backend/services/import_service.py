@@ -10,16 +10,18 @@ import csv
 from dataclasses import dataclass, field
 from datetime import date, datetime
 import io
+import math
 from pathlib import Path
 from typing import Any, Callable, Iterable, Literal, Optional
-from zipfile import BadZipFile
+from xml.etree import ElementTree as ET
+from zipfile import BadZipFile, LargeZipFile, ZipFile
 
 from fastapi import UploadFile
-import multipart  # noqa: F401 - bảo đảm python-multipart sẵn sàng cho UploadFile
 import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
-from sqlalchemy import tuple_
+import python_multipart  # noqa: F401 - bảo đảm python-multipart sẵn sàng cho UploadFile
+from sqlalchemy import func, tuple_
 from sqlalchemy.orm import Session
 from typing_extensions import Annotated
 
@@ -31,6 +33,7 @@ from backend.schemas.master_data import (
 )
 
 MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024  # 5 MB theo chuẩn OWASP A04 Upload Abuse
+MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # Chống ZIP bomb khi giải nén .xlsx
 UPLOAD_READ_CHUNK_BYTES = 64 * 1024
 MAX_IMPORT_ROWS = 50_000
 ALLOWED_IMPORT_EXTENSIONS = (".csv", ".xlsx")
@@ -302,6 +305,12 @@ def _is_blank_row(row: Iterable[Any]) -> bool:
 
 def _read_csv_rows(content: bytes) -> list[list[Any]]:
     """Đọc toàn bộ dòng từ bytes CSV (hỗ trợ UTF-8 BOM từ Excel)."""
+    if b"\x00" in content:
+        raise ImportValidationError(
+            "Tệp CSV chứa ký tự NUL (\\x00) không hợp lệ.",
+            status_code=400,
+        )
+
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -312,18 +321,47 @@ def _read_csv_rows(content: bytes) -> list[list[Any]]:
 
     reader = csv.reader(io.StringIO(text, newline=""))
     rows: list[list[Any]] = []
-    for index, row in enumerate(reader, start=1):
-        if index > MAX_IMPORT_ROWS + 1:
-            raise ImportValidationError(
-                f"Số dòng dữ liệu vượt quá giới hạn cho phép ({MAX_IMPORT_ROWS} dòng).",
-                status_code=400,
-            )
-        rows.append(row)
+    try:
+        for index, row in enumerate(reader, start=1):
+            if index > MAX_IMPORT_ROWS + 1:
+                raise ImportValidationError(
+                    f"Số dòng dữ liệu vượt quá giới hạn cho phép ({MAX_IMPORT_ROWS} dòng).",
+                    status_code=400,
+                )
+            rows.append(row)
+    except csv.Error as exc:
+        raise ImportValidationError(
+            "Tệp CSV không hợp lệ hoặc sai cấu trúc dấu ngoặc kép.",
+            status_code=400,
+        ) from exc
     return rows
+
+
+def _validate_xlsx_zip_safety(content: bytes) -> None:
+    """Chặn ZIP bomb trong tệp .xlsx trước khi giải nén XML qua openpyxl."""
+    try:
+        with ZipFile(io.BytesIO(content)) as archive:
+            total_uncompressed = 0
+            for info in archive.infolist():
+                total_uncompressed += max(0, info.file_size)
+                if total_uncompressed > MAX_XLSX_UNCOMPRESSED_BYTES:
+                    raise ImportValidationError(
+                        "Tệp Excel (.xlsx) có dung lượng giải nén vượt quá giới hạn an toàn.",
+                        status_code=413,
+                    )
+    except ImportValidationError:
+        raise
+    except (BadZipFile, LargeZipFile, OSError, ValueError) as exc:
+        raise ImportValidationError(
+            "Tệp Excel (.xlsx) không hợp lệ hoặc bị hỏng cấu trúc.",
+            status_code=400,
+        ) from exc
 
 
 def _read_xlsx_rows(content: bytes) -> list[list[Any]]:
     """Đọc sheet đầu tiên từ tệp Excel .xlsx ở chế độ chỉ đọc an toàn."""
+    _validate_xlsx_zip_safety(content)
+
     workbook = None
     try:
         workbook = openpyxl.load_workbook(
@@ -346,7 +384,16 @@ def _read_xlsx_rows(content: bytes) -> list[list[Any]]:
         return rows
     except ImportValidationError:
         raise
-    except (InvalidFileException, BadZipFile, KeyError, ValueError, OSError) as exc:
+    except (
+        InvalidFileException,
+        BadZipFile,
+        LargeZipFile,
+        ET.ParseError,
+        SyntaxError,
+        KeyError,
+        ValueError,
+        OSError,
+    ) as exc:
         raise ImportValidationError(
             "Tệp Excel (.xlsx) không hợp lệ hoặc bị hỏng cấu trúc.",
             status_code=400,
@@ -414,8 +461,12 @@ def _coerce_string_cell(raw_value: Any) -> Any:
     if isinstance(raw_value, int):
         return str(raw_value)
     if isinstance(raw_value, float):
+        if not math.isfinite(raw_value):
+            raise ValueError("Giá trị số không hữu hạn (NaN/Infinity) không hợp lệ.")
         return str(int(raw_value)) if raw_value.is_integer() else str(raw_value)
     if isinstance(raw_value, str):
+        if "\x00" in raw_value:
+            raise ValueError("Chuỗi chứa ký tự NUL (\\x00) không hợp lệ.")
         return raw_value.strip()
     return raw_value
 
@@ -429,8 +480,12 @@ def _coerce_int_cell(raw_value: Any) -> Any:
     if isinstance(raw_value, int):
         return raw_value
     if isinstance(raw_value, float):
+        if not math.isfinite(raw_value):
+            raise ValueError("Giá trị số nguyên không hữu hạn (NaN/Infinity) không hợp lệ.")
         return int(raw_value) if raw_value.is_integer() else raw_value
     if isinstance(raw_value, str):
+        if "\x00" in raw_value:
+            raise ValueError("Chuỗi số chứa ký tự NUL (\\x00) không hợp lệ.")
         stripped = raw_value.strip()
         if stripped == "":
             return None
@@ -510,7 +565,11 @@ def _build_row_payload(
                 continue
             payload[field_name] = coerced
         elif field_name in spec.int_fields:
-            coerced = _coerce_int_cell(raw_val)
+            try:
+                coerced = _coerce_int_cell(raw_val)
+            except ValueError as exc:
+                pre_errors.append(f"{field_name}: {exc}")
+                continue
             if coerced is None and field_name in spec.defaulted_int_fields:
                 continue  # Dùng giá trị mặc định khai báo trên Pydantic schema
             payload[field_name] = coerced
@@ -520,7 +579,11 @@ def _build_row_payload(
                 continue  # Mặc định True khi bỏ trống trong CSV/Excel
             payload[field_name] = coerced
         elif field_name in spec.string_fields:
-            coerced = _coerce_string_cell(raw_val)
+            try:
+                coerced = _coerce_string_cell(raw_val)
+            except ValueError as exc:
+                pre_errors.append(f"{field_name}: {exc}")
+                continue
             # Khi ô string bị bỏ trống nhưng đây là trường tùy chọn (vd: trang_thai mặc định)
             if field_name == "trang_thai" and (coerced is None or coerced == ""):
                 continue
@@ -571,6 +634,7 @@ def parse_import_bytes(
     row_numbers: list[int] = []
     row_errors: list[ImportRowError] = []
     seen_keys: dict[tuple[Any, ...], int] = {}
+    seen_emails: dict[str, int] = {}
     total_data_rows = 0
 
     for row_number, raw_row in enumerate(raw_rows[1:], start=2):
@@ -588,6 +652,7 @@ def parse_import_bytes(
             except ValidationError as exc:
                 messages.extend(_format_pydantic_error(exc))
 
+        natural_key: Optional[tuple[Any, ...]] = None
         if model_obj is not None and spec.unique_key_fn is not None:
             natural_key = spec.unique_key_fn(model_obj)
             if natural_key in seen_keys:
@@ -596,12 +661,23 @@ def parse_import_bytes(
                 messages.append(
                     f"Trùng khóa nghiệp vụ ({key_display}) đã xuất hiện ở dòng {first_row}."
                 )
-            else:
-                seen_keys[natural_key] = row_number
+
+        normalized_email: Optional[str] = None
+        if model_obj is not None and isinstance(model_obj, SinhVienCreate) and model_obj.email:
+            normalized_email = model_obj.email.lower()
+            if normalized_email in seen_emails:
+                first_row = seen_emails[normalized_email]
+                messages.append(
+                    f"Trùng email ({model_obj.email}) đã xuất hiện ở dòng {first_row}."
+                )
 
         if messages:
             row_errors.append(ImportRowError(row_number=row_number, messages=messages))
         elif model_obj is not None:
+            if natural_key is not None:
+                seen_keys[natural_key] = row_number
+            if normalized_email is not None:
+                seen_emails[normalized_email] = row_number
             records.append(model_obj)
             row_numbers.append(row_number)
 
@@ -643,8 +719,13 @@ async def read_upload_file_bounded(
             break
         total_size += len(chunk)
         if total_size > max_bytes:
+            limit_label = (
+                f"{max_bytes // (1024 * 1024)} MB"
+                if max_bytes >= 1024 * 1024 and max_bytes % (1024 * 1024) == 0
+                else f"{max_bytes} bytes"
+            )
             raise ImportValidationError(
-                f"Dung lượng tệp vượt quá giới hạn tối đa {max_bytes // (1024 * 1024)} MB.",
+                f"Dung lượng tệp vượt quá giới hạn tối đa {limit_label}.",
                 status_code=413,
             )
         chunks.append(chunk)
@@ -858,6 +939,7 @@ __all__ = [
     "ImportValidationError",
     "MAX_IMPORT_FILE_BYTES",
     "MAX_IMPORT_ROWS",
+    "MAX_XLSX_UNCOMPRESSED_BYTES",
     "detect_import_format",
     "get_entity_spec",
     "parse_import_bytes",
