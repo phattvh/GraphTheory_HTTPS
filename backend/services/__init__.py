@@ -20,13 +20,18 @@ from sqlalchemy.orm import Session
 
 from backend.services.import_service import (
     DangKyThiImportRow,
+    FORMULA_INJECTION_PREFIXES,
+    FormulaCellResult,
     ImportCommitResult,
     ImportParseResult,
     ImportRowError,
     ImportValidationError,
+    neutralize_formula_cell,
     parse_import_bytes,
     parse_upload_file,
     persist_import_result,
+    sanitize_export_cell,
+    sanitize_export_row,
 )
 
 
@@ -61,6 +66,8 @@ __all__ = [
     "DEFAULT_DAILY_SHIFT_SLOTS",
     "DangKyThiImportRow",
     "ExamNotFoundError",
+    "FORMULA_INJECTION_PREFIXES",
+    "FormulaCellResult",
     "ImportCommitResult",
     "ImportParseResult",
     "ImportRowError",
@@ -74,10 +81,13 @@ __all__ = [
     "fetch_conflict_graph_edges",
     "fetch_conflict_graph_nodes",
     "map_shift_index_to_datetime",
+    "neutralize_formula_cell",
     "parse_import_bytes",
     "parse_upload_file",
     "persist_exam_schedule",
     "persist_import_result",
     "run_exam_schedule",
+    "sanitize_export_cell",
+    "sanitize_export_row",
     "transactional_scope",
 ]
