@@ -255,6 +255,7 @@ def test_acid_rollback_preserves_old_schedule_on_db_error() -> None:
 
         print("[PASS] Test 3: ACID ROLLBACK bảo toàn 100% ca_thi & lich_thi cũ khi xảy ra IntegrityError.")
     finally:
+        db.rollback()
         db.query(KyThi).filter(KyThi.ma_ky_thi == temp_code).delete()
         db.commit()
         db.close()
@@ -285,9 +286,10 @@ def test_dry_run_persist_false_and_split_room_notes() -> None:
         db.add(DangKyThi(ky_thi_id=temp_exam.id, sinh_vien_id=sv.id, mon_hoc_id=course.id))
         db.commit()
 
-        # 1. Dry-run persist=False -> không ghi ca_thi/lich_thi và không đổi trang_thai
+        # 1. Dry-run persist=False -> không ghi ca_thi/lich_thi và giữ nguyên trang_thai hiện có
         dry_res = run_exam_schedule(db, temp_exam.id, algorithm="DSATUR", persist=False)
         assert dry_res["persisted"] is False
+        assert dry_res["trang_thai"] == "khoi_tao"
         assert dry_res["ca_thi_inserted"] == 0
         assert dry_res["lich_thi_inserted"] == 0
 
@@ -335,6 +337,7 @@ def test_dry_run_persist_false_and_split_room_notes() -> None:
 
         print("[PASS] Test 4-5: Dry-run persist=False không ghi DB; Room Splitting ghi đúng ghi_chu.")
     finally:
+        db.rollback()
         db.query(KyThi).filter(KyThi.ma_ky_thi == temp_code).delete()
         db.commit()
         db.close()
@@ -382,10 +385,49 @@ def test_end_to_end_post_schedule_then_get_schedule_api() -> None:
         db.close()
 
 
+def test_persist_validation_edge_cases() -> None:
+    """Test 7: Chặn trùng stt_ca, ca rỗng allocations=[] và tràn PostgreSQL INT/BIGINT trước khi mở transaction."""
+    db = SessionLocal()
+    try:
+        base_alloc = {"mon_hoc_id": 1, "phong_thi_id": 1, "so_sinh_vien": 20}
+        base_shift = {
+            "stt_ca": 1,
+            "ngay_thi": date(2026, 12, 1),
+            "gio_bat_dau": dt_time(7, 30),
+            "gio_ket_thuc": dt_time(9, 0),
+            "allocations": [base_alloc],
+        }
+
+        invalid_payloads = [
+            # 1. Trùng stt_ca
+            [base_shift, dict(base_shift)],
+            # 2. Ca rỗng không có bản ghi phân phòng nào
+            [{**base_shift, "allocations": []}],
+            # 3. Tràn PostgreSQL INT ở stt_ca
+            [{**base_shift, "stt_ca": 3_000_000_000}],
+            # 4. Tràn PostgreSQL BIGINT ở mon_hoc_id
+            [{**base_shift, "allocations": [{**base_alloc, "mon_hoc_id": 10**25}]}],
+            # 5. Tràn PostgreSQL INT ở so_sinh_vien
+            [{**base_shift, "allocations": [{**base_alloc, "so_sinh_vien": 3_000_000_000}]}],
+        ]
+        for idx, shifts_bad in enumerate(invalid_payloads, start=1):
+            raised = False
+            try:
+                persist_exam_schedule(db, 1, "DSATUR", shifts_bad)
+            except ValueError:
+                raised = True
+            assert raised, f"Case #{idx} phải ném ValueError trước khi mở transaction!"
+
+        print("[PASS] Test 7: Pre-validation chặn chuẩn trùng stt_ca, ca rỗng và tràn INT/BIGINT.")
+    finally:
+        db.close()
+
+
 if __name__ == "__main__":
     test_persist_exam_schedule_inserts_ca_thi_lich_thi_and_updates_status()
     test_rerun_replaces_old_schedule_atomically()
     test_acid_rollback_preserves_old_schedule_on_db_error()
     test_dry_run_persist_false_and_split_room_notes()
     test_end_to_end_post_schedule_then_get_schedule_api()
+    test_persist_validation_edge_cases()
     print("\nALL ACID SCHEDULE PERSISTENCE TESTS PASSED 100%!")
