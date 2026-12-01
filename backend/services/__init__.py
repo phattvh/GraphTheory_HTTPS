@@ -53,6 +53,7 @@ from .scheduler_service import (
     fetch_conflict_graph_edges,
     fetch_conflict_graph_nodes,
     map_shift_index_to_datetime,
+    persist_exam_schedule,
     run_exam_schedule,
 )
 
@@ -75,6 +76,7 @@ __all__ = [
     "map_shift_index_to_datetime",
     "parse_import_bytes",
     "parse_upload_file",
+    "persist_exam_schedule",
     "persist_import_result",
     "run_exam_schedule",
     "transactional_scope",
