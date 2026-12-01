@@ -414,10 +414,16 @@ def enrich_shifts_with_datetime(
 
 SQL_FETCH_EXAM_BY_ID = text(
     """
-    SELECT id, ma_ky_thi, ngay_bat_dau, ngay_ket_thuc, so_ca_moi_ngay
+    SELECT id, ma_ky_thi, ngay_bat_dau, ngay_ket_thuc, so_ca_moi_ngay, trang_thai
     FROM ky_thi
     WHERE id = :ky_thi_id
     LIMIT 1
+    """
+)
+
+SQL_LOCK_EXAM_BY_ID = text(
+    """
+    SELECT id FROM ky_thi WHERE id = :ky_thi_id FOR UPDATE
     """
 )
 
@@ -631,6 +637,398 @@ def execute_scheduling_pipeline(
     }
 
 
+SQL_DELETE_OLD_LICH_THI_BY_EXAM = text(
+    """
+    DELETE FROM lich_thi
+    WHERE ca_thi_id IN (SELECT id FROM ca_thi WHERE ky_thi_id = :ky_thi_id)
+    """
+)
+
+SQL_DELETE_OLD_CA_THI_BY_EXAM = text(
+    """
+    DELETE FROM ca_thi
+    WHERE ky_thi_id = :ky_thi_id
+    """
+)
+
+SQL_INSERT_CA_THI = text(
+    """
+    INSERT INTO ca_thi (
+        ky_thi_id,
+        stt_ca,
+        ngay_thi,
+        gio_bat_dau,
+        gio_ket_thuc,
+        thuat_toan
+    )
+    VALUES (
+        :ky_thi_id,
+        :stt_ca,
+        :ngay_thi,
+        :gio_bat_dau,
+        :gio_ket_thuc,
+        :thuat_toan
+    )
+    RETURNING id
+    """
+)
+
+SQL_INSERT_CA_THI_WITH_ID = text(
+    """
+    INSERT INTO ca_thi (
+        id,
+        ky_thi_id,
+        stt_ca,
+        ngay_thi,
+        gio_bat_dau,
+        gio_ket_thuc,
+        thuat_toan
+    )
+    VALUES (
+        :id,
+        :ky_thi_id,
+        :stt_ca,
+        :ngay_thi,
+        :gio_bat_dau,
+        :gio_ket_thuc,
+        :thuat_toan
+    )
+    """
+)
+
+SQL_INSERT_LICH_THI = text(
+    """
+    INSERT INTO lich_thi (
+        ca_thi_id,
+        mon_hoc_id,
+        phong_thi_id,
+        so_luong_sv,
+        ghi_chu
+    )
+    VALUES (
+        :ca_thi_id,
+        :mon_hoc_id,
+        :phong_thi_id,
+        :so_luong_sv,
+        :ghi_chu
+    )
+    RETURNING id
+    """
+)
+
+SQL_INSERT_LICH_THI_WITH_ID = text(
+    """
+    INSERT INTO lich_thi (
+        id,
+        ca_thi_id,
+        mon_hoc_id,
+        phong_thi_id,
+        so_luong_sv,
+        ghi_chu
+    )
+    VALUES (
+        :id,
+        :ca_thi_id,
+        :mon_hoc_id,
+        :phong_thi_id,
+        :so_luong_sv,
+        :ghi_chu
+    )
+    """
+)
+
+SQL_MAX_CA_THI_ID = text("SELECT COALESCE(MAX(id), 0) FROM ca_thi")
+SQL_MAX_LICH_THI_ID = text("SELECT COALESCE(MAX(id), 0) FROM lich_thi")
+
+SQL_UPDATE_EXAM_STATUS = text(
+    """
+    UPDATE ky_thi
+    SET trang_thai = :trang_thai
+    WHERE id = :ky_thi_id
+    """
+)
+
+VALID_PERSIST_STATUSES = frozenset({"khoi_tao", "da_xep_lich", "cong_bo"})
+MAX_PG_INT = 2_147_483_647
+
+
+def _coerce_time(value: Any, field_name: str) -> dt_time:
+    """Chuẩn hóa giá trị thời gian (`datetime.time` hoặc chuỗi HH:MM[:SS]) cho cột TIME."""
+    if isinstance(value, dt_time) and not isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        raw = value.strip()
+        try:
+            return dt_time.fromisoformat(raw)
+        except ValueError as exc:
+            raise ValueError(
+                f"{field_name} không đúng định dạng HH:MM[:SS]: {value!r}"
+            ) from exc
+    raise ValueError(f"{field_name} phải là datetime.time hoặc chuỗi HH:MM[:SS], nhận được: {value!r}")
+
+
+def _build_allocation_note(alloc: Dict[str, Any]) -> Optional[str]:
+    """Tạo ghi chú phòng thi (hỗ trợ Room Splitting) cho cột `lich_thi.ghi_chu`."""
+    explicit_note = alloc.get("ghi_chu")
+    if isinstance(explicit_note, str) and explicit_note.strip():
+        return explicit_note.strip()[:255]
+    if alloc.get("is_split"):
+        part = alloc.get("split_part")
+        total = alloc.get("split_total")
+        if part is not None and total is not None:
+            return f"Chia phòng (Phần {part}/{total})"
+        return "Chia phòng"
+    return None
+
+
+def persist_exam_schedule(
+    db: Session,
+    ky_thi_id: int,
+    algorithm: str,
+    shifts: Sequence[Dict[str, Any]],
+    *,
+    new_status: str = "da_xep_lich",
+) -> Dict[str, Any]:
+    """Lưu kết quả xếp lịch thi vào PostgreSQL trong một giao dịch ACID nguyên tử (UC08.4 - Ngày 10).
+
+    Chuỗi thao tác nguyên tử bên trong `transactional_scope(db)`:
+        1. `DELETE` `lich_thi` & `ca_thi` cũ thuộc `ky_thi_id` (đảm bảo sạch cả PostgreSQL CASCADE lẫn SQLite).
+        2. `INSERT` từng `ca_thi` mới (`RETURNING id`).
+        3. `INSERT` từng dòng `lich_thi` chi tiết (`RETURNING id`, kèm `ghi_chu` nếu chia phòng).
+        4. `UPDATE` `ky_thi.trang_thai = 'da_xep_lich'`.
+    Nếu bất kỳ bước nào phát sinh lỗi, toàn bộ giao dịch tự động `ROLLBACK`, giữ nguyên 100% dữ liệu cũ.
+
+    Args:
+        db: SQLAlchemy Session kết nối tới PostgreSQL / SQLite.
+        ky_thi_id: ID kỳ thi cần lưu lịch.
+        algorithm: Thuật toán đã chạy (`DSATUR` hoặc `WELSH_POWELL`).
+        shifts: Danh sách ca thi đã được enrich đầy đủ `ngay_thi`, `gio_bat_dau`, `gio_ket_thuc`,
+            `mon_hoc_id`, `phong_thi_id`.
+        new_status: Trạng thái cập nhật cho kỳ thi sau khi ghi (mặc định `'da_xep_lich'`).
+
+    Returns:
+        Dict thống kê ghi CSDL gồm `ca_thi_deleted`, `ca_thi_inserted`, `lich_thi_inserted`,
+        `trang_thai` và danh sách `shifts` đã gắn `ca_thi_id` & `lich_thi_id`.
+    """
+    exam_id = _validate_ky_thi_id(ky_thi_id)
+
+    algo = str(algorithm or "").strip().upper()
+    if algo not in SUPPORTED_ALGORITHMS:
+        supported_str = ", ".join(sorted(SUPPORTED_ALGORITHMS))
+        raise ValueError(
+            f"Thuật toán '{algorithm}' không được hỗ trợ. Chỉ chấp nhận: {supported_str}."
+        )
+
+    status_val = str(new_status or "").strip()
+    if status_val not in VALID_PERSIST_STATUSES:
+        raise ValueError(f"Trạng thái kỳ thi không hợp lệ: {new_status!r}")
+
+    if not shifts:
+        raise SchedulingBusinessError("Không có ca thi nào để lưu vào cơ sở dữ liệu.")
+
+    # Xác thực toàn bộ dữ liệu ca & phân phòng trước khi mở transaction ghi DB
+    prepared_shifts: List[Dict[str, Any]] = []
+    seen_stt_ca: set[int] = set()
+    for shift in shifts:
+        if not isinstance(shift, dict):
+            raise ValueError(f"Phần tử ca thi không hợp lệ: {shift!r}")
+        stt_ca = shift.get("stt_ca")
+        if (
+            isinstance(stt_ca, bool)
+            or not isinstance(stt_ca, int)
+            or stt_ca <= 0
+            or stt_ca > MAX_PG_INT
+        ):
+            raise ValueError(f"stt_ca không hợp lệ khi lưu DB: {stt_ca!r}")
+        if stt_ca in seen_stt_ca:
+            raise ValueError(f"Danh sách ca thi bị trùng stt_ca={stt_ca}.")
+        seen_stt_ca.add(stt_ca)
+
+        ngay_thi = _coerce_date(shift.get("ngay_thi"), "ngay_thi")
+        gio_bat_dau = _coerce_time(shift.get("gio_bat_dau"), "gio_bat_dau")
+        gio_ket_thuc = _coerce_time(shift.get("gio_ket_thuc"), "gio_ket_thuc")
+        if gio_ket_thuc <= gio_bat_dau:
+            raise ValueError(
+                f"Ca {stt_ca} vi phạm gio_ket_thuc > gio_bat_dau ({gio_bat_dau} >= {gio_ket_thuc})."
+            )
+
+        raw_allocs = shift.get("allocations") or []
+        if not raw_allocs:
+            raise ValueError(f"Ca {stt_ca} không có bản ghi phân phòng nào để lưu DB.")
+        prepared_allocs: List[Dict[str, Any]] = []
+        for alloc in raw_allocs:
+            mon_hoc_id = alloc.get("mon_hoc_id")
+            phong_thi_id = alloc.get("phong_thi_id")
+            so_sv = alloc.get("so_sinh_vien")
+            if (
+                isinstance(mon_hoc_id, bool)
+                or not isinstance(mon_hoc_id, int)
+                or mon_hoc_id <= 0
+                or mon_hoc_id > MAX_PG_BIGINT
+            ):
+                raise ValueError(f"Thiếu hoặc sai mon_hoc_id trong ca {stt_ca}: {alloc!r}")
+            if (
+                isinstance(phong_thi_id, bool)
+                or not isinstance(phong_thi_id, int)
+                or phong_thi_id <= 0
+                or phong_thi_id > MAX_PG_BIGINT
+            ):
+                raise ValueError(f"Thiếu hoặc sai phong_thi_id trong ca {stt_ca}: {alloc!r}")
+            if (
+                isinstance(so_sv, bool)
+                or not isinstance(so_sv, int)
+                or so_sv <= 0
+                or so_sv > MAX_PG_INT
+            ):
+                raise ValueError(f"so_sinh_vien phải trong [1, {MAX_PG_INT}] khi lưu lich_thi (ca {stt_ca}): {alloc!r}")
+            prepared_allocs.append(
+                {
+                    "raw": dict(alloc),
+                    "mon_hoc_id": mon_hoc_id,
+                    "phong_thi_id": phong_thi_id,
+                    "so_luong_sv": so_sv,
+                    "ghi_chu": _build_allocation_note(alloc),
+                }
+            )
+
+        prepared_shifts.append(
+            {
+                "raw": dict(shift),
+                "stt_ca": stt_ca,
+                "ngay_thi": ngay_thi,
+                "gio_bat_dau": gio_bat_dau,
+                "gio_ket_thuc": gio_ket_thuc,
+                "allocations": prepared_allocs,
+            }
+        )
+
+    # Lazy import để tránh circular import giữa backend.services và scheduler_service
+    from backend.services import transactional_scope
+
+    persisted_shifts: List[Dict[str, Any]] = []
+    ca_thi_deleted = 0
+    ca_thi_inserted = 0
+    lich_thi_inserted = 0
+
+    # SQLite DBAPI không hỗ trợ bind trực tiếp datetime.time qua raw text()
+    # và BIGINT PRIMARY KEY trên SQLite không tự autoincrement như BIGSERIAL của PostgreSQL.
+    dialect_name = db.bind.dialect.name if db.bind is not None else ""
+    is_sqlite = dialect_name == "sqlite"
+
+    with transactional_scope(db):
+        # Khóa dòng kỳ thi trên PostgreSQL (FOR UPDATE) để serialize các yêu cầu xếp lịch đồng thời
+        lock_sql = SQL_CHECK_EXAM_EXISTS if is_sqlite else SQL_LOCK_EXAM_BY_ID
+        exam_exists = db.execute(lock_sql, {"ky_thi_id": exam_id}).first()
+        if exam_exists is None:
+            raise ExamNotFoundError(
+                f"Không tìm thấy kỳ thi có id={exam_id} trong cơ sở dữ liệu."
+            )
+
+        # 1. Xóa sạch lịch thi cũ và ca thi cũ của kỳ thi hiện tại
+        db.execute(SQL_DELETE_OLD_LICH_THI_BY_EXAM, {"ky_thi_id": exam_id})
+        del_ca_res = db.execute(SQL_DELETE_OLD_CA_THI_BY_EXAM, {"ky_thi_id": exam_id})
+        ca_thi_deleted = int(del_ca_res.rowcount or 0)
+
+        next_ca_id = int(db.execute(SQL_MAX_CA_THI_ID).scalar_one()) + 1 if is_sqlite else 0
+        next_lich_id = int(db.execute(SQL_MAX_LICH_THI_ID).scalar_one()) + 1 if is_sqlite else 0
+
+        # 2 & 3. Ghi ca_thi mới và lich_thi mới
+        for p_shift in prepared_shifts:
+            ngay_param = p_shift["ngay_thi"].isoformat() if is_sqlite else p_shift["ngay_thi"]
+            start_param = p_shift["gio_bat_dau"].isoformat() if is_sqlite else p_shift["gio_bat_dau"]
+            end_param = p_shift["gio_ket_thuc"].isoformat() if is_sqlite else p_shift["gio_ket_thuc"]
+
+            if is_sqlite:
+                ca_thi_id = next_ca_id
+                next_ca_id += 1
+                db.execute(
+                    SQL_INSERT_CA_THI_WITH_ID,
+                    {
+                        "id": ca_thi_id,
+                        "ky_thi_id": exam_id,
+                        "stt_ca": p_shift["stt_ca"],
+                        "ngay_thi": ngay_param,
+                        "gio_bat_dau": start_param,
+                        "gio_ket_thuc": end_param,
+                        "thuat_toan": algo,
+                    },
+                )
+            else:
+                ca_thi_id = int(
+                    db.execute(
+                        SQL_INSERT_CA_THI,
+                        {
+                            "ky_thi_id": exam_id,
+                            "stt_ca": p_shift["stt_ca"],
+                            "ngay_thi": ngay_param,
+                            "gio_bat_dau": start_param,
+                            "gio_ket_thuc": end_param,
+                            "thuat_toan": algo,
+                        },
+                    ).scalar_one()
+                )
+            ca_thi_inserted += 1
+
+            persisted_allocs: List[Dict[str, Any]] = []
+            for p_alloc in p_shift["allocations"]:
+                if is_sqlite:
+                    lich_thi_id = next_lich_id
+                    next_lich_id += 1
+                    db.execute(
+                        SQL_INSERT_LICH_THI_WITH_ID,
+                        {
+                            "id": lich_thi_id,
+                            "ca_thi_id": ca_thi_id,
+                            "mon_hoc_id": p_alloc["mon_hoc_id"],
+                            "phong_thi_id": p_alloc["phong_thi_id"],
+                            "so_luong_sv": p_alloc["so_luong_sv"],
+                            "ghi_chu": p_alloc["ghi_chu"],
+                        },
+                    )
+                else:
+                    lich_thi_id = int(
+                        db.execute(
+                            SQL_INSERT_LICH_THI,
+                            {
+                                "ca_thi_id": ca_thi_id,
+                                "mon_hoc_id": p_alloc["mon_hoc_id"],
+                                "phong_thi_id": p_alloc["phong_thi_id"],
+                                "so_luong_sv": p_alloc["so_luong_sv"],
+                                "ghi_chu": p_alloc["ghi_chu"],
+                            },
+                        ).scalar_one()
+                    )
+                lich_thi_inserted += 1
+
+                alloc_out = dict(p_alloc["raw"])
+                alloc_out["lich_thi_id"] = lich_thi_id
+                alloc_out["ca_thi_id"] = ca_thi_id
+                if p_alloc["ghi_chu"] is not None:
+                    alloc_out["ghi_chu"] = p_alloc["ghi_chu"]
+                persisted_allocs.append(alloc_out)
+
+            shift_out = dict(p_shift["raw"])
+            shift_out["ca_thi_id"] = ca_thi_id
+            shift_out["allocations"] = persisted_allocs
+            persisted_shifts.append(shift_out)
+
+        # 4. Cập nhật trạng thái kỳ thi sang 'da_xep_lich'
+        db.execute(
+            SQL_UPDATE_EXAM_STATUS,
+            {"ky_thi_id": exam_id, "trang_thai": status_val},
+        )
+
+    return {
+        "ky_thi_id": exam_id,
+        "algorithm": algo,
+        "ca_thi_deleted": ca_thi_deleted,
+        "ca_thi_inserted": ca_thi_inserted,
+        "lich_thi_inserted": lich_thi_inserted,
+        "trang_thai": status_val,
+        "shifts": persisted_shifts,
+    }
+
+
 def run_exam_schedule(
     db: Session,
     ky_thi_id: int,
@@ -638,8 +1036,9 @@ def run_exam_schedule(
     *,
     allow_room_splitting: bool = True,
     allow_shift_spilling: bool = True,
+    persist: bool = True,
 ) -> Dict[str, Any]:
-    """Điều phối luồng xếp lịch tự động cho kỳ thi (UC08 - Ngày 8–9).
+    """Điều phối luồng xếp lịch tự động cho kỳ thi (UC08 - Ngày 8–10).
 
     Luồng thực thi:
         PostgreSQL (`ky_thi`, `dang_ky_thi`, `phong_thi`)
@@ -647,6 +1046,8 @@ def run_exam_schedule(
         -> Đọc phòng khả dụng (`fetch_active_rooms`)
         -> Thực thi pipeline (`execute_scheduling_pipeline`: Tô màu -> FFD/Overflow -> Verifier
            -> Enrich IDs & Quy đổi `stt_ca` sang `ngay_thi`, `gio_bat_dau`, `gio_ket_thuc`)
+        -> Nếu `persist=True`: Lưu nguyên tử vào PostgreSQL qua `persist_exam_schedule`
+           (`transactional_scope(db)`: DELETE cũ -> INSERT `ca_thi`/`lich_thi` mới -> UPDATE `da_xep_lich`).
 
     Args:
         db: SQLAlchemy Session kết nối tới PostgreSQL.
@@ -654,11 +1055,13 @@ def run_exam_schedule(
         algorithm: Tên thuật toán tô màu ("DSATUR" hoặc "WELSH_POWELL").
         allow_room_splitting: Bật/tắt cơ chế chia phòng khi sĩ số vượt 1 phòng.
         allow_shift_spilling: Bật/tắt cơ chế tách ca khi ca thi quá tải tổng sức chứa.
+        persist: Có lưu kết quả xuống bảng `ca_thi`/`lich_thi` và cập nhật `da_xep_lich` hay không
+            (mặc định `True`; truyền `False` cho chế độ chạy thử / đối chứng dry-run).
 
     Returns:
         Dict kết quả xếp lịch tương thích 100% với schema `ScheduleRunResponse`,
-        đồng thời chứa sẵn `mon_hoc_id`, `phong_thi_id`, `ngay_thi`, `gio_bat_dau`,
-        `gio_ket_thuc` trong mỗi ca / bản ghi phân phòng phục vụ ghi ACID Ngày 10.
+        đồng thời chứa sẵn `ca_thi_id`, `lich_thi_id`, `mon_hoc_id`, `phong_thi_id`,
+        `ngay_thi`, `gio_bat_dau`, `gio_ket_thuc`, `persisted`, `trang_thai`.
 
     Raises:
         ValueError: Nếu `ky_thi_id` hoặc `algorithm` không hợp lệ.
@@ -713,10 +1116,35 @@ def run_exam_schedule(
         ngay_ket_thuc=ngay_ket_thuc,
     )
 
+    final_shifts = pipeline_result["shifts"]
+    persist_ms = 0.0
+    ca_thi_inserted = 0
+    lich_thi_inserted = 0
+    persisted = False
+    raw_status = exam_row.get("trang_thai")
+    exam_status = str(raw_status).strip() if raw_status is not None else None
+
+    if persist:
+        t_persist = time.perf_counter()
+        persist_summary = persist_exam_schedule(
+            db,
+            exam_id,
+            algo,
+            final_shifts,
+            new_status="da_xep_lich",
+        )
+        persist_ms = round((time.perf_counter() - t_persist) * 1000.0, 3)
+        final_shifts = persist_summary["shifts"]
+        ca_thi_inserted = persist_summary["ca_thi_inserted"]
+        lich_thi_inserted = persist_summary["lich_thi_inserted"]
+        exam_status = persist_summary["trang_thai"]
+        persisted = True
+
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
     stage_timings = {
         "graph_build_ms": graph_build_ms,
         **pipeline_result["stage_timings_ms"],
+        "persist_ms": persist_ms,
         "total_ms": elapsed_ms,
     }
 
@@ -737,8 +1165,219 @@ def run_exam_schedule(
         "spilled_courses_count": pipeline_result["spilled_courses_count"],
         "is_valid": pipeline_result["is_valid"],
         "execution_time_ms": elapsed_ms,
-        "shifts": pipeline_result["shifts"],
+        "shifts": final_shifts,
         "verifier": pipeline_result["verifier"],
         "graph_metrics": pipeline_result["graph_metrics"],
         "stage_timings_ms": stage_timings,
+        "persisted": persisted,
+        "ca_thi_inserted": ca_thi_inserted,
+        "lich_thi_inserted": lich_thi_inserted,
+        "trang_thai": exam_status,
     }
+
+
+# Bảng màu phân biệt cho các ca thi trên Cytoscape.js (đồng bộ 5 màu đầu với web/js/admin/graph.js)
+CYTOSCAPE_SHIFT_COLOR_PALETTE: Tuple[Tuple[str, str], ...] = (
+    ("#2563EB", "#1E3A8A"),  # Ca 1 - Blue
+    ("#10B981", "#065F46"),  # Ca 2 - Emerald
+    ("#F59E0B", "#92400E"),  # Ca 3 - Amber
+    ("#8B5CF6", "#5B21B6"),  # Ca 4 - Violet
+    ("#EC4899", "#9D174D"),  # Ca 5 - Pink
+    ("#06B6D4", "#155E75"),  # Ca 6 - Cyan
+    ("#EF4444", "#991B1B"),  # Ca 7 - Red
+    ("#84CC16", "#3F6212"),  # Ca 8 - Lime
+    ("#F97316", "#9A3412"),  # Ca 9 - Orange
+    ("#6366F1", "#3730A3"),  # Ca 10 - Indigo
+)
+UNCOLORED_NODE_COLORS: Tuple[str, str] = ("#CBD5E1", "#64748B")
+
+SQL_FETCH_EXAM_GRAPH_META = text(
+    """
+    SELECT id, ma_ky_thi, ten_ky_thi, trang_thai
+    FROM ky_thi
+    WHERE id = :ky_thi_id
+    LIMIT 1
+    """
+)
+
+SQL_FETCH_EXAM_GRAPH_ASSIGNMENTS = text(
+    """
+    SELECT
+        m.ma_mon,
+        ct.stt_ca,
+        ct.ngay_thi,
+        ct.gio_bat_dau,
+        ct.gio_ket_thuc,
+        ct.thuat_toan,
+        p.ma_phong
+    FROM ca_thi ct
+    JOIN lich_thi lt ON lt.ca_thi_id = ct.id
+    JOIN mon_hoc m ON m.id = lt.mon_hoc_id
+    JOIN phong_thi p ON p.id = lt.phong_thi_id
+    WHERE ct.ky_thi_id = :ky_thi_id
+    ORDER BY ct.stt_ca ASC, m.ma_mon ASC, p.ma_phong ASC
+    """
+)
+
+
+def _coerce_time_value(value: Any) -> Optional[dt_time]:
+    """Chuẩn hóa giá trị giờ từ PostgreSQL (`datetime.time`) hoặc SQLite (`str` HH:MM[:SS])."""
+    if value is None:
+        return None
+    if isinstance(value, dt_time) and not isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return None
+        return dt_time.fromisoformat(raw[:8] if len(raw) >= 8 else raw)
+    raise ValueError(f"Giá trị giờ thi không hợp lệ: {value!r}")
+
+
+def get_shift_node_colors(stt_ca: Optional[int]) -> Tuple[str, str]:
+    """Trả về cặp màu `(color, borderColor)` tương ứng với `stt_ca` cho Cytoscape.js."""
+    if stt_ca is None or isinstance(stt_ca, bool) or not isinstance(stt_ca, int) or stt_ca <= 0:
+        return UNCOLORED_NODE_COLORS
+    return CYTOSCAPE_SHIFT_COLOR_PALETTE[(stt_ca - 1) % len(CYTOSCAPE_SHIFT_COLOR_PALETTE)]
+
+
+def get_exam_conflict_graph_payload(db: Session, ky_thi_id: int) -> Dict[str, Any]:
+    """Trích xuất đồ thị xung đột G=(V,E,W) kèm phân ca/màu/phòng theo cấu trúc Cytoscape.js (UC09 - TV3 Ngày 10).
+
+    Args:
+        db: SQLAlchemy Session kết nối tới CSDL.
+        ky_thi_id: ID kỳ thi cần lấy đồ thị.
+
+    Returns:
+        Dict tương thích 100% với `ExamGraphResponse` gồm `nodes` và `edges` chuẩn Cytoscape.js.
+
+    Raises:
+        ValueError: Nếu `ky_thi_id` nằm ngoài phạm vi BIGINT dương.
+        ExamNotFoundError: Nếu không tìm thấy kỳ thi có `id=ky_thi_id`.
+    """
+    exam_id = _validate_ky_thi_id(ky_thi_id)
+
+    exam_row = db.execute(SQL_FETCH_EXAM_GRAPH_META, {"ky_thi_id": exam_id}).mappings().first()
+    if exam_row is None:
+        raise ExamNotFoundError(
+            f"Không tìm thấy kỳ thi có id={exam_id} trong cơ sở dữ liệu."
+        )
+
+    G = build_conflict_graph_from_db(db, exam_id, verify_exam_exists=False)
+    graph_metrics = get_graph_metrics(G)
+
+    assignment_rows = (
+        db.execute(SQL_FETCH_EXAM_GRAPH_ASSIGNMENTS, {"ky_thi_id": exam_id}).mappings().all()
+    )
+
+    assignment_by_course: Dict[str, Dict[str, Any]] = {}
+    used_shifts: set[int] = set()
+    detected_algorithm: Optional[str] = None
+
+    for row in assignment_rows:
+        ma_mon = str(row["ma_mon"]).strip()
+        stt_ca = int(row["stt_ca"])
+        used_shifts.add(stt_ca)
+        if detected_algorithm is None and row.get("thuat_toan"):
+            detected_algorithm = str(row["thuat_toan"]).strip()
+
+        if ma_mon not in assignment_by_course:
+            assignment_by_course[ma_mon] = {
+                "stt_ca": stt_ca,
+                "ngay_thi": _coerce_date(row["ngay_thi"], "ngay_thi"),
+                "gio_bat_dau": _coerce_time_value(row["gio_bat_dau"]),
+                "gio_ket_thuc": _coerce_time_value(row["gio_ket_thuc"]),
+                "rooms": [],
+            }
+        ma_phong = str(row["ma_phong"]).strip()
+        if ma_phong and ma_phong not in assignment_by_course[ma_mon]["rooms"]:
+            assignment_by_course[ma_mon]["rooms"].append(ma_phong)
+
+    nodes_payload: List[Dict[str, Any]] = []
+    shift_by_node: Dict[str, Optional[int]] = {}
+
+    sorted_nodes = sorted(
+        G.nodes(data=True),
+        key=lambda item: (-G.degree(item[0]), str(item[0])),
+    )
+    for ma_mon, attrs in sorted_nodes:
+        deg = int(G.degree(ma_mon))
+        assigned = assignment_by_course.get(ma_mon)
+        stt_ca = assigned["stt_ca"] if assigned else None
+        shift_by_node[ma_mon] = stt_ca
+        bg_color, border_color = get_shift_node_colors(stt_ca)
+
+        nodes_payload.append(
+            {
+                "data": {
+                    "id": ma_mon,
+                    "label": ma_mon,
+                    "mon_hoc_id": int(attrs.get("mon_hoc_id", 0)),
+                    "ma_mon": ma_mon,
+                    "ten_mon": str(attrs.get("ten_mon") or ""),
+                    "so_sv": int(attrs.get("size", 0)),
+                    "degree": deg,
+                    "deg": deg,
+                    "shift": stt_ca,
+                    "stt_ca": stt_ca,
+                    "ngay_thi": assigned["ngay_thi"] if assigned else None,
+                    "gio_bat_dau": assigned["gio_bat_dau"] if assigned else None,
+                    "gio_ket_thuc": assigned["gio_ket_thuc"] if assigned else None,
+                    "rooms": list(assigned["rooms"]) if assigned else [],
+                    "color": bg_color,
+                    "borderColor": border_color,
+                }
+            }
+        )
+
+    edges_payload: List[Dict[str, Any]] = []
+    conflict_edges_count = 0
+    sorted_edges = sorted(
+        G.edges(data=True),
+        key=lambda e: (-int(e[2].get("weight", 0)), min(str(e[0]), str(e[1])), max(str(e[0]), str(e[1]))),
+    )
+    for idx, (u_raw, v_raw, attrs) in enumerate(sorted_edges, start=1):
+        mon_u, mon_v = (str(u_raw), str(v_raw)) if str(u_raw) <= str(v_raw) else (str(v_raw), str(u_raw))
+        weight = int(attrs.get("weight", 1))
+        su = shift_by_node.get(mon_u)
+        sv = shift_by_node.get(mon_v)
+        same_shift_conflict = su is not None and sv is not None and su == sv
+        if same_shift_conflict:
+            conflict_edges_count += 1
+
+        edges_payload.append(
+            {
+                "data": {
+                    "id": f"e{idx}_{mon_u}_{mon_v}",
+                    "source": mon_u,
+                    "target": mon_v,
+                    "mon_u": mon_u,
+                    "mon_v": mon_v,
+                    "weight": weight,
+                    "trong_so_xung_dot": weight,
+                    "weightLabel": f"{weight} SV",
+                    "same_shift_conflict": same_shift_conflict,
+                }
+            }
+        )
+
+    is_colored = bool(nodes_payload) and all(
+        shift_by_node.get(n["data"]["id"]) is not None for n in nodes_payload
+    )
+
+    return {
+        "ky_thi_id": int(exam_row["id"]),
+        "ma_ky_thi": str(exam_row["ma_ky_thi"]).strip(),
+        "ten_ky_thi": str(exam_row["ten_ky_thi"]).strip(),
+        "trang_thai": str(exam_row["trang_thai"]).strip(),
+        "thuat_toan": detected_algorithm,
+        "total_nodes": len(nodes_payload),
+        "total_edges": len(edges_payload),
+        "total_shifts": len(used_shifts),
+        "is_colored": is_colored,
+        "conflict_edges_count": conflict_edges_count,
+        "graph_metrics": graph_metrics,
+        "nodes": nodes_payload,
+        "edges": edges_payload,
+    }
+

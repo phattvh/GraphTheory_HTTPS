@@ -1,11 +1,11 @@
 /**
- * Khởi tạo & Điều khiển Lịch thi Toàn trường trên FullCalendar (UC10 UI — TV4 Ngày 4 & Ngày 5)
+ * Khởi tạo & Điều khiển Lịch thi Toàn trường trên FullCalendar (UC10 UI — TV4 Ngày 10)
  * File: web/js/admin/calendar.js
  * Hỗ trợ:
- * - Chuyển đổi chế độ xem: Tuần (timeGridWeek) & Tháng (dayGridMonth)
- * - Hiển thị 15 sự kiện mẫu (môn thi, thời gian ca thi, phòng thi, số lượng SV) với 4 bảng màu phân biệt
- *   theo ca thi / màu đồ thị (Ca 1..Ca 4).
- * - Lọc theo Môn học, Phòng thi, Ca thi.
+ * - Nối API GET /api/v1/ky-thi và GET /api/v1/exams/{id}/schedule vào FullCalendar.
+ * - Chuyển đổi chế độ xem: Tuần (timeGridWeek), Ngày (timeGridDay) & Tháng (dayGridMonth).
+ * - Hiển thị các ca thi với 4 bảng màu phân biệt theo ca thi / màu đồ thị (Ca 1..Ca 4).
+ * - Trạng thái Loading / Empty / Error kèm nút Thử lại, lọc tìm kiếm & modal chi tiết ca thi.
  */
 
 const SHIFT_AXIS_ROWS = {
@@ -79,6 +79,14 @@ const SHIFT_COLOR_PALETTE = {
   },
 };
 
+const EXAM_STATUS_LABELS_VI = {
+  khoi_tao: "Khởi tạo",
+  da_xep_lich: "Đã xếp lịch",
+  cong_bo: "Đã công bố",
+};
+
+const CALENDAR_API_PAGE_LIMIT = 500;
+
 let adminCalendarInstance = null;
 let currentCalendarView = "timeGridWeek";
 let loadedCalendarEvents = [];
@@ -86,6 +94,48 @@ let activeFilteredEvents = [];
 let calendarExamsCache = [];
 let activeCalendarExamId = null;
 let layoutSyncTimerId = null;
+let isCalendarLoading = false;
+let calendarErrorMessage = "";
+
+function formatClockRangeVi(startClock = "", endClock = "") {
+  const fmt = (clock) => {
+    const parts = String(clock || "").split(":");
+    if (parts.length < 2) return "";
+    const hh = Number(parts[0]);
+    const mm = String(parts[1] || "00").padStart(2, "0");
+    if (Number.isNaN(hh)) return "";
+    return `${hh}h${mm}`;
+  };
+  const s = fmt(startClock);
+  const e = fmt(endClock);
+  return s && e ? `${s} - ${e}` : "";
+}
+
+function parseIsoDateLocal(isoDateStr) {
+  const parts = String(isoDateStr || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function formatDateIsoLocal(dateObj) {
+  if (!dateObj || typeof dateObj.getTime !== "function" || Number.isNaN(dateObj.getTime())) {
+    return "";
+  }
+  const yyyy = String(dateObj.getFullYear());
+  const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const dd = String(dateObj.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function formatDateDisplayVi(isoDateStr) {
+  const d = parseIsoDateLocal(isoDateStr);
+  if (!d) return String(isoDateStr || "");
+  const weekday = WEEKDAY_LABELS_VI[d.getDay()] || "";
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = String(d.getFullYear());
+  return `${weekday}, ${dd}/${mm}/${yyyy}`;
+}
 
 function resolveDailyShiftSlot(sttCa, startIso = "") {
   const timePart = String(startIso || "").includes("T")
@@ -118,6 +168,10 @@ function mapScheduleApiItemsToEvents(apiItems = []) {
     const groupKey = `${row.ngay_thi}__${rawSttCa}__${row.ma_mon}`;
     const startClock = String(row.gio_bat_dau || "07:30:00").slice(0, 8);
     const endClock = String(row.gio_ket_thuc || "09:00:00").slice(0, 8);
+    const clockRangeVi =
+      formatClockRangeVi(startClock, endClock) ||
+      (SHIFT_COMPACT_TIME_RANGES[dailySlot] && SHIFT_COMPACT_TIME_RANGES[dailySlot].realTime) ||
+      "";
 
     if (!grouped.has(groupKey)) {
       grouped.set(groupKey, {
@@ -129,16 +183,43 @@ function mapScheduleApiItemsToEvents(apiItems = []) {
         ngay_thi: String(row.ngay_thi),
         start: `${row.ngay_thi}T${startClock}`,
         end: `${row.ngay_thi}T${endClock}`,
+        khung_gio_thuc_te: clockRangeVi,
+        thoi_luong_phut: Number(row.thoi_luong_phut) || 0,
+        thuat_toan: String(row.thuat_toan || ""),
         rooms: [],
+        room_details: [],
+        buildings: [],
         so_luong_sv: 0,
+        ghi_chu: "",
       });
     }
     const entry = grouped.get(groupKey);
     const roomCode = String(row.ma_phong || "").trim();
+    const building = String(row.toa_nha || "").trim();
+    const roomStudents = Number(row.so_luong_sv) || 0;
+    const roomCapacity = Number(row.suc_chua) || 0;
+    const roomNote = String(row.ghi_chu || "").trim();
+
     if (roomCode && !entry.rooms.includes(roomCode)) {
       entry.rooms.push(roomCode);
     }
-    entry.so_luong_sv += Number(row.so_luong_sv) || 0;
+    if (building && !entry.buildings.includes(building)) {
+      entry.buildings.push(building);
+    }
+    if (roomCode) {
+      entry.room_details.push({
+        ma_phong: roomCode,
+        ten_phong: String(row.ten_phong || roomCode),
+        toa_nha: building,
+        suc_chua: roomCapacity,
+        so_luong_sv: roomStudents,
+        ghi_chu: roomNote,
+      });
+    }
+    if (roomNote && !entry.ghi_chu) {
+      entry.ghi_chu = roomNote;
+    }
+    entry.so_luong_sv += roomStudents;
   });
 
   return Array.from(grouped.values());
@@ -536,10 +617,16 @@ function buildFullCalendarEvents(rawEvents = loadedCalendarEvents, mode = "shift
         ma_mon: item.ma_mon,
         ten_mon: item.ten_mon,
         stt_ca: item.stt_ca,
-        khung_gio_ca: compactSlot.realTime,
+        raw_stt_ca: item.raw_stt_ca || item.stt_ca,
+        khung_gio_ca: item.khung_gio_thuc_te || compactSlot.realTime,
         ngay_thi: item.ngay_thi,
         rooms: item.rooms,
+        room_details: Array.isArray(item.room_details) ? item.room_details : [],
+        buildings: Array.isArray(item.buildings) ? item.buildings : [],
         so_luong_sv: item.so_luong_sv,
+        thoi_luong_phut: item.thoi_luong_phut || 0,
+        thuat_toan: item.thuat_toan || "",
+        ghi_chu: item.ghi_chu || "",
         deg: item.deg,
       },
     };
@@ -594,12 +681,18 @@ function renderCustomEventContent(arg) {
 }
 
 /**
- * Trả về cấu hình khởi tạo FullCalendar với chế độ xem Tuần (timeGridWeek) & Tháng (dayGridMonth)
+ * Trả về cấu hình khởi tạo FullCalendar với chế độ xem Tuần (timeGridWeek), Ngày (timeGridDay) & Tháng (dayGridMonth)
  * cùng 4 hàng Ca thi cố định (Ca 1: 7h30-9h00, Ca 2: 9h30-11h00, Ca 3: 13h30-15h00, Ca 4: 15h30-17h00).
  * @param {string} initialView
  */
+function normalizeCalendarViewName(viewName) {
+  if (viewName === "dayGridMonth") return "dayGridMonth";
+  if (viewName === "timeGridDay") return "timeGridDay";
+  return "timeGridWeek";
+}
+
 function getCalendarViewConfig(initialView = "timeGridWeek") {
-  const safeView = initialView === "dayGridMonth" ? "dayGridMonth" : "timeGridWeek";
+  const safeView = normalizeCalendarViewName(initialView);
 
   return {
     initialView: safeView,
@@ -617,6 +710,11 @@ function getCalendarViewConfig(initialView = "timeGridWeek") {
     dayHeaderContent: (arg) => renderDayHeaderContent(arg),
     eventDisplay: "block",
     eventContent: (arg) => renderCustomEventContent(arg),
+    eventClick: (info) => {
+      if (info && info.event) {
+        openCalendarEventModal(info.event);
+      }
+    },
     datesSet: () => {
       scheduleCalendarLayoutSync(activeFilteredEvents);
     },
@@ -631,6 +729,11 @@ function getCalendarViewConfig(initialView = "timeGridWeek") {
         duration: { weeks: 1 },
         buttonText: "Tuần",
       },
+      timeGridDay: {
+        type: "timeGrid",
+        duration: { days: 1 },
+        buttonText: "Ngày",
+      },
       dayGridMonth: {
         type: "dayGrid",
         duration: { months: 1 },
@@ -642,21 +745,28 @@ function getCalendarViewConfig(initialView = "timeGridWeek") {
 }
 
 /**
- * Đồng bộ trạng thái nút Tuần (timeGridWeek) / Tháng (dayGridMonth) và khung chọn Tuần/Tháng.
+ * Đồng bộ trạng thái nút Tuần / Ngày / Tháng và khung chọn Tuần / Ngày / Tháng.
  * @param {string} viewName
  */
 function updateCalendarViewButtons(viewName) {
+  const safeView = normalizeCalendarViewName(viewName);
   const weekBtn = document.getElementById("btn-view-week");
+  const dayBtn = document.getElementById("btn-view-day");
   const monthBtn = document.getElementById("btn-view-month");
   const weekSelectGroup = document.getElementById("calendar-week-select-group");
+  const daySelectGroup = document.getElementById("calendar-day-select-group");
   const monthSelectGroup = document.getElementById("calendar-month-select-group");
   const fcContainer = document.getElementById("admin-fullcalendar");
 
-  const isMonth = viewName === "dayGridMonth";
-  const isWeek = !isMonth;
+  const isWeek = safeView === "timeGridWeek";
+  const isDay = safeView === "timeGridDay";
+  const isMonth = safeView === "dayGridMonth";
 
   if (weekSelectGroup && weekSelectGroup.classList) {
-    weekSelectGroup.classList.toggle("hidden", isMonth);
+    weekSelectGroup.classList.toggle("hidden", !isWeek);
+  }
+  if (daySelectGroup && daySelectGroup.classList) {
+    daySelectGroup.classList.toggle("hidden", !isDay);
   }
   if (monthSelectGroup && monthSelectGroup.classList) {
     monthSelectGroup.classList.toggle("hidden", !isMonth);
@@ -671,6 +781,10 @@ function updateCalendarViewButtons(viewName) {
     weekBtn.className = isWeek ? activeBtnClass : inactiveBtnClass;
     weekBtn.setAttribute("aria-pressed", isWeek ? "true" : "false");
   }
+  if (dayBtn) {
+    dayBtn.className = isDay ? activeBtnClass : inactiveBtnClass;
+    dayBtn.setAttribute("aria-pressed", isDay ? "true" : "false");
+  }
   if (monthBtn) {
     monthBtn.className = isMonth ? activeBtnClass : inactiveBtnClass;
     monthBtn.setAttribute("aria-pressed", isMonth ? "true" : "false");
@@ -682,15 +796,26 @@ function updateCalendarViewButtons(viewName) {
 }
 
 /**
- * Chuyển đổi chế độ hiển thị của FullCalendar giữa Tuần (timeGridWeek) và Tháng (dayGridMonth).
+ * Chuyển đổi chế độ hiển thị của FullCalendar giữa Tuần (timeGridWeek), Ngày (timeGridDay) và Tháng (dayGridMonth).
  * @param {string} viewName
  */
 function switchCalendarView(viewName) {
-  const targetView = viewName === "dayGridMonth" ? "dayGridMonth" : "timeGridWeek";
+  const targetView = normalizeCalendarViewName(viewName);
   currentCalendarView = targetView;
 
   if (adminCalendarInstance && typeof adminCalendarInstance.changeView === "function") {
     adminCalendarInstance.changeView(targetView);
+  }
+  if (targetView === "timeGridDay") {
+    const daySelect = document.getElementById("calendar-select-day");
+    if (
+      daySelect &&
+      daySelect.value &&
+      adminCalendarInstance &&
+      typeof adminCalendarInstance.gotoDate === "function"
+    ) {
+      adminCalendarInstance.gotoDate(daySelect.value);
+    }
   }
   updateCalendarViewButtons(targetView);
   scheduleCalendarLayoutSync(activeFilteredEvents);
@@ -698,18 +823,20 @@ function switchCalendarView(viewName) {
 }
 
 /**
- * Xử lý khi người dùng chọn Năm học, Học kỳ, Tuần hoặc Tháng từ các ô dropdown điều hướng.
- * @param {string} changedField ('year' | 'semester' | 'week' | 'month')
+ * Xử lý khi người dùng chọn Năm học, Học kỳ, Tuần, Ngày hoặc Tháng từ các ô dropdown điều hướng.
+ * @param {string} changedField ('year' | 'semester' | 'week' | 'day' | 'month')
  */
 function handleAcademicPeriodChange(changedField = "week") {
   const yearSelect = document.getElementById("calendar-select-year");
   const semesterSelect = document.getElementById("calendar-select-semester");
   const weekSelect = document.getElementById("calendar-select-week");
+  const daySelect = document.getElementById("calendar-select-day");
   const monthSelect = document.getElementById("calendar-select-month");
 
   const yearVal = yearSelect ? yearSelect.value : "2026-2027";
   const semesterVal = semesterSelect ? semesterSelect.value : "HK1";
   const isMonthView = currentCalendarView === "dayGridMonth";
+  const isDayView = currentCalendarView === "timeGridDay";
 
   if (changedField === "semester") {
     if (semesterVal === "HK2") {
@@ -724,7 +851,9 @@ function handleAcademicPeriodChange(changedField = "week") {
   }
 
   let targetDate = "2026-12-15";
-  if (changedField === "month" || isMonthView) {
+  if (changedField === "day" || (changedField !== "week" && changedField !== "month" && isDayView)) {
+    targetDate = daySelect && daySelect.value ? daySelect.value : "2026-12-15";
+  } else if (changedField === "month" || isMonthView) {
     targetDate = monthSelect && monthSelect.value ? monthSelect.value : "2026-12-15";
   } else {
     targetDate = weekSelect && weekSelect.value ? weekSelect.value : "2026-12-15";
@@ -757,7 +886,7 @@ function applyCalendarSearchKeyword(keyword) {
 
 /**
  * Tìm kiếm và lọc danh sách sự kiện trên FullCalendar
- * theo từ khóa (mã môn, tên môn, phòng thi, ca thi).
+ * theo từ khóa (mã môn, tên môn, phòng thi, tòa nhà, ca thi).
  */
 function filterCalendarEvents() {
   const searchInput = document.getElementById("calendar-search-input");
@@ -768,9 +897,10 @@ function filterCalendarEvents() {
     if (!query) return true;
     const palette = SHIFT_COLOR_PALETTE[item.stt_ca] || SHIFT_COLOR_PALETTE[1];
     const roomStr = Array.isArray(item.rooms) ? item.rooms.join(" ") : String(item.rooms || "");
+    const buildingStr = Array.isArray(item.buildings) ? item.buildings.join(" ") : "";
     const shiftStr = `ca ${item.stt_ca} ${palette.label}`;
     const searchableText =
-      `${item.ma_mon} ${item.ten_mon} ${roomStr} ${shiftStr}`.toLowerCase();
+      `${item.ma_mon} ${item.ten_mon} ${roomStr} ${buildingStr} ${shiftStr}`.toLowerCase();
 
     return searchableText.includes(query);
   });
@@ -797,6 +927,329 @@ function resetCalendarFilters() {
   return filterCalendarEvents();
 }
 
+/**
+ * Bật/tắt trạng thái đang tải dữ liệu từ API.
+ * @param {boolean} loading
+ * @param {string} label
+ */
+function setCalendarLoadingState(loading, label = "Đang tải lịch thi toàn trường từ máy chủ…") {
+  isCalendarLoading = Boolean(loading);
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const banner = document.getElementById("calendar-loading-banner");
+  const textEl = document.getElementById("calendar-loading-text");
+  const examSelect = document.getElementById("calendar-select-exam");
+
+  if (textEl && label) {
+    textEl.textContent = label;
+  }
+  if (banner && banner.classList) {
+    banner.classList.toggle("hidden", !isCalendarLoading);
+  }
+  if (examSelect) {
+    examSelect.disabled = isCalendarLoading;
+  }
+}
+
+/**
+ * Hiển thị hoặc ẩn thông báo lỗi API kèm nút Thử lại.
+ * @param {string} message
+ */
+function setCalendarErrorState(message = "") {
+  calendarErrorMessage = String(message || "").trim();
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const banner = document.getElementById("calendar-error-banner");
+  const msgEl = document.getElementById("calendar-error-message");
+  const hasError = Boolean(calendarErrorMessage);
+
+  if (msgEl && hasError) {
+    msgEl.textContent = calendarErrorMessage;
+  }
+  if (banner && banner.classList) {
+    banner.classList.toggle("hidden", !hasError);
+  }
+}
+
+/**
+ * Đổ danh sách kỳ thi từ GET /api/v1/ky-thi vào dropdown #calendar-select-exam.
+ * @param {Array<Record<string, any>>} exams
+ * @param {number|string|null} selectedId
+ */
+function syncCalendarExamSelect(exams = [], selectedId = null) {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const select = document.getElementById("calendar-select-exam");
+  if (!select || typeof select.replaceChildren !== "function") return;
+
+  if (!Array.isArray(exams) || exams.length === 0) {
+    const emptyOpt = document.createElement("option");
+    emptyOpt.value = "";
+    emptyOpt.textContent = "Chưa có kỳ thi";
+    select.replaceChildren(emptyOpt);
+    select.value = "";
+    return;
+  }
+
+  const options = exams.map((ex) => {
+    const opt = document.createElement("option");
+    opt.value = String(ex.id);
+    const statusLabel = EXAM_STATUS_LABELS_VI[ex.trang_thai] || ex.trang_thai || "";
+    const codePrefix = ex.ma_ky_thi ? `${ex.ma_ky_thi} - ` : "";
+    const suffix = statusLabel ? ` (${statusLabel})` : "";
+    opt.textContent = `${codePrefix}${ex.ten_ky_thi || `Kỳ thi #${ex.id}`}${suffix}`;
+    if (selectedId != null && String(ex.id) === String(selectedId)) {
+      opt.selected = true;
+    }
+    return opt;
+  });
+
+  select.replaceChildren(...options);
+  if (selectedId != null) {
+    select.value = String(selectedId);
+  }
+}
+
+/**
+ * Sinh các tùy chọn Tuần / Ngày / Tháng tương ứng với khoảng ngày của kỳ thi và danh sách sự kiện thật.
+ * @param {Record<string, any>|null} exam
+ * @param {Array<Record<string, any>>} eventsList
+ */
+function syncPeriodSelectorsFromExamAndEvents(exam = null, eventsList = []) {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return null;
+
+  const eventDates = Array.from(
+    new Set(
+      (eventsList || [])
+        .map((ev) => String(ev.ngay_thi || "").slice(0, 10))
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    )
+  ).sort();
+
+  const startIso =
+    (exam && exam.ngay_bat_dau && String(exam.ngay_bat_dau).slice(0, 10)) ||
+    eventDates[0] ||
+    "2026-12-15";
+  const endIso =
+    (exam && exam.ngay_ket_thuc && String(exam.ngay_ket_thuc).slice(0, 10)) ||
+    eventDates[eventDates.length - 1] ||
+    startIso;
+
+  const startDate = parseIsoDateLocal(startIso);
+  const endDate = parseIsoDateLocal(endIso) || startDate;
+  if (!startDate || !endDate) return null;
+
+  const allDatesSet = new Set(eventDates);
+  const cursor = new Date(startDate.getTime());
+  const maxDaysSpan = 62;
+  let dayCount = 0;
+  while (cursor <= endDate && dayCount < maxDaysSpan) {
+    if (cursor.getDay() !== 0) {
+      allDatesSet.add(formatDateIsoLocal(cursor));
+    }
+    cursor.setDate(cursor.getDate() + 1);
+    dayCount += 1;
+  }
+  const sortedDates = Array.from(allDatesSet).sort();
+  const focusDate = eventDates[0] || sortedDates[0] || startIso;
+
+  // 1. Cập nhật dropdown Ngày (#calendar-select-day)
+  const daySelect = document.getElementById("calendar-select-day");
+  if (daySelect && typeof daySelect.replaceChildren === "function" && sortedDates.length > 0) {
+    const dayOpts = sortedDates.map((iso) => {
+      const opt = document.createElement("option");
+      opt.value = iso;
+      opt.textContent = formatDateDisplayVi(iso);
+      if (iso === focusDate) opt.selected = true;
+      return opt;
+    });
+    daySelect.replaceChildren(...dayOpts);
+    daySelect.value = focusDate;
+  }
+
+  // 2. Cập nhật dropdown Tuần (#calendar-select-week) theo các tuần Thứ 2 -> Chủ nhật bao phủ kỳ thi
+  const weekSelect = document.getElementById("calendar-select-week");
+  if (weekSelect && typeof weekSelect.replaceChildren === "function" && sortedDates.length > 0) {
+    const weeksMap = new Map();
+    sortedDates.forEach((iso) => {
+      const d = parseIsoDateLocal(iso);
+      if (!d) return;
+      const dayOfWeek = d.getDay();
+      const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffToMon);
+      const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+      const monIso = formatDateIsoLocal(mon);
+      if (!weeksMap.has(monIso)) {
+        const fmtDdMmYyyy = (dt) =>
+          `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}`;
+        weeksMap.set(monIso, `${fmtDdMmYyyy(mon)}-${fmtDdMmYyyy(sun)}`);
+      }
+    });
+    const weekEntries = Array.from(weeksMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    const focusObj = parseIsoDateLocal(focusDate);
+    let focusMonIso = weekEntries[0][0];
+    if (focusObj) {
+      const diff = focusObj.getDay() === 0 ? -6 : 1 - focusObj.getDay();
+      const mon = new Date(focusObj.getFullYear(), focusObj.getMonth(), focusObj.getDate() + diff);
+      const candidate = formatDateIsoLocal(mon);
+      if (weeksMap.has(candidate)) focusMonIso = candidate;
+    }
+    const weekOpts = weekEntries.map(([monIso, label]) => {
+      const opt = document.createElement("option");
+      opt.value = monIso;
+      opt.textContent = label;
+      if (monIso === focusMonIso) opt.selected = true;
+      return opt;
+    });
+    weekSelect.replaceChildren(...weekOpts);
+    weekSelect.value = focusMonIso;
+  }
+
+  // 3. Cập nhật dropdown Tháng (#calendar-select-month)
+  const monthSelect = document.getElementById("calendar-select-month");
+  if (monthSelect && typeof monthSelect.replaceChildren === "function" && sortedDates.length > 0) {
+    const monthsMap = new Map();
+    sortedDates.forEach((iso) => {
+      const yyyy = iso.slice(0, 4);
+      const mm = iso.slice(5, 7);
+      const key = `${yyyy}-${mm}-01`;
+      if (!monthsMap.has(key)) {
+        monthsMap.set(key, `Tháng ${mm}/${yyyy}`);
+      }
+    });
+    const monthEntries = Array.from(monthsMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    const focusMonthKey = `${focusDate.slice(0, 7)}-01`;
+    const selectedMonth = monthsMap.has(focusMonthKey) ? focusMonthKey : monthEntries[0][0];
+    const monthOpts = monthEntries.map(([val, label]) => {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = label;
+      if (val === selectedMonth) opt.selected = true;
+      return opt;
+    });
+    monthSelect.replaceChildren(...monthOpts);
+    monthSelect.value = selectedMonth;
+  }
+
+  return focusDate;
+}
+
+/**
+ * Xử lý khi Admin đổi kỳ thi trên dropdown #calendar-select-exam.
+ */
+function handleExamSelectionChange() {
+  const select = document.getElementById("calendar-select-exam");
+  if (!select || !select.value) return Promise.resolve([]);
+  return loadCalendarScheduleFromApi(select.value, { skipExamsFetch: true });
+}
+
+/**
+ * Thử tải lại lịch thi khi gặp lỗi API.
+ */
+function retryLoadCalendarSchedule() {
+  return loadCalendarScheduleFromApi(activeCalendarExamId, { skipExamsFetch: false });
+}
+
+/**
+ * Mở modal xem chi tiết ca thi khi click vào 1 sự kiện trên FullCalendar.
+ * Sử dụng 100% textContent và DOM API an toàn.
+ * @param {Record<string, any>} fcEvent
+ */
+function openCalendarEventModal(fcEvent) {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return false;
+  const modal = document.getElementById("calendar-event-modal");
+  if (!modal || !fcEvent) return false;
+
+  const props = fcEvent.extendedProps || {};
+  const palette = SHIFT_COLOR_PALETTE[props.stt_ca] || SHIFT_COLOR_PALETTE[1];
+
+  const badgeEl = document.getElementById("calendar-modal-shift-badge");
+  const titleEl = document.getElementById("calendar-modal-title");
+  const dateEl = document.getElementById("calendar-modal-date");
+  const timeEl = document.getElementById("calendar-modal-time");
+  const studentsEl = document.getElementById("calendar-modal-students");
+  const algoEl = document.getElementById("calendar-modal-algorithm");
+  const roomsListEl = document.getElementById("calendar-modal-rooms");
+  const noteEl = document.getElementById("calendar-modal-note");
+
+  if (badgeEl) {
+    badgeEl.className = palette.badgeClass;
+    badgeEl.textContent = `Ca ${props.stt_ca || 1} (${props.khung_gio_ca || palette.label})`;
+  }
+  if (titleEl) {
+    titleEl.textContent = props.ma_mon
+      ? `${props.ma_mon} - ${props.ten_mon || ""}`
+      : String(fcEvent.title || "Chi tiết ca thi");
+  }
+  if (dateEl) {
+    dateEl.textContent = formatDateDisplayVi(props.ngay_thi) || "--";
+  }
+  if (timeEl) {
+    const durationSuffix = props.thoi_luong_phut ? ` (${props.thoi_luong_phut} phút)` : "";
+    timeEl.textContent = `${props.khung_gio_ca || "--"}${durationSuffix}`;
+  }
+  if (studentsEl) {
+    studentsEl.textContent = `${Number(props.so_luong_sv) || 0} sinh viên`;
+  }
+  if (algoEl) {
+    algoEl.textContent = props.thuat_toan ? String(props.thuat_toan).toUpperCase() : "Chưa ghi nhận";
+  }
+
+  if (roomsListEl && typeof roomsListEl.replaceChildren === "function") {
+    const details =
+      Array.isArray(props.room_details) && props.room_details.length > 0
+        ? props.room_details
+        : (Array.isArray(props.rooms) ? props.rooms : []).map((code) => ({
+            ma_phong: code,
+            ten_phong: code,
+            toa_nha: "",
+            suc_chua: 0,
+            so_luong_sv: 0,
+          }));
+
+    const roomNodes = details.map((rm) => {
+      const li = document.createElement("li");
+      li.className =
+        "flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2";
+      const left = document.createElement("span");
+      left.className = "font-semibold text-slate-900";
+      const buildingText = rm.toa_nha ? ` - Tòa ${rm.toa_nha}` : "";
+      left.textContent = `${rm.ma_phong}${buildingText}`;
+
+      const right = document.createElement("span");
+      right.className = "text-slate-600 tabular-nums";
+      right.textContent = rm.suc_chua
+        ? `${rm.so_luong_sv || 0} / ${rm.suc_chua} SV`
+        : `${rm.so_luong_sv || 0} SV`;
+
+      li.appendChild(left);
+      li.appendChild(right);
+      return li;
+    });
+    roomsListEl.replaceChildren(...roomNodes);
+  }
+
+  if (noteEl && noteEl.classList) {
+    const noteText = String(props.ghi_chu || "").trim();
+    noteEl.textContent = noteText ? `Ghi chú: ${noteText}` : "";
+    noteEl.classList.toggle("hidden", !noteText);
+  }
+
+  if (modal.classList) {
+    modal.classList.remove("hidden");
+  }
+  return true;
+}
+
+/**
+ * Đóng modal chi tiết ca thi.
+ */
+function closeCalendarEventModal() {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return false;
+  const modal = document.getElementById("calendar-event-modal");
+  if (modal && modal.classList) {
+    modal.classList.add("hidden");
+  }
+  return true;
+}
+
 function hasAdminSessionForCalendar() {
   if (typeof getCurrentUser === "function") {
     const user = getCurrentUser();
@@ -811,22 +1264,61 @@ function hasAdminSessionForCalendar() {
 }
 
 /**
+ * Tải toàn bộ bản ghi lịch thi của 1 kỳ thi (tự động phân trang nếu vượt quá 500 bản ghi).
+ * @param {number|string} examId
+ */
+async function fetchAllExamScheduleItems(examId) {
+  const allItems = [];
+  let skip = 0;
+  let totalItems = null;
+
+  while (totalItems === null || allItems.length < totalItems) {
+    const resp = await apiFetch(
+      `/exams/${encodeURIComponent(examId)}/schedule?skip=${skip}&limit=${CALENDAR_API_PAGE_LIMIT}`
+    );
+    const batch = resp && Array.isArray(resp.items) ? resp.items : [];
+    totalItems = resp && typeof resp.total_items === "number" ? resp.total_items : batch.length;
+    allItems.push(...batch);
+    if (batch.length < CALENDAR_API_PAGE_LIMIT || batch.length === 0) {
+      break;
+    }
+    skip += batch.length;
+  }
+
+  return allItems;
+}
+
+/**
  * Tải danh sách kỳ thi và lịch thi thực tế từ API GET /api/v1/exams/{id}/schedule.
  * @param {number|string|null} preferredExamId
+ * @param {{ skipExamsFetch?: boolean }} options
  */
-async function loadCalendarScheduleFromApi(preferredExamId = null) {
+async function loadCalendarScheduleFromApi(preferredExamId = null, options = {}) {
   if (typeof apiFetch !== "function" || !hasAdminSessionForCalendar()) {
+    setCalendarLoadingState(false);
     updateCalendarEmptyNotice(activeFilteredEvents);
     return [];
   }
 
+  if (preferredExamId != null) {
+    activeCalendarExamId = preferredExamId;
+  }
+
+  setCalendarErrorState("");
+  setCalendarLoadingState(true);
+
   try {
-    const exams = await apiFetch("/ky-thi");
+    let exams = calendarExamsCache;
+    if (!options.skipExamsFetch || !Array.isArray(exams) || exams.length === 0) {
+      exams = await apiFetch("/ky-thi");
+      calendarExamsCache = Array.isArray(exams) ? exams : [];
+    }
+
     if (!Array.isArray(exams) || exams.length === 0) {
+      syncCalendarExamSelect([], null);
       setCalendarEvents([], "Chưa có kỳ thi nào trong cơ sở dữ liệu.");
       return [];
     }
-    calendarExamsCache = exams;
 
     const chosen =
       (preferredExamId != null
@@ -836,22 +1328,35 @@ async function loadCalendarScheduleFromApi(preferredExamId = null) {
       exams[0];
 
     activeCalendarExamId = chosen.id;
+    syncCalendarExamSelect(exams, chosen.id);
+
+    const items = await fetchAllExamScheduleItems(chosen.id);
+    const mappedEvents = mapScheduleApiItemsToEvents(items);
+    const focusDate = syncPeriodSelectorsFromExamAndEvents(chosen, mappedEvents) || chosen.ngay_bat_dau;
+
     if (
-      chosen.ngay_bat_dau &&
+      focusDate &&
       adminCalendarInstance &&
       typeof adminCalendarInstance.gotoDate === "function"
     ) {
-      adminCalendarInstance.gotoDate(String(chosen.ngay_bat_dau));
+      adminCalendarInstance.gotoDate(String(focusDate));
     }
 
-    const scheduleResp = await apiFetch(`/exams/${encodeURIComponent(chosen.id)}/schedule`);
-    const items = scheduleResp && Array.isArray(scheduleResp.items) ? scheduleResp.items : [];
-    const mappedEvents = mapScheduleApiItemsToEvents(items);
-    setCalendarEvents(mappedEvents);
+    setCalendarEvents(
+      mappedEvents,
+      mappedEvents.length === 0
+        ? `Kỳ thi "${chosen.ten_ky_thi || chosen.ma_ky_thi || chosen.id}" chưa có lịch thi được lưu. Hãy chạy xếp lịch tự động để hiển thị các ca thi lên bảng lịch.`
+        : ""
+    );
     return mappedEvents;
-  } catch (_) {
-    updateCalendarEmptyNotice(activeFilteredEvents);
+  } catch (err) {
+    const errMsg =
+      (err && err.message) ||
+      "Không thể tải lịch thi toàn trường từ máy chủ. Vui lòng kiểm tra kết nối và thử lại.";
+    setCalendarErrorState(errMsg);
     return [];
+  } finally {
+    setCalendarLoadingState(false);
   }
 }
 
@@ -863,6 +1368,15 @@ function initExamFullCalendar() {
   if (!calendarEl) return null;
 
   updateCalendarViewButtons(currentCalendarView);
+
+  const modalEl = document.getElementById("calendar-event-modal");
+  if (modalEl && typeof modalEl.addEventListener === "function") {
+    modalEl.addEventListener("click", (evt) => {
+      if (evt.target === modalEl) {
+        closeCalendarEventModal();
+      }
+    });
+  }
 
   if (!window.FullCalendar || typeof window.FullCalendar.Calendar !== "function") {
     return null;
@@ -877,6 +1391,12 @@ function initExamFullCalendar() {
   loadCalendarScheduleFromApi();
   return adminCalendarInstance;
 }
+
+document.addEventListener("keydown", (evt) => {
+  if (evt && evt.key === "Escape") {
+    closeCalendarEventModal();
+  }
+});
 
 document.addEventListener("DOMContentLoaded", () => {
   initExamFullCalendar();

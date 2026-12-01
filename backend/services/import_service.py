@@ -37,9 +37,67 @@ MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # Chống ZIP bomb khi giải n�
 UPLOAD_READ_CHUNK_BYTES = 64 * 1024
 MAX_IMPORT_ROWS = 50_000
 ALLOWED_IMPORT_EXTENSIONS = (".csv", ".xlsx")
+FORMULA_INJECTION_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 ImportEntity = Literal["ky_thi", "mon_hoc", "sinh_vien", "phong_thi", "dang_ky_thi"]
 ImportFormat = Literal["csv", "xlsx"]
+
+
+@dataclass(frozen=True)
+class FormulaCellResult:
+    """Kết quả vô hiệu hóa Formula Injection cho một giá trị ô văn bản."""
+
+    value: Optional[str]
+    neutralized: bool
+
+
+def neutralize_formula_cell(raw_value: Any) -> FormulaCellResult:
+    """Vô hiệu hóa CSV/Excel Formula Injection cho chuỗi mở đầu bằng =, +, -, @, \\t, \\r.
+
+    - Chống bypass qua khoảng trắng thường ('  =1+1') lẫn Unicode whitespace ('\\u00a0=1+1').
+    - Thêm tiền tố dấu nháy đơn (') để Excel/Calc xử lý như chuỗi thuần.
+    - Lũy đẳng (idempotent): chuỗi đã có dấu nháy đơn mở đầu không bị chèn lặp.
+    """
+    if raw_value is None:
+        return FormulaCellResult(value=None, neutralized=False)
+
+    text = str(raw_value)
+    if "\x00" in text:
+        raise ValueError("Chuỗi chứa ký tự NUL (\\x00) không hợp lệ.")
+
+    trimmed = text.strip()
+    if not trimmed:
+        return FormulaCellResult(value="", neutralized=False)
+
+    # Giữ nguyên \t và \r ở đầu sau khi bỏ space ASCII để bắt biến thể trốn tránh control-char
+    leading_spaces_removed = text.lstrip(" ")
+    if leading_spaces_removed.startswith(("\t", "\r")):
+        return FormulaCellResult(
+            value=f"'{leading_spaces_removed.rstrip(' ')}",
+            neutralized=True,
+        )
+
+    # Kiểm tra lại phần đầu của chuỗi đã trim mọi khoảng trắng Unicode (vd: \xa0, \n, \u2003)
+    if trimmed.startswith(FORMULA_INJECTION_PREFIXES):
+        return FormulaCellResult(value=f"'{trimmed}", neutralized=True)
+
+    return FormulaCellResult(value=trimmed, neutralized=False)
+
+
+def sanitize_export_cell(raw_value: Any) -> str:
+    """Chuẩn hóa an toàn một ô dữ liệu trước khi xuất CSV/Excel (chống Formula Injection)."""
+    if raw_value is None:
+        return ""
+    if isinstance(raw_value, str):
+        return neutralize_formula_cell(raw_value).value or ""
+    if isinstance(raw_value, (datetime, date)):
+        return raw_value.isoformat()
+    return str(raw_value)
+
+
+def sanitize_export_row(row: Iterable[Any]) -> list[str]:
+    """Vô hiệu hóa Formula Injection trên toàn bộ các ô của một dòng export CSV/Excel."""
+    return [sanitize_export_cell(cell) for cell in row]
 
 
 class DangKyThiImportRow(BaseModel):
@@ -359,10 +417,11 @@ def _validate_xlsx_zip_safety(content: bytes) -> None:
 
 
 def _read_xlsx_rows(content: bytes) -> list[list[Any]]:
-    """Đọc sheet đầu tiên từ tệp Excel .xlsx ở chế độ chỉ đọc an toàn."""
+    """Đọc sheet đầu tiên từ tệp .xlsx và khôi phục công thức chưa cache (data_only fallback)."""
     _validate_xlsx_zip_safety(content)
 
     workbook = None
+    raw_workbook = None
     try:
         workbook = openpyxl.load_workbook(
             io.BytesIO(content),
@@ -374,13 +433,39 @@ def _read_xlsx_rows(content: bytes) -> list[list[Any]]:
             raise ImportValidationError("Tệp Excel không có trang tính (worksheet) nào.", status_code=400)
 
         rows: list[list[Any]] = []
+        has_none = False
         for index, row in enumerate(sheet.iter_rows(values_only=True), start=1):
             if index > MAX_IMPORT_ROWS + 1:
                 raise ImportValidationError(
                     f"Số dòng dữ liệu vượt quá giới hạn cho phép ({MAX_IMPORT_ROWS} dòng).",
                     status_code=400,
                 )
-            rows.append(list(row))
+            row_list = list(row)
+            if not has_none and any(cell is None for cell in row_list):
+                has_none = True
+            rows.append(row_list)
+
+        # Ô công thức mới tạo chưa có cache (<v>) bị data_only=True đọc thành None:
+        # mở fallback data_only=False để bắt chuỗi "=..." phục vụ chống Formula Injection.
+        if rows:
+            raw_workbook = openpyxl.load_workbook(
+                io.BytesIO(content),
+                read_only=True,
+                data_only=False,
+            )
+            raw_sheet = raw_workbook.active
+            if raw_sheet is not None:
+                for row_idx, raw_row in enumerate(
+                    raw_sheet.iter_rows(max_row=len(rows), values_only=True)
+                ):
+                    target_row = rows[row_idx]
+                    for col_idx, raw_val in enumerate(raw_row):
+                        if isinstance(raw_val, str) and raw_val.lstrip().startswith("="):
+                            if col_idx >= len(target_row):
+                                target_row.extend([None] * (col_idx + 1 - len(target_row)))
+                            if target_row[col_idx] is None or has_none:
+                                if target_row[col_idx] is None:
+                                    target_row[col_idx] = raw_val
         return rows
     except ImportValidationError:
         raise
@@ -399,6 +484,8 @@ def _read_xlsx_rows(content: bytes) -> list[list[Any]]:
             status_code=400,
         ) from exc
     finally:
+        if raw_workbook is not None:
+            raw_workbook.close()
         if workbook is not None:
             workbook.close()
 
@@ -452,23 +539,22 @@ def _extract_and_validate_headers(raw_header_row: list[Any], spec: EntityImportS
     return normalized_headers
 
 
-def _coerce_string_cell(raw_value: Any) -> Any:
-    """Chuẩn hóa giá trị ô dạng chuỗi (kể cả mã số do Excel tự ép sang int/float)."""
+def _coerce_string_cell(raw_value: Any) -> tuple[Any, bool]:
+    """Chuẩn hóa ô văn bản (gồm cả số từ Excel) và vô hiệu hóa Formula Injection."""
     if raw_value is None:
-        return None
+        return None, False
     if isinstance(raw_value, bool):
-        return raw_value  # Để Pydantic từ chối boolean truyền nhầm vào trường chuỗi
+        return raw_value, False  # Để Pydantic từ chối boolean truyền nhầm vào trường chuỗi
     if isinstance(raw_value, int):
-        return str(raw_value)
+        return str(raw_value), False
     if isinstance(raw_value, float):
         if not math.isfinite(raw_value):
             raise ValueError("Giá trị số không hữu hạn (NaN/Infinity) không hợp lệ.")
-        return str(int(raw_value)) if raw_value.is_integer() else str(raw_value)
+        return (str(int(raw_value)) if raw_value.is_integer() else str(raw_value)), False
     if isinstance(raw_value, str):
-        if "\x00" in raw_value:
-            raise ValueError("Chuỗi chứa ký tự NUL (\\x00) không hợp lệ.")
-        return raw_value.strip()
-    return raw_value
+        res = neutralize_formula_cell(raw_value)
+        return res.value, res.neutralized
+    return raw_value, False
 
 
 def _coerce_int_cell(raw_value: Any) -> Any:
@@ -544,10 +630,11 @@ def _build_row_payload(
     headers: list[str],
     raw_row: list[Any],
     spec: EntityImportSpec,
-) -> tuple[dict[str, Any], list[str]]:
-    """Ánh xạ một dòng thô thành dict theo header và thu thập lỗi tiền xử lý (nếu có)."""
+) -> tuple[dict[str, Any], list[str], int]:
+    """Ánh xạ một dòng thô thành dict theo header, chống Formula Injection và gom lỗi tiền xử lý."""
     payload: dict[str, Any] = {}
     pre_errors: list[str] = []
+    neutralized_in_row = 0
 
     if len(raw_row) > len(headers) and any(not _is_blank_cell(cell) for cell in raw_row[len(headers) :]):
         pre_errors.append(
@@ -579,11 +666,17 @@ def _build_row_payload(
                 continue  # Mặc định True khi bỏ trống trong CSV/Excel
             payload[field_name] = coerced
         elif field_name in spec.string_fields:
+            # Không để tiền tố nháy đơn (') làm chuỗi sai kiểu "@evil.com" vượt qua EMAIL_REGEX
+            if field_name == "email" and isinstance(raw_val, str) and raw_val.strip().startswith("@"):
+                pre_errors.append("email: Định dạng email không hợp lệ.")
+                continue
             try:
-                coerced = _coerce_string_cell(raw_val)
+                coerced, was_neutralized = _coerce_string_cell(raw_val)
             except ValueError as exc:
                 pre_errors.append(f"{field_name}: {exc}")
                 continue
+            if was_neutralized:
+                neutralized_in_row += 1
             # Khi ô string bị bỏ trống nhưng đây là trường tùy chọn (vd: trang_thai mặc định)
             if field_name == "trang_thai" and (coerced is None or coerced == ""):
                 continue
@@ -591,7 +684,7 @@ def _build_row_payload(
         else:
             payload[field_name] = raw_val
 
-    return payload, pre_errors
+    return payload, pre_errors, neutralized_in_row
 
 
 def _format_pydantic_error(exc: ValidationError) -> list[str]:
@@ -636,13 +729,14 @@ def parse_import_bytes(
     seen_keys: dict[tuple[Any, ...], int] = {}
     seen_emails: dict[str, int] = {}
     total_data_rows = 0
+    total_neutralized = 0
 
     for row_number, raw_row in enumerate(raw_rows[1:], start=2):
         if _is_blank_row(raw_row):
             continue
         total_data_rows += 1
 
-        payload, pre_errors = _build_row_payload(headers, raw_row, spec)
+        payload, pre_errors, row_neutralized = _build_row_payload(headers, raw_row, spec)
         messages: list[str] = list(pre_errors)
 
         model_obj: Optional[BaseModel] = None
@@ -680,6 +774,7 @@ def parse_import_bytes(
                 seen_emails[normalized_email] = row_number
             records.append(model_obj)
             row_numbers.append(row_number)
+            total_neutralized += row_neutralized
 
     if total_data_rows == 0:
         raise ImportValidationError(
@@ -696,6 +791,7 @@ def parse_import_bytes(
         records=records,
         row_numbers=row_numbers,
         errors=row_errors,
+        neutralized_count=total_neutralized,
     )
     if raise_on_row_errors:
         result.raise_for_errors()
@@ -962,6 +1058,8 @@ __all__ = [
     "DangKyThiImportRow",
     "ENTITY_IMPORT_SPECS",
     "EntityImportSpec",
+    "FORMULA_INJECTION_PREFIXES",
+    "FormulaCellResult",
     "ImportCommitResult",
     "ImportEntity",
     "ImportFormat",
@@ -973,9 +1071,12 @@ __all__ = [
     "MAX_XLSX_UNCOMPRESSED_BYTES",
     "detect_import_format",
     "get_entity_spec",
+    "neutralize_formula_cell",
     "parse_import_bytes",
     "parse_upload_file",
     "persist_import_result",
     "read_upload_file_bounded",
+    "sanitize_export_cell",
+    "sanitize_export_row",
     "validate_file_size",
 ]

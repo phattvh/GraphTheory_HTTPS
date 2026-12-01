@@ -25,8 +25,11 @@ from backend.schemas import (
 from backend.services import (
     DangKyThiImportRow,
     ImportValidationError,
+    neutralize_formula_cell,
     parse_import_bytes,
     parse_upload_file,
+    sanitize_export_cell,
+    sanitize_export_row,
 )
 from backend.services.import_service import MAX_IMPORT_FILE_BYTES
 
@@ -380,6 +383,101 @@ def test_security_edge_cases_and_duplicate_email():
     assert "dòng 2" in res.errors[0].format_message().lower()
 
 
+def test_formula_injection_prevention_and_db_roundtrip():
+    """Ngày 10 (UC07 Bảo mật): Chống Formula Injection (=, +, -, @, \\t, \\r), NBSP bypass, XLSX & Postgres."""
+    dangerous_inputs = (
+        "=1+1",
+        "+cmd|'/C calc'!A0",
+        "-2+3",
+        "@SUM(1,1)",
+        "\t=cmd",
+        "\rcmd",
+        "   =HYPERLINK()",
+        "\u00a0=CMD|calc!A0",
+        "\n=1+1",
+    )
+    for payload in dangerous_inputs:
+        res = neutralize_formula_cell(payload)
+        assert res.neutralized is True and res.value and res.value.startswith("'"), (
+            f"Expected neutralized single-quote prefix for {payload!r}, got {res}"
+        )
+
+    # Idempotent & chuỗi văn bản an toàn không bị sửa
+    already_safe = neutralize_formula_cell("'=SUM(1,1)")
+    assert already_safe.neutralized is False and already_safe.value == "'=SUM(1,1)"
+    normal_text = neutralize_formula_cell("  Nguyễn Văn An  ")
+    assert normal_text.neutralized is False and normal_text.value == "Nguyễn Văn An"
+    assert neutralize_formula_cell("   \t  ").value == ""
+
+    # CSV chứa 6 ký tự công thức + biến thể NBSP (\u00a0)
+    formula_csv = (
+        "mssv,ho_ten,email,lop_sinh_hoat\n"
+        '22119101,=CMD|calc!A0,f1@univ.edu.vn,+1+1\n'
+        '22119102,-2+3,f2@univ.edu.vn,@SUM(A1:A2)\n'
+        '22119103,"\t=1+1",f3@univ.edu.vn,"\rcmd"\n'
+        '22119104,"\u00a0=2+2",f4@univ.edu.vn,22CNTT1\n'
+    ).encode("utf-8")
+    csv_res = parse_import_bytes("sinh_vien", formula_csv, "formula.csv")
+    assert csv_res.is_valid and csv_res.valid_count == 4
+    assert csv_res.neutralized_count == 7
+    assert csv_res.to_summary_dict()["neutralized_count"] == 7
+    assert csv_res.records[0].ho_ten == "'=CMD|calc!A0"
+    assert csv_res.records[0].lop_sinh_hoat == "'+1+1"
+    assert csv_res.records[1].ho_ten == "'-2+3"
+    assert csv_res.records[1].lop_sinh_hoat == "'@SUM(A1:A2)"
+    assert csv_res.records[2].ho_ten.startswith("'\t")
+    assert csv_res.records[2].lop_sinh_hoat.startswith("'\r")
+    assert csv_res.records[3].ho_ten == "'=2+2"
+
+    # Chuỗi email sai định dạng bắt đầu bằng '@' phải bị từ chối thay vì biến thành "'@evil.com"
+    bad_email_res = parse_import_bytes(
+        "sinh_vien",
+        "mssv,ho_ten,email\n22119105,Test,@evil.com\n".encode("utf-8"),
+        "bad_email.csv",
+    )
+    assert not bad_email_res.is_valid and bad_email_res.error_count == 1
+    assert "email" in bad_email_res.errors[0].format_message().lower()
+
+    # Excel (.xlsx) do openpyxl sinh chưa cache <v> vẫn phải bị data_only=False fallback bắt lại
+    formula_xlsx = _make_xlsx_bytes([
+        ["mssv", "ho_ten", "lop_sinh_hoat"],
+        ["22119106", "=cmd|'/C calc'!A0", "+2+2"],
+        ["22119107", "Bình Thường", "=1+1"],
+    ])
+    xlsx_res = parse_import_bytes("sinh_vien", formula_xlsx, "formula.xlsx")
+    assert xlsx_res.is_valid and xlsx_res.neutralized_count == 3
+    assert xlsx_res.records[0].ho_ten == "'=cmd|'/C calc'!A0"
+    assert xlsx_res.records[0].lop_sinh_hoat == "'+2+2"
+    assert xlsx_res.records[1].lop_sinh_hoat == "'=1+1"
+
+    # Export helper vô hiệu hóa ô chuỗi và chuẩn hóa kiểu số/ngày/None an toàn
+    assert sanitize_export_row(["=1+1", "An toàn", 90, date(2027, 1, 10), None]) == [
+        "'=1+1",
+        "An toàn",
+        "90",
+        "2027-01-10",
+        "",
+    ]
+    assert sanitize_export_cell("-CMD") == "'-CMD"
+
+    # Round-trip thực tế qua PostgreSQL ORM: bản ghi lưu vào DB phải mang tiền tố nháy đơn
+    from backend.core.database import SessionLocal
+    from backend.models import SinhVien
+
+    db = SessionLocal()
+    try:
+        orm_row = SinhVien(**xlsx_res.records[0].model_dump())
+        db.add(orm_row)
+        db.flush()
+        fetched = db.query(SinhVien).filter(SinhVien.mssv == "22119106").first()
+        assert fetched is not None
+        assert fetched.ho_ten == "'=cmd|'/C calc'!A0"
+        assert fetched.lop_sinh_hoat == "'+2+2"
+    finally:
+        db.rollback()
+        db.close()
+
+
 def main():
     test_csv_utf8_bom_all_entities_and_defaults()
     test_xlsx_excel_coercion_and_header_flexibility()
@@ -387,7 +485,8 @@ def main():
     test_row_level_validation_and_duplicate_key_detection()
     test_python_multipart_upload_file_integration()
     test_security_edge_cases_and_duplicate_email()
-    print("[PASS] Tat ca 6 nhom kiem thu import_service_test.py (UC07) deu dat 100%.")
+    test_formula_injection_prevention_and_db_roundtrip()
+    print("[PASS] Tat ca 7 nhom kiem thu import_service_test.py (UC07 - Ngay 8 & 10) deu dat 100%.")
 
 
 if __name__ == "__main__":

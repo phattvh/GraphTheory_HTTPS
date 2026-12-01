@@ -75,3 +75,69 @@ class ExamScheduleListResponse(BaseModel):
     trang_thai: str
     total_items: int
     items: list[ExamScheduleItemOut]
+
+
+class CytoscapeNodeData(BaseModel):
+    """Thuộc tính `data` của một đỉnh môn thi tương thích trực tiếp với Cytoscape.js (UC09)."""
+
+    id: str
+    label: str
+    mon_hoc_id: int
+    ma_mon: str
+    ten_mon: str
+    so_sv: int
+    degree: int
+    deg: int
+    shift: Optional[int] = None
+    stt_ca: Optional[int] = None
+    ngay_thi: Optional[date] = None
+    gio_bat_dau: Optional[time] = None
+    gio_ket_thuc: Optional[time] = None
+    rooms: list[str] = Field(default_factory=list)
+    color: str
+    borderColor: str
+
+
+class CytoscapeNodeElement(BaseModel):
+    """Phần tử đỉnh theo cấu trúc `{ data: {...} }` của Cytoscape.js."""
+
+    data: CytoscapeNodeData
+
+
+class CytoscapeEdgeData(BaseModel):
+    """Thuộc tính `data` của một cạnh xung đột (u, v) tương thích trực tiếp với Cytoscape.js (UC09)."""
+
+    id: str
+    source: str
+    target: str
+    mon_u: str
+    mon_v: str
+    weight: int
+    trong_so_xung_dot: int
+    weightLabel: str
+    same_shift_conflict: bool = False
+
+
+class CytoscapeEdgeElement(BaseModel):
+    """Phần tử cạnh theo cấu trúc `{ data: {...} }` của Cytoscape.js."""
+
+    data: CytoscapeEdgeData
+
+
+class ExamGraphResponse(BaseModel):
+    """Phản hồi đồ thị xung đột đã/chưa tô màu cấu trúc Cytoscape.js cho Admin (UC09 - TV3 Ngày 10)."""
+
+    ky_thi_id: int
+    ma_ky_thi: str
+    ten_ky_thi: str
+    trang_thai: str
+    thuat_toan: Optional[str] = None
+    total_nodes: int
+    total_edges: int
+    total_shifts: int
+    is_colored: bool
+    conflict_edges_count: int
+    graph_metrics: dict[str, Any]
+    nodes: list[CytoscapeNodeElement]
+    edges: list[CytoscapeEdgeElement]
+
