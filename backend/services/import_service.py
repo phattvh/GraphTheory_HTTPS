@@ -794,6 +794,37 @@ def _build_master_orm_rows(
             row_errors=conflict_errors,
         )
 
+    if parse_result.entity == "sinh_vien":
+        incoming_emails = [
+            rec.email.lower()
+            for rec in parse_result.records
+            if getattr(rec, "email", None)
+        ]
+        if incoming_emails:
+            existing_emails = {
+                row[0]
+                for row in db.query(func.lower(model_cls.email))
+                .filter(func.lower(model_cls.email).in_(incoming_emails))
+                .all()
+                if row[0]
+            }
+            if existing_emails:
+                email_conflicts = [
+                    ImportRowError(
+                        row_number=row_num,
+                        messages=[f"Email '{record.email}' đã tồn tại trong CSDL."],
+                    )
+                    for row_num, record in zip(row_numbers, parse_result.records)
+                    if getattr(record, "email", None)
+                    and record.email.lower() in existing_emails
+                ]
+                preview = " | ".join(err.format_message() for err in email_conflicts[:5])
+                raise ImportValidationError(
+                    f"Phát hiện {len(email_conflicts)} dòng trùng email đã tồn tại trong CSDL (đã rollback toàn bộ): {preview}",
+                    status_code=409,
+                    row_errors=email_conflicts,
+                )
+
     return [model_cls(**record.model_dump()) for record in parse_result.records]
 
 

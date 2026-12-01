@@ -302,25 +302,46 @@ def test_acid_rollback_on_validation_conflict_and_fk_errors(admin_token: str, ta
             )
 
             # 3B: Tạo sẵn 1 sinh viên, sau đó gửi batch gồm [dòng mới + dòng trùng DB] -> 409 & rollback
-            db.add(SinhVien(mssv=f"{tag}EXIST", ho_ten="Đã Tồn Tại"))
+            db.add(
+                SinhVien(
+                    mssv=f"{tag}EXIST",
+                    ho_ten="Đã Tồn Tại",
+                    email=f"{tag.lower()}exist@univ.edu.vn",
+                )
+            )
             db.commit()
         finally:
             db.close()
 
         conflict_csv = (
             "mssv,ho_ten,email,lop_sinh_hoat\n"
-            f"{tag}NEW1,Sinh Viên Mới Phải Rollback,new1@univ.edu.vn,22CNTT1\n"
-            f"{tag}EXIST,Trùng MSSV Đã Có,dup@univ.edu.vn,22CNTT1\n"
+            f"{tag}NEW1,Sinh Viên Mới Phải Rollback,{tag.lower()}new1@univ.edu.vn,22CNTT1\n"
+            f"{tag}EXIST,Trùng MSSV Đã Có,{tag.lower()}dup@univ.edu.vn,22CNTT1\n"
         ).encode("utf-8")
         c_409, b_409 = _request_multipart(
             "/api/v1/import/sinh_vien", "conflict.csv", conflict_csv, "text/csv", token=admin_token
         )
         assert c_409 == 409, f"Expected 409 on DB key conflict, got {c_409}: {b_409}"
 
+        email_conflict_csv = (
+            "mssv,ho_ten,email,lop_sinh_hoat\n"
+            f"{tag}NEW2,Sinh Viên Mới Phải Rollback,{tag.lower()}new2@univ.edu.vn,22CNTT1\n"
+            f"{tag}NEW3,Trùng Email Khác Hoa Thường,{tag.upper()}EXIST@UNIV.EDU.VN,22CNTT1\n"
+        ).encode("utf-8")
+        c_em, b_em = _request_multipart(
+            "/api/v1/import/sinh_vien",
+            "email_conflict.csv",
+            email_conflict_csv,
+            "text/csv",
+            token=admin_token,
+        )
+        assert c_em == 409, f"Expected 409 on DB email conflict, got {c_em}: {b_em}"
+        assert b_em.get("detail", {}).get("errors", [{}])[0].get("row") == 3
+
         db = SessionLocal()
         try:
-            assert db.query(SinhVien).filter(SinhVien.mssv == f"{tag}NEW1").count() == 0, (
-                "NEW1 was committed despite EXIST conflicting in same transaction!"
+            assert db.query(SinhVien).filter(SinhVien.mssv.in_([f"{tag}NEW1", f"{tag}NEW2", f"{tag}NEW3"])).count() == 0, (
+                "NEW rows were committed despite MSSV/email conflicting in same transaction!"
             )
 
             # 3C: Đăng ký thi thiếu mã cha ở dòng 2 -> 422 & dòng 1 cũng phải rollback
