@@ -20,11 +20,13 @@ from sqlalchemy.orm import Session
 
 from backend.services.import_service import (
     DangKyThiImportRow,
+    ImportCommitResult,
     ImportParseResult,
     ImportRowError,
     ImportValidationError,
     parse_import_bytes,
     parse_upload_file,
+    persist_import_result,
 )
 
 
@@ -53,6 +55,7 @@ from .scheduler_service import (
 __all__ = [
     "DangKyThiImportRow",
     "ExamNotFoundError",
+    "ImportCommitResult",
     "ImportParseResult",
     "ImportRowError",
     "ImportValidationError",
@@ -64,6 +67,7 @@ __all__ = [
     "fetch_conflict_graph_nodes",
     "parse_import_bytes",
     "parse_upload_file",
+    "persist_import_result",
     "run_exam_schedule",
     "transactional_scope",
 ]
