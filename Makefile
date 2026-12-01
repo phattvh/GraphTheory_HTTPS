@@ -45,6 +45,7 @@ test-host:
 	$(PYTHON) tests/student_room_ui_test.py
 	$(PYTHON) tests/import_ui_test.py
 	$(PYTHON) tests/graph_ui_test.py
+	$(PYTHON) tests/schedule_ui_test.py
 	$(PYTHON) tests/calendar_ui_test.py
 	$(PYTHON) tests/stats_ui_test.py
 	$(PYTHON) tests/day8_frontend_e2e_test.py
