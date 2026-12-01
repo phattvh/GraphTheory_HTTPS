@@ -414,10 +414,16 @@ def enrich_shifts_with_datetime(
 
 SQL_FETCH_EXAM_BY_ID = text(
     """
-    SELECT id, ma_ky_thi, ngay_bat_dau, ngay_ket_thuc, so_ca_moi_ngay
+    SELECT id, ma_ky_thi, ngay_bat_dau, ngay_ket_thuc, so_ca_moi_ngay, trang_thai
     FROM ky_thi
     WHERE id = :ky_thi_id
     LIMIT 1
+    """
+)
+
+SQL_LOCK_EXAM_BY_ID = text(
+    """
+    SELECT id FROM ky_thi WHERE id = :ky_thi_id FOR UPDATE
     """
 )
 
@@ -743,6 +749,7 @@ SQL_UPDATE_EXAM_STATUS = text(
 )
 
 VALID_PERSIST_STATUSES = frozenset({"khoi_tao", "da_xep_lich", "cong_bo"})
+MAX_PG_INT = 2_147_483_647
 
 
 def _coerce_time(value: Any, field_name: str) -> dt_time:
@@ -821,12 +828,21 @@ def persist_exam_schedule(
 
     # Xác thực toàn bộ dữ liệu ca & phân phòng trước khi mở transaction ghi DB
     prepared_shifts: List[Dict[str, Any]] = []
+    seen_stt_ca: set[int] = set()
     for shift in shifts:
         if not isinstance(shift, dict):
             raise ValueError(f"Phần tử ca thi không hợp lệ: {shift!r}")
         stt_ca = shift.get("stt_ca")
-        if isinstance(stt_ca, bool) or not isinstance(stt_ca, int) or stt_ca <= 0:
+        if (
+            isinstance(stt_ca, bool)
+            or not isinstance(stt_ca, int)
+            or stt_ca <= 0
+            or stt_ca > MAX_PG_INT
+        ):
             raise ValueError(f"stt_ca không hợp lệ khi lưu DB: {stt_ca!r}")
+        if stt_ca in seen_stt_ca:
+            raise ValueError(f"Danh sách ca thi bị trùng stt_ca={stt_ca}.")
+        seen_stt_ca.add(stt_ca)
 
         ngay_thi = _coerce_date(shift.get("ngay_thi"), "ngay_thi")
         gio_bat_dau = _coerce_time(shift.get("gio_bat_dau"), "gio_bat_dau")
@@ -837,17 +853,34 @@ def persist_exam_schedule(
             )
 
         raw_allocs = shift.get("allocations") or []
+        if not raw_allocs:
+            raise ValueError(f"Ca {stt_ca} không có bản ghi phân phòng nào để lưu DB.")
         prepared_allocs: List[Dict[str, Any]] = []
         for alloc in raw_allocs:
             mon_hoc_id = alloc.get("mon_hoc_id")
             phong_thi_id = alloc.get("phong_thi_id")
             so_sv = alloc.get("so_sinh_vien")
-            if isinstance(mon_hoc_id, bool) or not isinstance(mon_hoc_id, int) or mon_hoc_id <= 0:
+            if (
+                isinstance(mon_hoc_id, bool)
+                or not isinstance(mon_hoc_id, int)
+                or mon_hoc_id <= 0
+                or mon_hoc_id > MAX_PG_BIGINT
+            ):
                 raise ValueError(f"Thiếu hoặc sai mon_hoc_id trong ca {stt_ca}: {alloc!r}")
-            if isinstance(phong_thi_id, bool) or not isinstance(phong_thi_id, int) or phong_thi_id <= 0:
+            if (
+                isinstance(phong_thi_id, bool)
+                or not isinstance(phong_thi_id, int)
+                or phong_thi_id <= 0
+                or phong_thi_id > MAX_PG_BIGINT
+            ):
                 raise ValueError(f"Thiếu hoặc sai phong_thi_id trong ca {stt_ca}: {alloc!r}")
-            if isinstance(so_sv, bool) or not isinstance(so_sv, int) or so_sv <= 0:
-                raise ValueError(f"so_sinh_vien phải > 0 khi lưu lich_thi (ca {stt_ca}): {alloc!r}")
+            if (
+                isinstance(so_sv, bool)
+                or not isinstance(so_sv, int)
+                or so_sv <= 0
+                or so_sv > MAX_PG_INT
+            ):
+                raise ValueError(f"so_sinh_vien phải trong [1, {MAX_PG_INT}] khi lưu lich_thi (ca {stt_ca}): {alloc!r}")
             prepared_allocs.append(
                 {
                     "raw": dict(alloc),
@@ -883,7 +916,9 @@ def persist_exam_schedule(
     is_sqlite = dialect_name == "sqlite"
 
     with transactional_scope(db):
-        exam_exists = db.execute(SQL_CHECK_EXAM_EXISTS, {"ky_thi_id": exam_id}).first()
+        # Khóa dòng kỳ thi trên PostgreSQL (FOR UPDATE) để serialize các yêu cầu xếp lịch đồng thời
+        lock_sql = SQL_CHECK_EXAM_EXISTS if is_sqlite else SQL_LOCK_EXAM_BY_ID
+        exam_exists = db.execute(lock_sql, {"ky_thi_id": exam_id}).first()
         if exam_exists is None:
             raise ExamNotFoundError(
                 f"Không tìm thấy kỳ thi có id={exam_id} trong cơ sở dữ liệu."
@@ -1086,7 +1121,8 @@ def run_exam_schedule(
     ca_thi_inserted = 0
     lich_thi_inserted = 0
     persisted = False
-    exam_status = None
+    raw_status = exam_row.get("trang_thai")
+    exam_status = str(raw_status).strip() if raw_status is not None else None
 
     if persist:
         t_persist = time.perf_counter()
