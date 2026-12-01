@@ -47,6 +47,7 @@ def test_calendar_html_fullcalendar_cdn_and_views():
         "Tuần",
         "14/12/2026-20/12/2026",
         "18/01/2027-24/01/2027",
+        "Chế độ xem:",
         'id="btn-view-week"',
         'data-calendar-view="timeGridWeek"',
         'id="btn-view-month"',
@@ -60,12 +61,18 @@ def test_calendar_html_fullcalendar_cdn_and_views():
     ]:
         assert required_marker in html, f"web/calendar.html thiếu thành phần bắt buộc: {required_marker}"
 
+    assert html.index("Chế độ xem:") < html.index('id="btn-view-week"'), (
+        "Nhãn 'Chế độ xem:' phải nằm ngay trước cụm nút Tuần / Tháng"
+    )
+
     for removed_text in [
         "Lịch thi Toàn trường: Học kỳ 1",
         "0% Trùng ca SV",
         "Khung thời gian đợt thi:",
         "Đang hiển thị: Tất cả 15 môn",
         "Tuần: Chia theo giờ",
+        'id="calendar-view-badge"',
+        'id="calendar-current-range"',
     ]:
         assert removed_text not in html, f"web/calendar.html vẫn còn chuỗi cần xóa: {removed_text}"
 
@@ -75,6 +82,8 @@ def test_calendar_html_fullcalendar_cdn_and_views():
         "function adjustCalendarColumnWidths",
         "function scheduleCalendarLayoutSync",
         "function formatSlotLabelByMode",
+        "function renderShiftSlotLabelContent",
+        "function renderDayHeaderContent",
         "function renderCustomEventContent",
         "function switchCalendarView",
         "function handleAcademicPeriodChange",
@@ -251,16 +260,40 @@ assert.strictEqual(elements["calendar-search-input"].value, "");
 assert.strictEqual(allEvents.length, 6);
 assert.strictEqual(currentEvents.length, 6);
 
-// 5. Kiểm tra formatSlotLabelByMode hoạt động an toàn với Date khác realm (Node vm)
+// 5. Kiểm tra trục Ca 2 dòng căn giữa (Ca X xuống dòng giờ thi) và tiêu đề Thứ + ngày/tháng/năm
 assert.strictEqual(
   sandbox.formatSlotLabelByMode(new Date("2026-12-15T01:00:00"), "shift"),
-  "Ca 1: 7h30 - 9h00"
+  "Ca 1\n7h30 - 9h00"
 );
 assert.strictEqual(
   sandbox.formatSlotLabelByMode(new Date("2026-12-15T04:00:00"), "shift"),
-  "Ca 4: 15h30 - 17h00"
+  "Ca 4\n15h30 - 17h00"
 );
 assert.strictEqual(sandbox.formatSlotLabelByMode(null, "shift"), "");
+
+const slotDom = sandbox.renderShiftSlotLabelContent({ date: new Date("2026-12-15T01:00:00") });
+assert.ok(slotDom && Array.isArray(slotDom.domNodes) && slotDom.domNodes.length === 1);
+assert.ok(slotDom.domNodes[0].className.includes("items-center"));
+assert.ok(slotDom.domNodes[0].className.includes("text-center"));
+assert.strictEqual(slotDom.domNodes[0].children.length, 2);
+assert.strictEqual(slotDom.domNodes[0].children[0].textContent, "Ca 1");
+assert.strictEqual(slotDom.domNodes[0].children[1].textContent, "7h30 - 9h00");
+
+const weekHeaderDom = sandbox.renderDayHeaderContent({
+  date: new Date("2026-12-14T00:00:00"),
+  view: { type: "timeGridWeek" },
+});
+assert.ok(weekHeaderDom && Array.isArray(weekHeaderDom.domNodes) && weekHeaderDom.domNodes.length === 1);
+assert.strictEqual(weekHeaderDom.domNodes[0].children.length, 2);
+assert.strictEqual(weekHeaderDom.domNodes[0].children[0].textContent, "Thứ 2");
+assert.strictEqual(weekHeaderDom.domNodes[0].children[1].textContent, "14/12/2026");
+
+const monthHeaderDom = sandbox.renderDayHeaderContent({
+  date: new Date("2026-12-14T00:00:00"),
+  view: { type: "dayGridMonth" },
+});
+assert.strictEqual(monthHeaderDom.domNodes[0].children.length, 1);
+assert.strictEqual(monthHeaderDom.domNodes[0].children[0].textContent, "Thứ 2");
 
 // 6. Kiểm tra đủ 4 màu phân biệt theo ca và DOM thẻ sự kiện
 const distinctBgColors = new Set(currentEvents.map((e) => e.backgroundColor));
