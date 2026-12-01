@@ -69,193 +69,139 @@ const SHIFT_COLOR_PALETTE = {
   },
 };
 
-const SAMPLE_EXAM_EVENTS = [
-  {
-    id: "evt-it002",
-    ma_mon: "IT002",
-    ten_mon: "Cấu trúc Dữ liệu & Giải thuật",
-    stt_ca: 1,
-    ngay_thi: "2026-12-15",
-    start: "2026-12-15T07:30:00",
-    end: "2026-12-15T09:00:00",
-    rooms: ["A101", "A102"],
-    so_luong_sv: 180,
-    deg: 11,
-  },
-  {
-    id: "evt-it005",
-    ma_mon: "IT005",
-    ten_mon: "An toàn & Bảo mật Thông tin",
-    stt_ca: 1,
-    ngay_thi: "2026-12-15",
-    start: "2026-12-15T07:30:00",
-    end: "2026-12-15T09:00:00",
-    rooms: ["B201"],
-    so_luong_sv: 95,
-    deg: 5,
-  },
-  {
-    id: "evt-it001",
-    ma_mon: "IT001",
-    ten_mon: "Lý thuyết Đồ thị",
-    stt_ca: 2,
-    ngay_thi: "2026-12-15",
-    start: "2026-12-15T09:30:00",
-    end: "2026-12-15T11:00:00",
-    rooms: ["A101", "A102"],
-    so_luong_sv: 145,
-    deg: 8,
-  },
-  {
-    id: "evt-it006",
-    ma_mon: "IT006",
-    ten_mon: "Trí tuệ Nhân tạo",
-    stt_ca: 2,
-    ngay_thi: "2026-12-15",
-    start: "2026-12-15T09:30:00",
-    end: "2026-12-15T11:00:00",
-    rooms: ["B201", "B202"],
-    so_luong_sv: 160,
-    deg: 9,
-  },
-  {
-    id: "evt-it008",
-    ma_mon: "IT008",
-    ten_mon: "Toán Rời rạc & Tổ hợp",
-    stt_ca: 3,
-    ngay_thi: "2026-12-15",
-    start: "2026-12-15T13:30:00",
-    end: "2026-12-15T15:00:00",
-    rooms: ["A101", "A102"],
-    so_luong_sv: 175,
-    deg: 10,
-  },
-  {
-    id: "evt-it004",
-    ma_mon: "IT004",
-    ten_mon: "Lập trình Web",
-    stt_ca: 3,
-    ngay_thi: "2026-12-15",
-    start: "2026-12-15T13:30:00",
-    end: "2026-12-15T15:00:00",
-    rooms: ["B201"],
-    so_luong_sv: 110,
-    deg: 6,
-  },
-  {
-    id: "evt-it003",
-    ma_mon: "IT003",
-    ten_mon: "Hệ Quản trị Cơ sở Dữ liệu PostgreSQL",
-    stt_ca: 4,
-    ngay_thi: "2026-12-15",
-    start: "2026-12-15T15:30:00",
-    end: "2026-12-15T17:00:00",
-    rooms: ["B201", "B202"],
-    so_luong_sv: 132,
-    deg: 7,
-  },
-  {
-    id: "evt-it007",
-    ma_mon: "IT007",
-    ten_mon: "Mạng Máy tính & Truyền thông",
-    stt_ca: 4,
-    ngay_thi: "2026-12-15",
-    start: "2026-12-15T15:30:00",
-    end: "2026-12-15T17:00:00",
-    rooms: ["A101", "C301"],
-    so_luong_sv: 125,
-    deg: 6,
-  },
-  {
-    id: "evt-it009",
-    ma_mon: "IT009",
-    ten_mon: "Giải tích 1",
-    stt_ca: 1,
-    ngay_thi: "2026-12-16",
-    start: "2026-12-16T07:30:00",
-    end: "2026-12-16T09:00:00",
-    rooms: ["A101", "A103"],
-    so_luong_sv: 190,
-    deg: 7,
-  },
-  {
-    id: "evt-it010",
-    ma_mon: "IT010",
-    ten_mon: "Đại số Tuyến tính",
-    stt_ca: 2,
-    ngay_thi: "2026-12-16",
-    start: "2026-12-16T09:30:00",
-    end: "2026-12-16T11:00:00",
-    rooms: ["A101"],
-    so_luong_sv: 120,
-    deg: 5,
-  },
-  {
-    id: "evt-it011",
-    ma_mon: "IT011",
-    ten_mon: "Kiến trúc Máy tính",
-    stt_ca: 3,
-    ngay_thi: "2026-12-16",
-    start: "2026-12-16T13:30:00",
-    end: "2026-12-16T15:00:00",
-    rooms: ["A103"],
-    so_luong_sv: 90,
-    deg: 4,
-  },
-  {
-    id: "evt-it012",
-    ma_mon: "IT012",
-    ten_mon: "Lập trình Hướng đối tượng (OOP)",
-    stt_ca: 1,
-    ngay_thi: "2026-12-17",
-    start: "2026-12-17T07:30:00",
-    end: "2026-12-17T09:00:00",
-    rooms: ["B202", "B203"],
-    so_luong_sv: 150,
-    deg: 6,
-  },
-  {
-    id: "evt-it013",
-    ma_mon: "IT013",
-    ten_mon: "Công nghệ Phần mềm",
-    stt_ca: 2,
-    ngay_thi: "2026-12-17",
-    start: "2026-12-17T09:30:00",
-    end: "2026-12-17T11:00:00",
-    rooms: ["B201"],
-    so_luong_sv: 135,
-    deg: 5,
-  },
-  {
-    id: "evt-it014",
-    ma_mon: "IT014",
-    ten_mon: "Hệ điều hành",
-    stt_ca: 1,
-    ngay_thi: "2026-12-18",
-    start: "2026-12-18T07:30:00",
-    end: "2026-12-18T09:00:00",
-    rooms: ["A101"],
-    so_luong_sv: 110,
-    deg: 4,
-  },
-  {
-    id: "evt-it015",
-    ma_mon: "IT015",
-    ten_mon: "Xác suất Thống kê",
-    stt_ca: 3,
-    ngay_thi: "2026-12-18",
-    start: "2026-12-18T13:30:00",
-    end: "2026-12-18T15:00:00",
-    rooms: ["B202", "B203"],
-    so_luong_sv: 140,
-    deg: 5,
-  },
-];
-
 let adminCalendarInstance = null;
 let currentCalendarView = "timeGridWeek";
-let activeFilteredEvents = [...SAMPLE_EXAM_EVENTS];
+let loadedCalendarEvents = [];
+let activeFilteredEvents = [];
+let calendarExamsCache = [];
+let activeCalendarExamId = null;
 let layoutSyncTimerId = null;
+
+function resolveDailyShiftSlot(sttCa, startIso = "") {
+  const timePart = String(startIso || "").includes("T")
+    ? String(startIso).split("T")[1].slice(0, 5)
+    : String(startIso || "").slice(0, 5);
+  const byTime = {
+    "07:30": 1,
+    "09:30": 2,
+    "13:30": 3,
+    "15:30": 4,
+  };
+  if (byTime[timePart]) {
+    return byTime[timePart];
+  }
+  const n = Math.max(1, Number(sttCa) || 1);
+  return ((n - 1) % 4) + 1;
+}
+
+/**
+ * Chuyển đổi danh sách bản ghi chi tiết từ API GET /api/v1/exams/{id}/schedule
+ * sang danh sách sự kiện gộp theo (ngay_thi, stt_ca, ma_mon) cho FullCalendar.
+ * @param {Array<Record<string, any>>} apiItems
+ */
+function mapScheduleApiItemsToEvents(apiItems = []) {
+  const grouped = new Map();
+  (Array.isArray(apiItems) ? apiItems : []).forEach((row) => {
+    if (!row || !row.ma_mon || !row.ngay_thi) return;
+    const rawSttCa = Number(row.stt_ca) || 1;
+    const dailySlot = resolveDailyShiftSlot(rawSttCa, row.gio_bat_dau);
+    const groupKey = `${row.ngay_thi}__${rawSttCa}__${row.ma_mon}`;
+    const startClock = String(row.gio_bat_dau || "07:30:00").slice(0, 8);
+    const endClock = String(row.gio_ket_thuc || "09:00:00").slice(0, 8);
+
+    if (!grouped.has(groupKey)) {
+      grouped.set(groupKey, {
+        id: `evt-${row.ngay_thi}-c${rawSttCa}-${row.ma_mon}`,
+        ma_mon: String(row.ma_mon),
+        ten_mon: String(row.ten_mon || row.ma_mon),
+        stt_ca: dailySlot,
+        raw_stt_ca: rawSttCa,
+        ngay_thi: String(row.ngay_thi),
+        start: `${row.ngay_thi}T${startClock}`,
+        end: `${row.ngay_thi}T${endClock}`,
+        rooms: [],
+        so_luong_sv: 0,
+      });
+    }
+    const entry = grouped.get(groupKey);
+    const roomCode = String(row.ma_phong || "").trim();
+    if (roomCode && !entry.rooms.includes(roomCode)) {
+      entry.rooms.push(roomCode);
+    }
+    entry.so_luong_sv += Number(row.so_luong_sv) || 0;
+  });
+
+  return Array.from(grouped.values());
+}
+
+function syncCalendarSearchSuggestions(eventsList = loadedCalendarEvents) {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const datalist = document.getElementById("calendar-search-suggestions");
+  if (!datalist || typeof datalist.replaceChildren !== "function") return;
+
+  const nodes = [];
+  const seenCourses = new Set();
+  const seenRooms = new Set();
+
+  (eventsList || []).forEach((ev) => {
+    if (ev.ma_mon && !seenCourses.has(ev.ma_mon)) {
+      seenCourses.add(ev.ma_mon);
+      const opt = document.createElement("option");
+      opt.value = ev.ma_mon;
+      opt.textContent = `${ev.ma_mon} - ${ev.ten_mon || ""}`;
+      nodes.push(opt);
+    }
+    (Array.isArray(ev.rooms) ? ev.rooms : []).forEach((r) => {
+      if (r && !seenRooms.has(r)) {
+        seenRooms.add(r);
+        const opt = document.createElement("option");
+        opt.value = r;
+        opt.textContent = `Phòng thi ${r}`;
+        nodes.push(opt);
+      }
+    });
+  });
+
+  [1, 2, 3, 4].forEach((slot) => {
+    const opt = document.createElement("option");
+    opt.value = `Ca ${slot}`;
+    opt.textContent = SHIFT_COLOR_PALETTE[slot].label;
+    nodes.push(opt);
+  });
+
+  datalist.replaceChildren(...nodes);
+}
+
+function updateCalendarEmptyNotice(eventsList = activeFilteredEvents, customMessage = "") {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const notice = document.getElementById("calendar-empty-notice");
+  if (!notice || !notice.classList) return;
+  const isEmpty = !Array.isArray(eventsList) || eventsList.length === 0;
+  if (customMessage) {
+    notice.textContent = customMessage;
+  } else if (isEmpty) {
+    notice.textContent =
+      loadedCalendarEvents.length === 0
+        ? "Chưa có lịch thi được lưu cho kỳ thi hiện tại. Hãy chạy xếp lịch tự động để hiển thị các ca thi lên bảng lịch."
+        : "Không tìm thấy ca thi nào khớp với từ khóa tìm kiếm.";
+  }
+  notice.classList.toggle("hidden", !isEmpty);
+}
+
+/**
+ * Nạp danh sách sự kiện lịch thi vào state trung tâm và cập nhật bảng FullCalendar.
+ * @param {Array<Record<string, any>>} eventsList
+ * @param {string} emptyMessage
+ */
+function setCalendarEvents(eventsList = [], emptyMessage = "") {
+  loadedCalendarEvents = Array.isArray(eventsList) ? [...eventsList] : [];
+  syncCalendarSearchSuggestions(loadedCalendarEvents);
+  const filtered = filterCalendarEvents();
+  if (emptyMessage) {
+    updateCalendarEmptyNotice(filtered, emptyMessage);
+  }
+  return filtered;
+}
 
 /**
  * Tự động thu nhỏ các cột ngày không có môn thi (76px) để nhường không gian cho các cột ngày có môn thi.
@@ -427,7 +373,7 @@ function addMinutesToTimeString(timeStr, minutesToAdd) {
  * và tự động giãn chiều cao hàng Ca mà không bị nhồi nhét.
  * @param {Array<Record<string, any>>} rawEvents
  */
-function getMaxCoursesPerShiftSlot(rawEvents = SAMPLE_EXAM_EVENTS) {
+function getMaxCoursesPerShiftSlot(rawEvents = loadedCalendarEvents) {
   const counts = {};
   let maxInOneSlot = 1;
   (rawEvents || []).forEach((item) => {
@@ -462,7 +408,7 @@ function syncUniformShiftRowHeight(rawEvents = activeFilteredEvents) {
  * @param {Array<Record<string, any>>} rawEvents
  * @param {string} mode
  */
-function buildFullCalendarEvents(rawEvents = SAMPLE_EXAM_EVENTS, mode = "shift") {
+function buildFullCalendarEvents(rawEvents = loadedCalendarEvents, mode = "shift") {
   const groupIndices = {};
   const uniformCapacity = syncUniformShiftRowHeight(rawEvents);
 
@@ -605,7 +551,7 @@ function getCalendarViewConfig(initialView = "timeGridWeek") {
         buttonText: "Tháng",
       },
     },
-    events: buildFullCalendarEvents(SAMPLE_EXAM_EVENTS, "shift"),
+    events: buildFullCalendarEvents(loadedCalendarEvents, "shift"),
   };
 }
 
@@ -773,7 +719,7 @@ function filterCalendarEvents() {
   const queryRaw = searchInput ? String(searchInput.value || "").trim() : "";
   const query = queryRaw.toLowerCase();
 
-  const filtered = SAMPLE_EXAM_EVENTS.filter((item) => {
+  const filtered = loadedCalendarEvents.filter((item) => {
     if (!query) return true;
     const palette = SHIFT_COLOR_PALETTE[item.stt_ca] || SHIFT_COLOR_PALETTE[1];
     const roomStr = Array.isArray(item.rooms) ? item.rooms.join(" ") : String(item.rooms || "");
@@ -792,6 +738,7 @@ function filterCalendarEvents() {
     fcEvents.forEach((ev) => adminCalendarInstance.addEvent(ev));
   }
 
+  updateCalendarEmptyNotice(filtered);
   scheduleCalendarLayoutSync(filtered);
   return filtered;
 }
@@ -803,6 +750,64 @@ function resetCalendarFilters() {
   const searchInput = document.getElementById("calendar-search-input");
   if (searchInput) searchInput.value = "";
   return filterCalendarEvents();
+}
+
+function hasAdminSessionForCalendar() {
+  if (typeof getCurrentUser === "function") {
+    const user = getCurrentUser();
+    if (user && user.vai_tro && user.vai_tro !== "admin") {
+      return false;
+    }
+  }
+  if (typeof getAccessToken === "function") {
+    return Boolean(getAccessToken());
+  }
+  return false;
+}
+
+/**
+ * Tải danh sách kỳ thi và lịch thi thực tế từ API GET /api/v1/exams/{id}/schedule.
+ * @param {number|string|null} preferredExamId
+ */
+async function loadCalendarScheduleFromApi(preferredExamId = null) {
+  if (typeof apiFetch !== "function" || !hasAdminSessionForCalendar()) {
+    updateCalendarEmptyNotice(activeFilteredEvents);
+    return [];
+  }
+
+  try {
+    const exams = await apiFetch("/ky-thi");
+    if (!Array.isArray(exams) || exams.length === 0) {
+      setCalendarEvents([], "Chưa có kỳ thi nào trong cơ sở dữ liệu.");
+      return [];
+    }
+    calendarExamsCache = exams;
+
+    const chosen =
+      (preferredExamId != null
+        ? exams.find((ex) => String(ex.id) === String(preferredExamId))
+        : null) ||
+      exams.find((ex) => ex.trang_thai === "cong_bo" || ex.trang_thai === "da_xep_lich") ||
+      exams[0];
+
+    activeCalendarExamId = chosen.id;
+    if (
+      chosen.ngay_bat_dau &&
+      adminCalendarInstance &&
+      typeof adminCalendarInstance.gotoDate === "function"
+    ) {
+      adminCalendarInstance.gotoDate(String(chosen.ngay_bat_dau));
+    }
+
+    const scheduleResp = await apiFetch(`/exams/${encodeURIComponent(chosen.id)}/schedule`);
+    const items = scheduleResp && Array.isArray(scheduleResp.items) ? scheduleResp.items : [];
+    const mappedEvents = mapScheduleApiItemsToEvents(items);
+    setCalendarEvents(mappedEvents);
+    return mappedEvents;
+  } catch (_) {
+    updateCalendarEmptyNotice(activeFilteredEvents);
+    return [];
+  }
 }
 
 /**
@@ -822,7 +827,9 @@ function initExamFullCalendar() {
   adminCalendarInstance = new window.FullCalendar.Calendar(calendarEl, config);
   adminCalendarInstance.render();
   updateCalendarViewButtons(currentCalendarView);
+  updateCalendarEmptyNotice(activeFilteredEvents);
   scheduleCalendarLayoutSync(activeFilteredEvents);
+  loadCalendarScheduleFromApi();
   return adminCalendarInstance;
 }
 

@@ -265,21 +265,11 @@
               type="search"
               id="calendar-search-input"
               oninput="filterCalendarEvents()"
-              placeholder="Tìm mã môn, tên môn, phòng thi, ca thi (VD: IT001, A101, Ca 1)..."
+              placeholder="Tìm mã môn, tên môn, phòng thi hoặc ca thi…"
               aria-label="Tìm kiếm môn học, phòng thi hoặc ca thi"
               class="w-full pl-9 pr-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200/60 focus:bg-white text-slate-800 border border-transparent focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1 transition"
             />
             <datalist id="calendar-search-suggestions" class="hidden">
-              <option value="IT001">IT001 - Lý thuyết Đồ thị</option>
-              <option value="IT002">IT002 - Cấu trúc Dữ liệu &amp; Giải thuật</option>
-              <option value="IT003">IT003 - Hệ Quản trị CSDL PostgreSQL</option>
-              <option value="IT004">IT004 - Lập trình Web</option>
-              <option value="IT005">IT005 - An toàn &amp; Bảo mật Thông tin</option>
-              <option value="IT006">IT006 - Trí tuệ Nhân tạo</option>
-              <option value="IT008">IT008 - Toán Rời rạc &amp; Tổ hợp</option>
-              <option value="A101">Phòng thi A101</option>
-              <option value="A102">Phòng thi A102</option>
-              <option value="B201">Phòng thi B201</option>
               <option value="Ca 1">Ca 1: 7h30 - 9h00</option>
               <option value="Ca 2">Ca 2: 9h30 - 11h00</option>
               <option value="Ca 3">Ca 3: 13h30 - 15h00</option>
@@ -382,6 +372,10 @@
               </h2>
             </div>
           </div>
+
+          <p id="calendar-empty-notice" class="hidden rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-600">
+            Chưa có lịch thi được lưu cho kỳ thi hiện tại. Hãy chạy xếp lịch tự động để hiển thị các ca thi lên bảng lịch.
+          </p>
 
           <!-- Container mount trực tiếp của thư viện FullCalendar.js -->
           <div id="admin-fullcalendar" class="is-shift-axis w-full" aria-label="Lịch thi toàn trường FullCalendar"></div>
