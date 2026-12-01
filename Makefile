@@ -67,6 +67,7 @@ test-backend:
 	$(COMPOSE) exec -T fastapi python tests/graph_sql_test.py
 	$(COMPOSE) exec -T fastapi python tests/scheduler_pipeline_test.py
 	$(COMPOSE) exec -T fastapi python tests/shift_time_mapping_test.py
+	$(COMPOSE) exec -T fastapi python tests/schedule_persistence_test.py
 	$(COMPOSE) exec -T fastapi python tests/schedule_api_test.py
 	$(COMPOSE) exec -T fastapi python tests/rbac_test.py
 	$(COMPOSE) exec -T fastapi python -W error tests/security_test.py
