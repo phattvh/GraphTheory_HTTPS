@@ -20,10 +20,15 @@ const UNCOLORED_NODE_STYLE = {
   border: "#64748B",
 };
 
-const GRAPH_EXAM_OPTIONS = [
-  { ma_ky_thi: "KTHK1_2026", nam_hoc: "2026 - 2027", label: "KTHK1_2026 - Thi cuối kỳ HK1" },
-  { ma_ky_thi: "KTHK2_2025", nam_hoc: "2025 - 2026", label: "KTHK2_2025 - Thi cuối kỳ HK2" },
-];
+let graphExamOptions = [];
+
+function deriveGraphAcademicYear(dateStr) {
+  const match = String(dateStr || "").match(/^(\d{4})-(\d{2})/);
+  if (!match) return "2026 - 2027";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  return month >= 8 ? `${year} - ${year + 1}` : `${year - 1} - ${year}`;
+}
 
 const SAMPLE_COURSE_METADATA = {
   IT001: { ten_mon: "Lý thuyết Đồ thị", so_sv: 145, rooms: ["A101", "B201"] },
@@ -652,17 +657,35 @@ function startColoringSimulation() {
 }
 
 function syncGraphExamSelectors(academicYear, preferredExamCode) {
-  const years = Array.from(new Set(GRAPH_EXAM_OPTIONS.map((item) => item.nam_hoc))).sort((a, b) =>
+  const yearSelect = document.getElementById("graph-year-select");
+  const examSelect = document.getElementById("graph-exam-select");
+
+  if (!Array.isArray(graphExamOptions) || graphExamOptions.length === 0) {
+    if (yearSelect && typeof yearSelect.replaceChildren === "function") {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "Chưa có năm học";
+      yearSelect.replaceChildren(opt);
+    }
+    if (examSelect && typeof examSelect.replaceChildren === "function") {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "Chưa có kỳ thi";
+      examSelect.replaceChildren(opt);
+    }
+    return activeExamCode;
+  }
+
+  const years = Array.from(new Set(graphExamOptions.map((item) => item.nam_hoc))).sort((a, b) =>
     b.localeCompare(a)
   );
   const activeYear = years.includes(academicYear) ? academicYear : years[0];
-  const examsInYear = GRAPH_EXAM_OPTIONS.filter((item) => item.nam_hoc === activeYear);
+  const examsInYear = graphExamOptions.filter((item) => item.nam_hoc === activeYear);
   const matched =
     examsInYear.find((item) => item.ma_ky_thi === preferredExamCode) ||
     examsInYear[0] ||
-    GRAPH_EXAM_OPTIONS[0];
+    graphExamOptions[0];
 
-  const yearSelect = document.getElementById("graph-year-select");
   if (yearSelect && typeof yearSelect.replaceChildren === "function") {
     yearSelect.replaceChildren();
     years.forEach((yr) => {
@@ -675,7 +698,6 @@ function syncGraphExamSelectors(academicYear, preferredExamCode) {
     yearSelect.value = activeYear;
   }
 
-  const examSelect = document.getElementById("graph-exam-select");
   if (examSelect && typeof examSelect.replaceChildren === "function") {
     examSelect.replaceChildren();
     examsInYear.forEach((ex) => {
@@ -823,6 +845,7 @@ function initConflictGraph() {
   updateClearFocusButtonVisibility();
   renderNodeInspector("IT002");
   updateZoomStatusLabel();
+  loadScheduleExams();
   return cyInstance;
 }
 
@@ -893,8 +916,12 @@ function setScheduleLoadingState(loading, algorithm = activeAlgorithm) {
 }
 
 async function loadScheduleExams() {
+  if (typeof getCurrentUser === "function") {
+    const curUser = getCurrentUser();
+    if (curUser && curUser.vai_tro && curUser.vai_tro !== "admin") return;
+  }
+
   const selectEl = document.getElementById("schedule-exam-select");
-  if (!selectEl) return;
 
   try {
     let exams = null;
@@ -911,6 +938,20 @@ async function loadScheduleExams() {
 
     if (!Array.isArray(exams) || exams.length === 0) return;
 
+    graphExamOptions = exams.map((exam) => {
+      const id = exam.id ?? exam.ky_thi_id ?? "";
+      const code = exam.ma_ky_thi || `KYTHI_${id}`;
+      const name = exam.ten_ky_thi || "Kỳ thi";
+      return {
+        id,
+        ma_ky_thi: code,
+        nam_hoc: deriveGraphAcademicYear(exam.ngay_bat_dau),
+        label: `${code}: ${name}`,
+      };
+    });
+    syncGraphExamSelectors(graphExamOptions[0].nam_hoc, activeExamCode);
+
+    if (!selectEl) return;
     const currentVal = selectEl.value;
     selectEl.replaceChildren();
     exams.forEach((exam) => {
@@ -925,6 +966,8 @@ async function loadScheduleExams() {
 
     if (currentVal && Array.from(selectEl.options).some((o) => o.value === currentVal)) {
       selectEl.value = currentVal;
+    } else if (selectEl.options.length > 0) {
+      selectEl.value = selectEl.options[0].value;
     }
   } catch (_) {
     // Giữ nguyên danh sách mặc định khi chưa kết nối backend
