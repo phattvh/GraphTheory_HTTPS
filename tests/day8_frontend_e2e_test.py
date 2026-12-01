@@ -10,11 +10,13 @@ Chạy trực tiếp bằng Python 3.13 trên Windows host (không phụ thuộc
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -24,17 +26,6 @@ from urllib.parse import urlparse
 
 import requests
 import urllib3
-from wsproto import WSConnection
-from wsproto.connection import ConnectionType
-from wsproto.events import (
-    AcceptConnection,
-    CloseConnection,
-    Message,
-    Ping,
-    Pong,
-    Request as WsRequest,
-    TextMessage,
-)
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
@@ -52,11 +43,23 @@ def find_browser_executable() -> str:
     for path in candidates:
         if Path(path).exists():
             return path
-    for cmd in ("msedge", "chrome", "chromium"):
+    for cmd in (
+        "msedge",
+        "microsoft-edge",
+        "google-chrome",
+        "google-chrome-stable",
+        "brave-browser",
+        "brave",
+        "chrome",
+        "chromium",
+        "chromium-browser",
+    ):
         found = shutil.which(cmd)
         if found:
             return found
-    raise RuntimeError("Không tìm thấy Microsoft Edge hoặc Google Chrome để chạy Browser E2E test.")
+    raise RuntimeError(
+        "Không tìm thấy trình duyệt Chromium (Brave, Chrome, Edge) để chạy Browser E2E test."
+    )
 
 
 def pick_free_port() -> int:
@@ -66,7 +69,9 @@ def pick_free_port() -> int:
 
 
 class CDPClient:
-    """Client CDP tối giản dùng stdlib socket + wsproto (không phụ thuộc thư viện ngoài)."""
+    """Client CDP tối giản dùng 100% Python stdlib RFC 6455 WebSocket (không phụ thuộc wsproto)."""
+
+    _WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
     def __init__(self, ws_url: str, timeout: float = 15.0) -> None:
         parsed = urlparse(ws_url)
@@ -78,31 +83,112 @@ class CDPClient:
 
         self.sock = socket.create_connection((host, port), timeout=timeout)
         self.sock.settimeout(timeout)
-        self.ws = WSConnection(ConnectionType.CLIENT)
-        self._send(self.ws.send(WsRequest(host=f"{host}:{port}", target=target)))
-        self._handshake()
+        self._rx_buf = bytearray()
+        self._frag_buf: list[bytes] = []
         self._next_id = 1
-        self._text_buf: list[str] = []
         self.events: list[dict[str, Any]] = []
         self.debug_port: int | None = None
+        self._handshake(host, port, target)
 
-    def _send(self, data: bytes) -> None:
-        if data:
-            self.sock.sendall(data)
-
-    def _handshake(self) -> None:
-        while True:
-            chunk = self.sock.recv(65536)
+    def _handshake(self, host: str, port: int, target: str) -> None:
+        ws_key = base64.b64encode(os.urandom(16)).decode("ascii")
+        expected_accept = base64.b64encode(
+            hashlib.sha1((ws_key + self._WS_GUID).encode("ascii")).digest()
+        ).decode("ascii")
+        req = (
+            f"GET {target} HTTP/1.1\r\n"
+            f"Host: {host}:{port}\r\n"
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {ws_key}\r\n"
+            "Sec-WebSocket-Version: 13\r\n\r\n"
+        )
+        self.sock.sendall(req.encode("ascii"))
+        header_buf = bytearray()
+        while b"\r\n\r\n" not in header_buf:
+            chunk = self.sock.recv(4096)
             if not chunk:
                 raise RuntimeError("CDP WebSocket closed during handshake")
-            self.ws.receive_data(chunk)
-            for evt in self.ws.events():
-                if isinstance(evt, AcceptConnection):
+            header_buf.extend(chunk)
+        sep = header_buf.index(b"\r\n\r\n")
+        raw_headers = header_buf[:sep].decode("latin1")
+        self._rx_buf.extend(header_buf[sep + 4 :])
+        lines = raw_headers.split("\r\n")
+        if not lines or "101" not in lines[0]:
+            raise RuntimeError(f"CDP WebSocket rejected: {lines[0] if lines else 'empty'}")
+        headers_lower = {
+            k.strip().lower(): v.strip()
+            for line in lines[1:]
+            if ":" in line
+            for k, v in [line.split(":", 1)]
+        }
+        if headers_lower.get("sec-websocket-accept") != expected_accept:
+            raise RuntimeError("CDP WebSocket Sec-WebSocket-Accept mismatch")
+
+    def _send_frame(self, opcode: int, payload: bytes) -> None:
+        mask_key = os.urandom(4)
+        length = len(payload)
+        header = bytearray([0x80 | (opcode & 0x0F)])
+        if length < 126:
+            header.append(0x80 | length)
+        elif length < 65536:
+            header.append(0x80 | 126)
+            header.extend(struct.pack("!H", length))
+        else:
+            header.append(0x80 | 127)
+            header.extend(struct.pack("!Q", length))
+        header.extend(mask_key)
+        masked = bytes(b ^ mask_key[i & 3] for i, b in enumerate(payload))
+        self.sock.sendall(bytes(header) + masked)
+
+    def _try_parse_frames(self) -> None:
+        while True:
+            if len(self._rx_buf) < 2:
+                return
+            b0, b1 = self._rx_buf[0], self._rx_buf[1]
+            fin = bool(b0 & 0x80)
+            opcode = b0 & 0x0F
+            masked = bool(b1 & 0x80)
+            length = b1 & 0x7F
+            idx = 2
+            if length == 126:
+                if len(self._rx_buf) < 4:
                     return
-                if isinstance(evt, CloseConnection):
-                    raise RuntimeError(f"CDP WebSocket rejected: {evt.reason}")
+                length = struct.unpack("!H", self._rx_buf[2:4])[0]
+                idx = 4
+            elif length == 127:
+                if len(self._rx_buf) < 10:
+                    return
+                length = struct.unpack("!Q", self._rx_buf[2:10])[0]
+                idx = 10
+            mask_key = b""
+            if masked:
+                if len(self._rx_buf) < idx + 4:
+                    return
+                mask_key = bytes(self._rx_buf[idx : idx + 4])
+                idx += 4
+            if len(self._rx_buf) < idx + length:
+                return
+            payload = bytes(self._rx_buf[idx : idx + length])
+            del self._rx_buf[: idx + length]
+            if masked:
+                payload = bytes(b ^ mask_key[i & 3] for i, b in enumerate(payload))
+
+            if opcode == 0x9:  # Ping
+                self._send_frame(0xA, payload)
+            elif opcode == 0xA:  # Pong
+                continue
+            elif opcode == 0x8:  # Close
+                raise RuntimeError("CDP WebSocket closed by browser")
+            elif opcode in (0x1, 0x0):  # Text or continuation
+                self._frag_buf.append(payload)
+                if fin:
+                    raw = b"".join(self._frag_buf).decode("utf-8")
+                    self._frag_buf.clear()
+                    self.events.append(json.loads(raw))
 
     def _pump_once(self, timeout: float = 0.2) -> None:
+        self._try_parse_frames()
         self.sock.settimeout(timeout)
         try:
             chunk = self.sock.recv(65536)
@@ -110,26 +196,8 @@ class CDPClient:
             return
         if not chunk:
             raise RuntimeError("CDP WebSocket disconnected")
-        self.ws.receive_data(chunk)
-        for evt in self.ws.events():
-            if isinstance(evt, Ping):
-                self._send(self.ws.send(Pong(payload=evt.payload)))
-            elif isinstance(evt, TextMessage):
-                self._text_buf.append(evt.data)
-                if evt.message_finished:
-                    raw = "".join(self._text_buf)
-                    self._text_buf.clear()
-                    msg = json.loads(raw)
-                    self.events.append(msg)
-            elif isinstance(evt, Message) and isinstance(evt.data, str):
-                self._text_buf.append(evt.data)
-                if evt.message_finished:
-                    raw = "".join(self._text_buf)
-                    self._text_buf.clear()
-                    msg = json.loads(raw)
-                    self.events.append(msg)
-            elif isinstance(evt, CloseConnection):
-                raise RuntimeError("CDP WebSocket closed by browser")
+        self._rx_buf.extend(chunk)
+        self._try_parse_frames()
 
     def drain_events(self, wait_seconds: float = 0.05) -> list[dict[str, Any]]:
         end = time.monotonic() + wait_seconds
@@ -151,8 +219,8 @@ class CDPClient:
     def call(self, method: str, params: dict[str, Any] | None = None, timeout: float = 15.0) -> dict[str, Any]:
         req_id = self._next_id
         self._next_id += 1
-        payload = json.dumps({"id": req_id, "method": method, "params": params or {}})
-        self._send(self.ws.send(TextMessage(data=payload)))
+        payload = json.dumps({"id": req_id, "method": method, "params": params or {}}).encode("utf-8")
+        self._send_frame(0x1, payload)
 
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -202,7 +270,7 @@ class CDPClient:
 
     def close(self) -> None:
         try:
-            self._send(self.ws.send(CloseConnection(code=1000, reason="done")))
+            self._send_frame(0x8, struct.pack("!H", 1000) + b"done")
         except Exception:
             pass
         try:
