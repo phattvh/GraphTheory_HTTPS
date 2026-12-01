@@ -9,10 +9,18 @@ Ngày 8 (UC08.1):
 - Dựng đối tượng `nx.Graph` tương thích 100% với tầng thuật toán thuần túy
   (`coloring.py`, `room_allocator.py`, `verifier.py`), đồng thời giữ sẵn `mon_hoc_id`
   trên từng đỉnh để phục vụ bước ghi bảng `lich_thi` (Ngày 9–10).
+
+Ngày 9 (UC08 - TV1 & TV3):
+- TV1: Điều phối pipeline Tô màu -> FFD/Overflow -> Verifier -> Enrich khóa ngoại.
+- TV3: Quy đổi `stt_ca` sang `ngay_thi`, `gio_bat_dau`, `gio_ket_thuc` dựa trên
+  `ngay_bat_dau`, `ngay_ket_thuc` và `so_ca_moi_ngay` theo công thức:
+  `ngay_thi = ngay_bat_dau + floor((stt_ca - 1) / so_ca_moi_ngay)`,
+  khung giờ thứ `((stt_ca - 1) mod so_ca_moi_ngay) + 1`.
 """
 
+from datetime import date, datetime, time as dt_time, timedelta
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import networkx as nx
 from sqlalchemy import text
@@ -205,9 +213,211 @@ class SchedulingBusinessError(ValueError):
     """Ngoại lệ nghiệp vụ khi không đủ điều kiện xếp lịch (0 đăng ký, 0 phòng, vi phạm ràng buộc)."""
 
 
+MAX_SO_CA_MOI_NGAY = 20
+
+# Khung giờ ca thi chuẩn trong ngày đồng bộ với giao diện Lịch thi & Thống kê (calendar.js / stats.js)
+DEFAULT_DAILY_SHIFT_SLOTS: Tuple[Tuple[dt_time, dt_time], ...] = (
+    (dt_time(7, 30), dt_time(9, 0)),    # Ca 1: 07:30 - 09:00
+    (dt_time(9, 30), dt_time(11, 0)),   # Ca 2: 09:30 - 11:00
+    (dt_time(13, 30), dt_time(15, 0)),  # Ca 3: 13:30 - 15:00
+    (dt_time(15, 30), dt_time(17, 0)),  # Ca 4: 15:30 - 17:00
+    (dt_time(18, 0), dt_time(19, 30)),  # Ca 5: 18:00 - 19:30
+    (dt_time(20, 0), dt_time(21, 30)),  # Ca 6: 20:00 - 21:30
+)
+
+
+def _coerce_date(value: Any, field_name: str) -> date:
+    """Chuẩn hóa đầu vào ngày về `datetime.date` (hỗ trợ cả `date` từ PostgreSQL và ISO `str` từ SQLite)."""
+    if value is None or isinstance(value, (bool, datetime)):
+        raise ValueError(f"{field_name} không hợp lệ (cần kiểu datetime.date hoặc chuỗi YYYY-MM-DD): {value!r}")
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        raw = value.strip()
+        try:
+            return date.fromisoformat(raw)
+        except ValueError as exc:
+            raise ValueError(f"{field_name} không đúng định dạng YYYY-MM-DD: {value!r}") from exc
+    raise ValueError(f"{field_name} không hợp lệ (cần kiểu datetime.date hoặc chuỗi YYYY-MM-DD): {value!r}")
+
+
+def _validate_so_ca_moi_ngay(so_ca_moi_ngay: Any) -> int:
+    """Kiểm tra `so_ca_moi_ngay` là số nguyên trong khoảng [1, MAX_SO_CA_MOI_NGAY]."""
+    if isinstance(so_ca_moi_ngay, bool) or not isinstance(so_ca_moi_ngay, int):
+        raise ValueError(f"so_ca_moi_ngay không hợp lệ (cần số nguyên dương): {so_ca_moi_ngay!r}")
+    if so_ca_moi_ngay < 1 or so_ca_moi_ngay > MAX_SO_CA_MOI_NGAY:
+        raise ValueError(
+            f"so_ca_moi_ngay phải nằm trong khoảng [1, {MAX_SO_CA_MOI_NGAY}], nhận được: {so_ca_moi_ngay}"
+        )
+    return so_ca_moi_ngay
+
+
+def build_daily_shift_slots(
+    so_ca_moi_ngay: int = 4,
+    custom_slots: Optional[Sequence[Tuple[dt_time, dt_time]]] = None,
+) -> Tuple[Tuple[dt_time, dt_time], ...]:
+    """Sinh danh sách `so_ca_moi_ngay` khung giờ `(gio_bat_dau, gio_ket_thuc)` trong một ngày thi.
+
+    - Với `1 <= so_ca_moi_ngay <= 6` (mặc định 4): sử dụng bảng khung giờ chuẩn `DEFAULT_DAILY_SHIFT_SLOTS`.
+    - Với `7 <= so_ca_moi_ngay <= 20`: tự động chia đều cửa sổ `[07:00, 22:00]` thành các ca liên tiếp
+      không chồng lấn, luôn bảo đảm `gio_ket_thuc > gio_bat_dau` (thỏa `ck_ca_thi_gio` của PostgreSQL).
+    - Nếu truyền `custom_slots`: xác thực độ dài, kiểu `datetime.time`, `gio_ket_thuc > gio_bat_dau`
+      và thứ tự tăng dần không chồng chéo giữa các ca trong cùng ngày.
+    """
+    n = _validate_so_ca_moi_ngay(so_ca_moi_ngay)
+
+    if custom_slots is not None:
+        if len(custom_slots) < n:
+            raise ValueError(
+                f"custom_slots cần tối thiểu {n} khung giờ cho so_ca_moi_ngay={n}, nhận được {len(custom_slots)}."
+            )
+        validated: List[Tuple[dt_time, dt_time]] = []
+        prev_end: Optional[dt_time] = None
+        for idx, pair in enumerate(custom_slots[:n], start=1):
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                raise ValueError(f"Khung giờ ca {idx} phải là cặp (gio_bat_dau, gio_ket_thuc).")
+            start_t, end_t = pair
+            if (
+                not isinstance(start_t, dt_time)
+                or isinstance(start_t, datetime)
+                or not isinstance(end_t, dt_time)
+                or isinstance(end_t, datetime)
+            ):
+                raise ValueError(f"Khung giờ ca {idx} phải dùng kiểu datetime.time.")
+            if end_t <= start_t:
+                raise ValueError(
+                    f"Khung giờ ca {idx} vi phạm ràng buộc gio_ket_thuc > gio_bat_dau ({start_t} >= {end_t})."
+                )
+            if prev_end is not None and start_t < prev_end:
+                raise ValueError(
+                    f"Khung giờ ca {idx} ({start_t}) chồng lấn với giờ kết thúc ca trước ({prev_end})."
+                )
+            prev_end = end_t
+            validated.append((start_t, end_t))
+        return tuple(validated)
+
+    if n <= len(DEFAULT_DAILY_SHIFT_SLOTS):
+        return DEFAULT_DAILY_SHIFT_SLOTS[:n]
+
+    # Chia đều cửa sổ 07:00 (420 phút) -> 22:00 (1320 phút) = 900 phút cho 7..20 ca/ngày
+    day_start_min = 7 * 60
+    window_minutes = (22 - 7) * 60
+    step = window_minutes // n
+    gap = min(10, max(5, step // 6))
+    duration = step - gap
+    generated: List[Tuple[dt_time, dt_time]] = []
+    for i in range(n):
+        s_min = day_start_min + i * step
+        e_min = s_min + duration
+        generated.append(
+            (dt_time(s_min // 60, s_min % 60), dt_time(e_min // 60, e_min % 60))
+        )
+    return tuple(generated)
+
+
+def map_shift_index_to_datetime(
+    stt_ca: int,
+    ngay_bat_dau: Union[date, str],
+    so_ca_moi_ngay: int = 4,
+    *,
+    ngay_ket_thuc: Optional[Union[date, str]] = None,
+    custom_slots: Optional[Sequence[Tuple[dt_time, dt_time]]] = None,
+) -> Dict[str, Any]:
+    """Quy đổi số thứ tự ca `stt_ca` sang `ngay_thi`, `gio_bat_dau`, `gio_ket_thuc` (UC08 - TV3 Ngày 9).
+
+    Công thức chuẩn (`docs/04. Database design.md` & `docs/05. Flow diagrams.md`):
+        - `ngay_thi = ngay_bat_dau + floor((stt_ca - 1) / so_ca_moi_ngay)`
+        - `ca_trong_ngay = ((stt_ca - 1) mod so_ca_moi_ngay) + 1`
+
+    Raises:
+        ValueError: Nếu `stt_ca <= 0`, `ngay_bat_dau` / `so_ca_moi_ngay` sai kiểu hoặc `ngay_ket_thuc < ngay_bat_dau`.
+        SchedulingBusinessError: Nếu `ngay_thi` vượt quá `ngay_ket_thuc` của kỳ thi.
+    """
+    if isinstance(stt_ca, bool) or not isinstance(stt_ca, int) or stt_ca <= 0:
+        raise ValueError(f"stt_ca phải là số nguyên dương (>= 1), nhận được: {stt_ca!r}")
+
+    start_date = _coerce_date(ngay_bat_dau, "ngay_bat_dau")
+    n = _validate_so_ca_moi_ngay(so_ca_moi_ngay)
+    end_date = _coerce_date(ngay_ket_thuc, "ngay_ket_thuc") if ngay_ket_thuc is not None else None
+    if end_date is not None and end_date < start_date:
+        raise ValueError(
+            f"ngay_ket_thuc ({end_date.isoformat()}) không được nhỏ hơn ngay_bat_dau ({start_date.isoformat()})."
+        )
+
+    slots = build_daily_shift_slots(n, custom_slots=custom_slots)
+    day_offset = (stt_ca - 1) // n
+    ca_trong_ngay = ((stt_ca - 1) % n) + 1
+    ngay_thi = start_date + timedelta(days=day_offset)
+
+    if end_date is not None and ngay_thi > end_date:
+        max_days = (end_date - start_date).days + 1
+        max_shifts = max_days * n
+        raise SchedulingBusinessError(
+            f"Số ca thi cần xếp (ca thứ {stt_ca} rơi vào ngày {ngay_thi.isoformat()}) vượt quá thời gian tổ chức "
+            f"của kỳ thi ({start_date.isoformat()} đến {end_date.isoformat()}, tối đa {max_shifts} ca với "
+            f"so_ca_moi_ngay={n}). Vui lòng mở rộng ngay_ket_thuc, tăng so_ca_moi_ngay hoặc bổ sung phòng thi."
+        )
+
+    gio_bat_dau, gio_ket_thuc = slots[ca_trong_ngay - 1]
+    return {
+        "stt_ca": stt_ca,
+        "ca_trong_ngay": ca_trong_ngay,
+        "ngay_thi": ngay_thi,
+        "gio_bat_dau": gio_bat_dau,
+        "gio_ket_thuc": gio_ket_thuc,
+    }
+
+
+def enrich_shifts_with_datetime(
+    shifts: Sequence[Dict[str, Any]],
+    ngay_bat_dau: Union[date, str],
+    so_ca_moi_ngay: int = 4,
+    *,
+    ngay_ket_thuc: Optional[Union[date, str]] = None,
+    custom_slots: Optional[Sequence[Tuple[dt_time, dt_time]]] = None,
+) -> List[Dict[str, Any]]:
+    """Gắn thông tin `ngay_thi`, `gio_bat_dau`, `gio_ket_thuc`, `ca_trong_ngay` cho toàn bộ danh sách ca thi."""
+    start_date = _coerce_date(ngay_bat_dau, "ngay_bat_dau")
+    n = _validate_so_ca_moi_ngay(so_ca_moi_ngay)
+    end_date = _coerce_date(ngay_ket_thuc, "ngay_ket_thuc") if ngay_ket_thuc is not None else None
+    if end_date is not None and end_date < start_date:
+        raise ValueError(
+            f"ngay_ket_thuc ({end_date.isoformat()}) không được nhỏ hơn ngay_bat_dau ({start_date.isoformat()})."
+        )
+    slots = build_daily_shift_slots(n, custom_slots=custom_slots)
+
+    seen_shift_ids: set[int] = set()
+    enriched_shifts: List[Dict[str, Any]] = []
+    for shift in shifts:
+        if not isinstance(shift, dict) or "stt_ca" not in shift:
+            raise ValueError(f"Phần tử ca thi không hợp lệ (thiếu khóa 'stt_ca'): {shift!r}")
+        raw_stt = shift["stt_ca"]
+        if isinstance(raw_stt, bool) or not isinstance(raw_stt, int) or raw_stt <= 0:
+            raise ValueError(f"stt_ca phải là số nguyên dương (>= 1), nhận được: {raw_stt!r}")
+        if raw_stt in seen_shift_ids:
+            raise ValueError(f"Phát hiện stt_ca={raw_stt} bị trùng lặp trong danh sách ca thi.")
+        seen_shift_ids.add(raw_stt)
+
+        mapped = map_shift_index_to_datetime(
+            raw_stt,
+            start_date,
+            n,
+            ngay_ket_thuc=end_date,
+            custom_slots=slots,
+        )
+        merged = dict(shift)
+        merged.update(mapped)
+        enriched_shifts.append(merged)
+
+    return enriched_shifts
+
+
 SQL_FETCH_EXAM_BY_ID = text(
     """
-    SELECT id, ma_ky_thi FROM ky_thi WHERE id = :ky_thi_id LIMIT 1
+    SELECT id, ma_ky_thi, ngay_bat_dau, ngay_ket_thuc, so_ca_moi_ngay
+    FROM ky_thi
+    WHERE id = :ky_thi_id
+    LIMIT 1
     """
 )
 
@@ -246,6 +456,10 @@ def execute_scheduling_pipeline(
     *,
     allow_room_splitting: bool = True,
     allow_shift_spilling: bool = True,
+    ngay_bat_dau: Optional[Union[date, str]] = None,
+    so_ca_moi_ngay: int = 4,
+    ngay_ket_thuc: Optional[Union[date, str]] = None,
+    custom_shift_slots: Optional[Sequence[Tuple[dt_time, dt_time]]] = None,
 ) -> Dict[str, Any]:
     """Thực thi pipeline xếp lịch lõi (Thuần thuật toán, không phụ thuộc SQLAlchemy Session).
 
@@ -255,12 +469,13 @@ def execute_scheduling_pipeline(
         -> Tô màu (`DSATUR` hoặc `WELSH_POWELL`)
         -> Phân phòng FFD + xử lý tràn sức chứa (`allocate_graph_schedule_with_overflow`)
         -> Kiểm chứng 3 ràng buộc cứng (`verify_schedule` Quality Gate)
-        -> Enrich khóa ngoại (`mon_hoc_id`, `phong_thi_id`) sẵn sàng cho giao dịch ACID Ngày 10.
+        -> Enrich khóa ngoại (`mon_hoc_id`, `phong_thi_id`) & quy đổi `stt_ca` sang
+           (`ngay_thi`, `gio_bat_dau`, `gio_ket_thuc`) khi có `ngay_bat_dau`.
 
     Raises:
-        ValueError: Nếu `algorithm` không nằm trong `SUPPORTED_ALGORITHMS`.
-        SchedulingBusinessError: Nếu đồ thị rỗng, không có phòng khả dụng, hoặc
-            không vượt qua cổng kiểm duyệt `verify_schedule`.
+        ValueError: Nếu `algorithm` hoặc thông số ngày/ca không hợp lệ.
+        SchedulingBusinessError: Nếu đồ thị rỗng, không có phòng khả dụng,
+            không vượt qua `verify_schedule`, hoặc số ca vượt quá `ngay_ket_thuc`.
     """
     algo = str(algorithm or "").strip().upper()
     if algo not in SUPPORTED_ALGORITHMS:
@@ -268,6 +483,24 @@ def execute_scheduling_pipeline(
         raise ValueError(
             f"Thuật toán '{algorithm}' không được hỗ trợ. Chỉ chấp nhận: {supported_str}."
         )
+
+    if ngay_bat_dau is not None:
+        start_date_checked = _coerce_date(ngay_bat_dau, "ngay_bat_dau")
+        n_checked = _validate_so_ca_moi_ngay(so_ca_moi_ngay)
+        end_date_checked = (
+            _coerce_date(ngay_ket_thuc, "ngay_ket_thuc") if ngay_ket_thuc is not None else None
+        )
+        if end_date_checked is not None and end_date_checked < start_date_checked:
+            raise ValueError(
+                f"ngay_ket_thuc ({end_date_checked.isoformat()}) không được nhỏ hơn "
+                f"ngay_bat_dau ({start_date_checked.isoformat()})."
+            )
+        checked_slots = build_daily_shift_slots(n_checked, custom_slots=custom_shift_slots)
+    else:
+        start_date_checked = None
+        n_checked = so_ca_moi_ngay
+        end_date_checked = None
+        checked_slots = None
 
     if G is None or G.number_of_nodes() == 0:
         raise SchedulingBusinessError("Đồ thị xung đột rỗng, chưa có môn thi để xếp lịch.")
@@ -361,6 +594,15 @@ def execute_scheduling_pipeline(
             }
         )
 
+    if start_date_checked is not None:
+        shifts_list = enrich_shifts_with_datetime(
+            shifts_list,
+            start_date_checked,
+            n_checked,
+            ngay_ket_thuc=end_date_checked,
+            custom_slots=checked_slots,
+        )
+
     total_students = sum(int(G.nodes[n].get("size", 0)) for n in G.nodes())
 
     return {
@@ -403,7 +645,8 @@ def run_exam_schedule(
         PostgreSQL (`ky_thi`, `dang_ky_thi`, `phong_thi`)
         -> Dựng đồ thị xung đột (`build_conflict_graph_from_db`)
         -> Đọc phòng khả dụng (`fetch_active_rooms`)
-        -> Thực thi pipeline (`execute_scheduling_pipeline`: Tô màu -> FFD/Overflow -> Verifier -> Enrich IDs)
+        -> Thực thi pipeline (`execute_scheduling_pipeline`: Tô màu -> FFD/Overflow -> Verifier
+           -> Enrich IDs & Quy đổi `stt_ca` sang `ngay_thi`, `gio_bat_dau`, `gio_ket_thuc`)
 
     Args:
         db: SQLAlchemy Session kết nối tới PostgreSQL.
@@ -414,13 +657,14 @@ def run_exam_schedule(
 
     Returns:
         Dict kết quả xếp lịch tương thích 100% với schema `ScheduleRunResponse`,
-        đồng thời chứa sẵn `mon_hoc_id` & `phong_thi_id` trong mỗi bản ghi phân phòng.
+        đồng thời chứa sẵn `mon_hoc_id`, `phong_thi_id`, `ngay_thi`, `gio_bat_dau`,
+        `gio_ket_thuc` trong mỗi ca / bản ghi phân phòng phục vụ ghi ACID Ngày 10.
 
     Raises:
         ValueError: Nếu `ky_thi_id` hoặc `algorithm` không hợp lệ.
         ExamNotFoundError: Nếu không tìm thấy kỳ thi có `id=ky_thi_id`.
         SchedulingBusinessError: Nếu kỳ thi chưa có đăng ký, chưa có phòng khả dụng,
-            hoặc kết quả không vượt qua `verify_schedule`.
+            số ca vượt quá quỹ ngày thi, hoặc kết quả không vượt qua `verify_schedule`.
     """
     exam_id = _validate_ky_thi_id(ky_thi_id)
 
@@ -439,6 +683,9 @@ def run_exam_schedule(
             f"Không tìm thấy kỳ thi có id={exam_id} trong cơ sở dữ liệu."
         )
     ma_ky_thi = str(exam_row["ma_ky_thi"]).strip()
+    ngay_bat_dau = _coerce_date(exam_row["ngay_bat_dau"], "ngay_bat_dau")
+    ngay_ket_thuc = _coerce_date(exam_row["ngay_ket_thuc"], "ngay_ket_thuc")
+    so_ca_moi_ngay = int(exam_row["so_ca_moi_ngay"])
 
     t_graph = time.perf_counter()
     G = build_conflict_graph_from_db(db, exam_id, verify_exam_exists=False)
@@ -461,6 +708,9 @@ def run_exam_schedule(
         algorithm=algo,
         allow_room_splitting=allow_room_splitting,
         allow_shift_spilling=allow_shift_spilling,
+        ngay_bat_dau=ngay_bat_dau,
+        so_ca_moi_ngay=so_ca_moi_ngay,
+        ngay_ket_thuc=ngay_ket_thuc,
     )
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
@@ -473,6 +723,9 @@ def run_exam_schedule(
     return {
         "ky_thi_id": int(exam_row["id"]),
         "ma_ky_thi": ma_ky_thi,
+        "ngay_bat_dau": ngay_bat_dau,
+        "ngay_ket_thuc": ngay_ket_thuc,
+        "so_ca_moi_ngay": so_ca_moi_ngay,
         "algorithm": pipeline_result["algorithm"],
         "total_courses": pipeline_result["total_courses"],
         "total_edges": pipeline_result["total_edges"],

@@ -42,17 +42,22 @@ def transactional_scope(db: Session) -> Iterator[Session]:
 
 
 from .scheduler_service import (
+    DEFAULT_DAILY_SHIFT_SLOTS,
     ExamNotFoundError,
     SchedulingBusinessError,
     build_conflict_graph_from_db,
+    build_daily_shift_slots,
+    enrich_shifts_with_datetime,
     execute_scheduling_pipeline,
     fetch_active_rooms,
     fetch_conflict_graph_edges,
     fetch_conflict_graph_nodes,
+    map_shift_index_to_datetime,
     run_exam_schedule,
 )
 
 __all__ = [
+    "DEFAULT_DAILY_SHIFT_SLOTS",
     "DangKyThiImportRow",
     "ExamNotFoundError",
     "ImportCommitResult",
@@ -61,10 +66,13 @@ __all__ = [
     "ImportValidationError",
     "SchedulingBusinessError",
     "build_conflict_graph_from_db",
+    "build_daily_shift_slots",
+    "enrich_shifts_with_datetime",
     "execute_scheduling_pipeline",
     "fetch_active_rooms",
     "fetch_conflict_graph_edges",
     "fetch_conflict_graph_nodes",
+    "map_shift_index_to_datetime",
     "parse_import_bytes",
     "parse_upload_file",
     "persist_import_result",
