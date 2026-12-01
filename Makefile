@@ -47,6 +47,7 @@ test-host:
 	$(PYTHON) tests/graph_ui_test.py
 	$(PYTHON) tests/calendar_ui_test.py
 	$(PYTHON) tests/stats_ui_test.py
+	$(PYTHON) tests/day8_frontend_e2e_test.py
 	$(PYTHON) tests/docs_test.py
 
 test-backend:
@@ -54,6 +55,7 @@ test-backend:
 	$(COMPOSE) exec -T fastapi python tests/backend_db_test.py
 	$(COMPOSE) exec -T fastapi python tests/models_schemas_test.py
 	$(COMPOSE) exec -T fastapi python tests/import_service_test.py
+	$(COMPOSE) exec -T fastapi python tests/import_api_test.py
 	$(COMPOSE) exec -T fastapi python tests/seed_test.py
 	$(COMPOSE) exec -T fastapi python tests/graph_builder_test.py
 	$(COMPOSE) exec -T fastapi python tests/dsatur_test.py
@@ -62,6 +64,7 @@ test-backend:
 	$(COMPOSE) exec -T fastapi python tests/overflow_allocator_test.py
 	$(COMPOSE) exec -T fastapi python tests/verifier_test.py
 	$(COMPOSE) exec -T fastapi python tests/graph_sql_test.py
+	$(COMPOSE) exec -T fastapi python tests/scheduler_pipeline_test.py
 	$(COMPOSE) exec -T fastapi python tests/schedule_api_test.py
 	$(COMPOSE) exec -T fastapi python tests/rbac_test.py
 	$(COMPOSE) exec -T fastapi python -W error tests/security_test.py

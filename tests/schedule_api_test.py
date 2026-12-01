@@ -1,15 +1,16 @@
-"""Kiểm thử tự động API kích hoạt xếp lịch tự động POST /api/v1/exams/{exam_id}/schedule (UC08 - Ngày 8, TV3).
+"""Kiểm thử tự động API xếp lịch (POST) và tra cứu lịch thi toàn trường (GET) /api/v1/exams/{exam_id}/schedule (UC08, UC10).
 
 Chạy trong container fastapi:
     docker compose exec -T fastapi python tests/schedule_api_test.py
 """
 
 import asyncio
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 import json
 from pathlib import Path
 import sys
 from typing import Any, Dict, Optional, Tuple
+from urllib.parse import urlencode
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -22,7 +23,16 @@ if str(ROOT_DIR) not in sys.path:
 from backend.core.database import Base, SessionLocal, get_db
 from backend.core.security import create_access_token, get_password_hash
 from backend.main import app
-from backend.models.models import DangKyThi, KyThi, MonHoc, NguoiDung, PhongThi, SinhVien
+from backend.models.models import (
+    CaThi,
+    DangKyThi,
+    KyThi,
+    LichThi,
+    MonHoc,
+    NguoiDung,
+    PhongThi,
+    SinhVien,
+)
 from backend.schemas.master_data import MAX_PG_BIGINT
 
 
@@ -32,6 +42,7 @@ async def _asgi_call(
     body: Optional[Dict[str, Any]] = None,
     token: Optional[str] = None,
     scheme: str = "Bearer",
+    params: Optional[Dict[str, Any]] = None,
 ) -> Tuple[int, Dict[str, str], Any]:
     """Gọi trực tiếp FastAPI ASGI app trong tiến trình (không cần httpx)."""
     raw_body = json.dumps(body).encode("utf-8") if body is not None else b""
@@ -43,15 +54,22 @@ async def _asgi_call(
         auth_val = f"{scheme} {token}" if scheme else token
         headers.append((b"authorization", auth_val.encode("ascii")))
 
+    route_path, _, existing_qs = path.partition("?")
+    if params:
+        encoded = urlencode(params)
+        qs_str = f"{existing_qs}&{encoded}" if existing_qs else encoded
+    else:
+        qs_str = existing_qs
+
     scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
         "http_version": "1.1",
         "method": method.upper(),
         "scheme": "http",
-        "path": path,
-        "raw_path": path.encode("ascii"),
-        "query_string": b"",
+        "path": route_path,
+        "raw_path": route_path.encode("ascii"),
+        "query_string": qs_str.encode("utf-8"),
         "headers": headers,
         "client": ("127.0.0.1", 12345),
         "server": ("127.0.0.1", 8000),
@@ -93,8 +111,11 @@ def request_api(
     body: Optional[Dict[str, Any]] = None,
     token: Optional[str] = None,
     scheme: str = "Bearer",
+    params: Optional[Dict[str, Any]] = None,
 ) -> Tuple[int, Dict[str, str], Any]:
-    return asyncio.run(_asgi_call(method, path, body=body, token=token, scheme=scheme))
+    return asyncio.run(
+        _asgi_call(method, path, body=body, token=token, scheme=scheme, params=params)
+    )
 
 
 def _build_inmemory_test_db():
@@ -365,7 +386,232 @@ def test_live_postgres_seed_exam_if_available() -> None:
         db.close()
 
 
+def test_get_exam_schedule_admin_and_filters() -> None:
+    """Test 9 (UC10 - TV4 Ngày 9): GET /api/v1/exams/{exam_id}/schedule cho Admin + lọc môn/phòng/ca/ngày/q."""
+    TestingSession = _build_inmemory_test_db()
+
+    db = TestingSession()
+    try:
+        db.add_all(
+            [
+                PhongThi(
+                    id=2,
+                    ma_phong="A101",
+                    ten_phong="Phòng thi A101",
+                    suc_chua=60,
+                    toa_nha="Nhà A",
+                    dang_su_dung=True,
+                ),
+                PhongThi(
+                    id=3,
+                    ma_phong="B201",
+                    ten_phong="Phòng thi B201",
+                    suc_chua=45,
+                    toa_nha="Nhà B",
+                    dang_su_dung=True,
+                ),
+            ]
+        )
+        db.add_all(
+            [
+                CaThi(
+                    id=10,
+                    ky_thi_id=1,
+                    stt_ca=1,
+                    ngay_thi=date(2026, 12, 15),
+                    gio_bat_dau=time(7, 30),
+                    gio_ket_thuc=time(9, 0),
+                    thuat_toan="DSATUR",
+                ),
+                CaThi(
+                    id=11,
+                    ky_thi_id=1,
+                    stt_ca=2,
+                    ngay_thi=date(2026, 12, 16),
+                    gio_bat_dau=time(9, 30),
+                    gio_ket_thuc=time(11, 0),
+                    thuat_toan="DSATUR",
+                ),
+            ]
+        )
+        db.add_all(
+            [
+                LichThi(
+                    id=101,
+                    ca_thi_id=10,
+                    mon_hoc_id=1,
+                    phong_thi_id=2,
+                    so_luong_sv=55,
+                    ghi_chu="Phòng chính",
+                ),
+                LichThi(
+                    id=102,
+                    ca_thi_id=10,
+                    mon_hoc_id=1,
+                    phong_thi_id=3,
+                    so_luong_sv=25,
+                    ghi_chu="Chia phòng 2/2",
+                ),
+                LichThi(
+                    id=103,
+                    ca_thi_id=11,
+                    mon_hoc_id=2,
+                    phong_thi_id=2,
+                    so_luong_sv=40,
+                    ghi_chu=None,
+                ),
+                LichThi(
+                    id=104,
+                    ca_thi_id=11,
+                    mon_hoc_id=3,
+                    phong_thi_id=3,
+                    so_luong_sv=30,
+                    ghi_chu=None,
+                ),
+            ]
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    def _override_get_db():
+        session = TestingSession()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = _override_get_db
+    try:
+        admin_token = create_access_token({"sub": "admin_sched", "vai_tro": "admin"})
+        sv_token = create_access_token(
+            {"sub": "sv_sched", "vai_tro": "sinh_vien", "mssv": "22110001"}
+        )
+        expired_token = create_access_token(
+            {"sub": "admin_sched", "vai_tro": "admin"},
+            expires_delta=timedelta(seconds=-5),
+        )
+
+        # 1. RBAC: chưa đăng nhập / token sai -> 401; sinh viên -> 403
+        for bad_tok in (None, "invalid.jwt", expired_token):
+            code, headers, _ = request_api("GET", "/api/v1/exams/1/schedule", token=bad_tok)
+            assert code == 401, f"GET schedule expected 401 for {bad_tok!r}, got {code}"
+            assert "bearer" in headers.get("www-authenticate", "").lower()
+
+        code, _, _ = request_api("GET", "/api/v1/exams/1/schedule", token=sv_token)
+        assert code == 403, f"GET schedule expected 403 for student, got {code}"
+
+        # 2. Validate path & query biên -> 422 / 404
+        for bad_id in (0, -2, MAX_PG_BIGINT + 1):
+            code, _, _ = request_api("GET", f"/api/v1/exams/{bad_id}/schedule", token=admin_token)
+            assert code == 422, f"Bad exam_id={bad_id} expected 422, got {code}"
+
+        code, _, _ = request_api(
+            "GET", "/api/v1/exams/1/schedule", token=admin_token, params={"mon_hoc_id": 0}
+        )
+        assert code == 422
+
+        code, _, _ = request_api("GET", "/api/v1/exams/99999999/schedule", token=admin_token)
+        assert code == 404
+
+        # 3. Kỳ thi tồn tại nhưng chưa xếp lịch -> 200 với items=[]
+        code, _, empty_body = request_api("GET", "/api/v1/exams/2/schedule", token=admin_token)
+        assert code == 200
+        assert empty_body["ky_thi_id"] == 2
+        assert empty_body["total_items"] == 0
+        assert empty_body["items"] == []
+
+        # 4. Admin lấy toàn bộ lịch thi -> 200, đúng thứ tự & đủ trường chi tiết
+        code, _, full_body = request_api("GET", "/api/v1/exams/1/schedule", token=admin_token)
+        assert code == 200, f"GET full schedule expected 200, got {code}: {full_body}"
+        assert full_body["ky_thi_id"] == 1
+        assert full_body["ma_ky_thi"] == "KTHK1_TEST"
+        assert full_body["total_items"] == 4
+        assert [it["lich_thi_id"] for it in full_body["items"]] == [101, 102, 103, 104]
+        first = full_body["items"][0]
+        assert first["stt_ca"] == 1
+        assert first["ngay_thi"] == "2026-12-15"
+        assert first["gio_bat_dau"] == "07:30:00"
+        assert first["gio_ket_thuc"] == "09:00:00"
+        assert first["ma_mon"] == "IT001"
+        assert first["ma_phong"] == "A101"
+        assert first["toa_nha"] == "Nhà A"
+        assert first["suc_chua"] == 60
+        assert first["so_luong_sv"] == 55
+        assert first["ghi_chu"] == "Phòng chính"
+
+        # 5. Lọc theo môn học (mon_hoc_id & ma_mon không phân biệt hoa thường)
+        code, _, by_course_id = request_api(
+            "GET", "/api/v1/exams/1/schedule", token=admin_token, params={"mon_hoc_id": 1}
+        )
+        assert code == 200 and by_course_id["total_items"] == 2
+        assert all(it["ma_mon"] == "IT001" for it in by_course_id["items"])
+
+        code, _, by_course_code = request_api(
+            "GET", "/api/v1/exams/1/schedule", token=admin_token, params={"ma_mon": "it002"}
+        )
+        assert code == 200 and by_course_code["total_items"] == 1
+        assert by_course_code["items"][0]["lich_thi_id"] == 103
+
+        # 6. Lọc theo phòng thi (phong_thi_id & ma_phong)
+        code, _, by_room_id = request_api(
+            "GET", "/api/v1/exams/1/schedule", token=admin_token, params={"phong_thi_id": 3}
+        )
+        assert code == 200 and by_room_id["total_items"] == 2
+        assert all(it["ma_phong"] == "B201" for it in by_room_id["items"])
+
+        code, _, by_room_code = request_api(
+            "GET", "/api/v1/exams/1/schedule", token=admin_token, params={"ma_phong": "a101"}
+        )
+        assert code == 200 and by_room_code["total_items"] == 2
+        assert [it["lich_thi_id"] for it in by_room_code["items"]] == [101, 103]
+
+        # 7. Lọc kết hợp môn + phòng, lọc theo ca/ngày & tìm kiếm q (kèm chống wildcard %)
+        code, _, combined = request_api(
+            "GET",
+            "/api/v1/exams/1/schedule",
+            token=admin_token,
+            params={"ma_mon": "IT001", "ma_phong": "B201"},
+        )
+        assert code == 200 and combined["total_items"] == 1
+        assert combined["items"][0]["lich_thi_id"] == 102
+
+        code, _, by_shift = request_api(
+            "GET",
+            "/api/v1/exams/1/schedule",
+            token=admin_token,
+            params={"stt_ca": 2, "ngay_thi": "2026-12-16"},
+        )
+        assert code == 200 and by_shift["total_items"] == 2
+
+        code, _, by_q = request_api(
+            "GET", "/api/v1/exams/1/schedule", token=admin_token, params={"q": "Nhà B"}
+        )
+        assert code == 200 and by_q["total_items"] == 2
+
+        code, _, by_wildcard = request_api(
+            "GET", "/api/v1/exams/1/schedule", token=admin_token, params={"q": "%"}
+        )
+        assert code == 200 and by_wildcard["total_items"] == 0
+
+        # 8. Phân trang skip/limit giữ nguyên total_items tổng số khớp
+        code, _, paged = request_api(
+            "GET", "/api/v1/exams/1/schedule", token=admin_token, params={"skip": 1, "limit": 2}
+        )
+        assert code == 200
+        assert paged["total_items"] == 4
+        assert [it["lich_thi_id"] for it in paged["items"]] == [102, 103]
+
+        print(
+            "[PASS] Test 9 (UC10 - TV4 Ngày 9): GET /api/v1/exams/{id}/schedule đạt 100% "
+            "(RBAC 401/403, 404/422, rỗng, lọc môn/phòng/ca/ngày/q & phân trang)."
+        )
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
 if __name__ == "__main__":
     test_schedule_api_auth_validation_and_algorithms()
+    test_get_exam_schedule_admin_and_filters()
     test_live_postgres_seed_exam_if_available()
     print("ALL SCHEDULE API TESTS PASSED 100%!")
