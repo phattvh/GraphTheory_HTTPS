@@ -15,6 +15,14 @@ const CYTOSCAPE_SHIFT_COLORS = {
   5: { bg: "#EC4899", border: "#9D174D", dotClass: "bg-pink-600", badgeClass: "bg-pink-100 text-pink-800", label: "Ca 5", timeRange: "17h30 - 19h00" },
 };
 
+const EXTRA_SHIFT_COLORS = [
+  { bg: "#0D9488", border: "#115E59", dotClass: "bg-teal-600", badgeClass: "bg-teal-100 text-teal-800" },
+  { bg: "#EA580C", border: "#9A3412", dotClass: "bg-orange-600", badgeClass: "bg-orange-100 text-orange-800" },
+  { bg: "#4F46E5", border: "#3730A3", dotClass: "bg-indigo-600", badgeClass: "bg-indigo-100 text-indigo-800" },
+  { bg: "#E11D48", border: "#9F1239", dotClass: "bg-rose-600", badgeClass: "bg-rose-100 text-rose-800" },
+  { bg: "#0891B2", border: "#155E75", dotClass: "bg-cyan-600", badgeClass: "bg-cyan-100 text-cyan-800" },
+];
+
 const UNCOLORED_NODE_STYLE = {
   bg: "#CBD5E1",
   border: "#64748B",
@@ -145,14 +153,21 @@ let activeShiftFilter = null;
 let activeFocusedNodeId = null;
 let simulationTimerId = null;
 let activeExamCode = "KTHK1_2026";
+let activeExamId = null;
 let currentShiftByNode = {};
+let currentGraphElements = [...SAMPLE_GRAPH_ELEMENTS];
+let currentCourseMetadata = { ...SAMPLE_COURSE_METADATA };
+let graphExamOptions = [...GRAPH_EXAM_OPTIONS];
+let currentShiftColorOverrides = {};
+let isSampleGraphMode = true;
+let latestGraphRequestId = 0;
 
 function getGraphNodesList() {
-  return SAMPLE_GRAPH_ELEMENTS.filter((el) => el.data && !el.data.source);
+  return currentGraphElements.filter((el) => el.data && !el.data.source);
 }
 
 function getGraphEdgesList() {
-  return SAMPLE_GRAPH_ELEMENTS.filter((el) => el.data && el.data.source);
+  return currentGraphElements.filter((el) => el.data && el.data.source);
 }
 
 function getAdjacentEdgesForNode(nodeId) {
@@ -274,13 +289,32 @@ function computeGraphColoring(algorithm = "DSATUR") {
 }
 
 function getShiftColorInfo(shift) {
-  return CYTOSCAPE_SHIFT_COLORS[shift] || CYTOSCAPE_SHIFT_COLORS[1];
+  const numShift = Number(shift);
+  if (!Number.isFinite(numShift) || numShift <= 0) {
+    return {
+      bg: UNCOLORED_NODE_STYLE.bg,
+      border: UNCOLORED_NODE_STYLE.border,
+      dotClass: "bg-slate-400",
+      badgeClass: "bg-slate-100 text-slate-700",
+      label: "Chưa xếp ca",
+      timeRange: "",
+    };
+  }
+  const baseInfo = CYTOSCAPE_SHIFT_COLORS[numShift] || {
+    ...EXTRA_SHIFT_COLORS[(numShift - 6) % EXTRA_SHIFT_COLORS.length],
+    label: `Ca ${numShift}`,
+    timeRange: "",
+  };
+  const override = currentShiftColorOverrides[numShift];
+  return override ? { ...baseInfo, ...override } : baseInfo;
 }
 
 function getNodeShift(nodeId) {
-  if (currentShiftByNode[nodeId]) return currentShiftByNode[nodeId];
-  const nodeEntry = SAMPLE_GRAPH_ELEMENTS.find((el) => el.data && el.data.id === nodeId && !el.data.source);
-  return nodeEntry ? nodeEntry.data.shift : 1;
+  if (Object.prototype.hasOwnProperty.call(currentShiftByNode, nodeId)) {
+    return currentShiftByNode[nodeId];
+  }
+  const nodeEntry = currentGraphElements.find((el) => el.data && el.data.id === nodeId && !el.data.source);
+  return nodeEntry ? nodeEntry.data.shift : 0;
 }
 
 function setStatusBannerText(message) {
@@ -378,16 +412,17 @@ function renderNodeInspector(nodeId) {
   const headingEl = document.getElementById("graph-inspector-heading");
   const badgeEl = document.getElementById("graph-inspector-badge");
   const listEl = document.getElementById("graph-inspector-details");
-  const nodeEntry = SAMPLE_GRAPH_ELEMENTS.find((el) => el.data && el.data.id === nodeId && !el.data.source);
+  const nodeEntry = currentGraphElements.find((el) => el.data && el.data.id === nodeId && !el.data.source);
   if (!badgeEl || !listEl || !nodeEntry) return;
 
   const shift = getNodeShift(nodeId);
   const shiftInfo = getShiftColorInfo(shift);
-  const meta = SAMPLE_COURSE_METADATA[nodeId] || {
-    ten_mon: nodeId,
-    so_sv: 0,
-    rooms: [],
-  };
+  const meta = currentCourseMetadata[nodeId] ||
+    SAMPLE_COURSE_METADATA[nodeId] || {
+      ten_mon: nodeEntry.data.ten_mon || nodeEntry.data.label || nodeId,
+      so_sv: Number(nodeEntry.data.so_sv || 0),
+      rooms: Array.isArray(nodeEntry.data.rooms) ? nodeEntry.data.rooms : [],
+    };
   const adjEdges = getAdjacentEdgesForNode(nodeId);
 
   if (headingEl) headingEl.textContent = meta.ten_mon;
@@ -397,7 +432,7 @@ function renderNodeInspector(nodeId) {
   listEl.replaceChildren();
   appendInspectorRow(listEl, "Sinh viên đăng ký", `${meta.so_sv} SV`);
   appendInspectorRow(listEl, "Số môn cần chọn khác ca", `${adjEdges.length} môn`);
-  appendInspectorRow(listEl, "Mã phòng", meta.rooms.join(", ") || "Chưa phân phòng");
+  appendInspectorRow(listEl, "Mã phòng", (meta.rooms && meta.rooms.length ? meta.rooms.join(", ") : "") || "Chưa phân phòng");
 }
 
 function renderEdgeInspector(edgeData) {
@@ -408,9 +443,9 @@ function renderEdgeInspector(edgeData) {
 
   const srcShift = getNodeShift(edgeData.source);
   const tgtShift = getNodeShift(edgeData.target);
-  const isValid = srcShift !== tgtShift;
-  const srcMeta = SAMPLE_COURSE_METADATA[edgeData.source];
-  const tgtMeta = SAMPLE_COURSE_METADATA[edgeData.target];
+  const isValid = srcShift > 0 && tgtShift > 0 ? srcShift !== tgtShift : false;
+  const srcMeta = currentCourseMetadata[edgeData.source] || SAMPLE_COURSE_METADATA[edgeData.source];
+  const tgtMeta = currentCourseMetadata[edgeData.target] || SAMPLE_COURSE_METADATA[edgeData.target];
   const srcLabel = srcMeta ? srcMeta.ten_mon : edgeData.source;
   const tgtLabel = tgtMeta ? tgtMeta.ten_mon : edgeData.target;
 
@@ -519,8 +554,8 @@ function searchGraphNode(query) {
     nodes.find((n) => n.data.id.toLowerCase() === q) ||
     nodes.find((n) => {
       const id = n.data.id;
-      const meta = SAMPLE_COURSE_METADATA[id];
-      const name = meta ? meta.ten_mon.toLowerCase() : "";
+      const meta = currentCourseMetadata[id] || SAMPLE_COURSE_METADATA[id];
+      const name = meta ? String(meta.ten_mon || "").toLowerCase() : "";
       return id.toLowerCase().includes(q) || name.includes(q);
     });
 
@@ -595,7 +630,8 @@ function runAutoSchedule() {
   renderGraphLegend();
   updateClearFocusButtonVisibility();
 
-  const selectedId = activeFocusedNodeId || "IT002";
+  const firstNode = getGraphNodesList()[0];
+  const selectedId = activeFocusedNodeId || (firstNode ? firstNode.data.id : "IT002");
   renderNodeInspector(selectedId);
 
   const algoLabel = activeAlgorithm === "WELSH_POWELL" ? "Welsh-Powell" : "DSatur";
@@ -652,15 +688,20 @@ function startColoringSimulation() {
 }
 
 function syncGraphExamSelectors(academicYear, preferredExamCode) {
-  const years = Array.from(new Set(GRAPH_EXAM_OPTIONS.map((item) => item.nam_hoc))).sort((a, b) =>
+  const sourceList = graphExamOptions.length ? graphExamOptions : GRAPH_EXAM_OPTIONS;
+  const years = Array.from(new Set(sourceList.map((item) => item.nam_hoc))).sort((a, b) =>
     b.localeCompare(a)
   );
   const activeYear = years.includes(academicYear) ? academicYear : years[0];
-  const examsInYear = GRAPH_EXAM_OPTIONS.filter((item) => item.nam_hoc === activeYear);
+  const examsInYear = sourceList.filter((item) => item.nam_hoc === activeYear);
   const matched =
-    examsInYear.find((item) => item.ma_ky_thi === preferredExamCode) ||
+    examsInYear.find(
+      (item) =>
+        item.ma_ky_thi === preferredExamCode ||
+        (item.id !== undefined && String(item.id) === String(preferredExamCode))
+    ) ||
     examsInYear[0] ||
-    GRAPH_EXAM_OPTIONS[0];
+    sourceList[0];
 
   const yearSelect = document.getElementById("graph-year-select");
   if (yearSelect && typeof yearSelect.replaceChildren === "function") {
@@ -689,6 +730,7 @@ function syncGraphExamSelectors(academicYear, preferredExamCode) {
   }
 
   activeExamCode = matched.ma_ky_thi;
+  activeExamId = matched.id !== undefined && matched.id !== null ? matched.id : null;
   return activeExamCode;
 }
 
@@ -696,6 +738,9 @@ function handleGraphYearChange() {
   const yearSelect = document.getElementById("graph-year-select");
   const selectedYear = yearSelect && yearSelect.value ? yearSelect.value : "2026 - 2027";
   syncGraphExamSelectors(selectedYear, "");
+  if (activeExamId !== null && (typeof apiFetch === "function" || typeof fetch === "function")) {
+    return fetchAndRenderExamGraph(activeExamId);
+  }
   return runAutoSchedule();
 }
 
@@ -703,6 +748,11 @@ function handleGraphExamChange() {
   const examSelect = document.getElementById("graph-exam-select");
   if (examSelect && examSelect.value) {
     activeExamCode = examSelect.value;
+    const matched = graphExamOptions.find((item) => item.ma_ky_thi === activeExamCode);
+    activeExamId = matched && matched.id !== undefined && matched.id !== null ? matched.id : null;
+  }
+  if (activeExamId !== null && (typeof apiFetch === "function" || typeof fetch === "function")) {
+    return fetchAndRenderExamGraph(activeExamId);
   }
   return runAutoSchedule();
 }
@@ -766,6 +816,335 @@ function getConcentricLayoutOptions() {
   };
 }
 
+/**
+ * Chuẩn hóa dữ liệu JSON trả về từ GET /api/v1/exams/{id}/graph sang định dạng Cytoscape.js.
+ * Hỗ trợ cả cấu trúc Cytoscape ({ elements / nodes, edges }) và cấu trúc phẳng từ backend.
+ * @param {object|Array} payload
+ */
+function normalizeGraphApiPayload(payload) {
+  let rawNodes = [];
+  let rawEdges = [];
+
+  if (Array.isArray(payload)) {
+    rawNodes = payload.filter((el) => el && el.data && !el.data.source);
+    rawEdges = payload.filter((el) => el && el.data && el.data.source);
+  } else if (payload && typeof payload === "object") {
+    if (Array.isArray(payload.elements)) {
+      rawNodes = payload.elements.filter((el) => el && el.data && !el.data.source);
+      rawEdges = payload.elements.filter((el) => el && el.data && el.data.source);
+    } else if (payload.elements && typeof payload.elements === "object") {
+      rawNodes = Array.isArray(payload.elements.nodes) ? payload.elements.nodes : [];
+      rawEdges = Array.isArray(payload.elements.edges) ? payload.elements.edges : [];
+    } else {
+      rawNodes = Array.isArray(payload.nodes) ? payload.nodes : [];
+      rawEdges = Array.isArray(payload.edges) ? payload.edges : [];
+    }
+  }
+
+  const degreeCounts = {};
+  const normalizedEdges = [];
+  rawEdges.forEach((rawEdge, idx) => {
+    const d = rawEdge && rawEdge.data ? rawEdge.data : rawEdge || {};
+    const source = String(d.source ?? d.mon_u ?? d.from ?? "").trim();
+    const target = String(d.target ?? d.mon_v ?? d.to ?? "").trim();
+    if (!source || !target) return;
+
+    const weight = Number(d.weight ?? d.trong_so_xung_dot ?? d.so_sv_chung ?? d.shared_students ?? 1);
+    const safeWeight = Number.isFinite(weight) && weight > 0 ? weight : 1;
+    const id = String(d.id || `e_${source}_${target}_${idx + 1}`);
+    const weightLabel = d.weightLabel ? String(d.weightLabel) : `${safeWeight} SV`;
+
+    degreeCounts[source] = (degreeCounts[source] || 0) + 1;
+    degreeCounts[target] = (degreeCounts[target] || 0) + 1;
+
+    normalizedEdges.push({
+      data: {
+        id,
+        source,
+        target,
+        weight: safeWeight,
+        weightLabel,
+      },
+    });
+  });
+
+  const metadata = {};
+  const shiftByNode = {};
+  const shiftColorOverrides = {};
+  const normalizedNodes = [];
+  const uniqueShifts = new Set();
+
+  rawNodes.forEach((rawNode) => {
+    const d = rawNode && rawNode.data ? rawNode.data : rawNode || {};
+    const id = String(d.id ?? d.ma_mon ?? d.mon_hoc_id ?? "").trim();
+    if (!id) return;
+
+    const label = String(d.label ?? d.ma_mon ?? id);
+    const rawShift = d.shift ?? d.stt_ca ?? d.ca_thi ?? d.color_index ?? 0;
+    const shift = Number.isFinite(Number(rawShift)) && Number(rawShift) > 0 ? Number(rawShift) : 0;
+    const apiColor = d.color || d.mau || d.hex_color || null;
+    const apiBorderColor = d.borderColor || d.border_color || null;
+    const palette = getShiftColorInfo(shift);
+    const color = apiColor || palette.bg;
+    const borderColor = apiBorderColor || palette.border;
+
+    const rawDeg = Number(d.degree ?? d.deg ?? d.bac_dinh ?? 0);
+    const degree = Number.isFinite(rawDeg) && rawDeg > 0 ? rawDeg : degreeCounts[id] || 0;
+
+    const tenMon = String(d.ten_mon ?? d.name ?? label);
+    const soSv = Number(d.so_sv ?? d.student_count ?? d.so_sinh_vien ?? 0) || 0;
+    const rawRooms = d.rooms ?? d.phong_thi ?? d.phong;
+    const rooms = Array.isArray(rawRooms)
+      ? rawRooms.map((r) => String(r))
+      : rawRooms
+      ? [String(rawRooms)]
+      : [];
+
+    if (shift > 0) {
+      uniqueShifts.add(shift);
+      if (apiColor || d.shift_label || d.ten_ca || d.time_range || d.khung_gio) {
+        shiftColorOverrides[shift] = {
+          ...(shiftColorOverrides[shift] || {}),
+          ...(apiColor ? { bg: apiColor } : {}),
+          ...(apiBorderColor ? { border: apiBorderColor } : {}),
+          ...(d.shift_label || d.ten_ca ? { label: String(d.shift_label || d.ten_ca) } : {}),
+          ...(d.time_range || d.khung_gio ? { timeRange: String(d.time_range || d.khung_gio) } : {}),
+        };
+      }
+    }
+
+    shiftByNode[id] = shift;
+    metadata[id] = {
+      ten_mon: tenMon,
+      so_sv: soSv,
+      rooms,
+    };
+
+    normalizedNodes.push({
+      data: {
+        id,
+        label,
+        shift,
+        degree,
+        color,
+        borderColor,
+        ten_mon: tenMon,
+        so_sv: soSv,
+        rooms,
+      },
+    });
+  });
+
+  const algorithm =
+    payload && !Array.isArray(payload) && (payload.algorithm === "WELSH_POWELL" || payload.algorithm === "DSATUR")
+      ? payload.algorithm
+      : null;
+
+  return {
+    elements: [...normalizedNodes, ...normalizedEdges],
+    metadata,
+    shiftByNode,
+    shiftColorOverrides,
+    nodesCount: normalizedNodes.length,
+    edgesCount: normalizedEdges.length,
+    chromaticNumber: uniqueShifts.size,
+    algorithm,
+  };
+}
+
+function attachCytoscapeEventHandlers(cy) {
+  if (!cy || typeof cy.on !== "function") return;
+  cy.on("tap", "node", (evt) => {
+    const id = evt && evt.target && typeof evt.target.id === "function" ? evt.target.id() : null;
+    if (id) focusGraphNode(id);
+  });
+  cy.on("tap", "edge", (evt) => {
+    if (simulationTimerId !== null) {
+      stopColoringSimulation(true);
+    }
+    const data = evt && evt.target && typeof evt.target.data === "function" ? evt.target.data() : null;
+    if (data) renderEdgeInspector(data);
+  });
+  cy.on("tap", (evt) => {
+    if (evt && evt.target === cy) {
+      clearGraphHighlight();
+    }
+  });
+  cy.on("zoom", () => {
+    updateZoomStatusLabel();
+  });
+}
+
+function applyGraphElementsToCytoscape(elements) {
+  const container = document.getElementById("cy");
+  if (
+    cyInstance &&
+    typeof cyInstance.elements === "function" &&
+    typeof cyInstance.add === "function"
+  ) {
+    cyInstance.elements().remove();
+    if (elements.length) {
+      cyInstance.add(elements);
+      if (typeof cyInstance.layout === "function") {
+        const layout = cyInstance.layout(getConcentricLayoutOptions());
+        if (layout && typeof layout.run === "function") {
+          layout.run();
+        }
+      }
+    }
+    return cyInstance;
+  }
+
+  if (!container || typeof window.cytoscape !== "function") return null;
+  if (cyInstance && typeof cyInstance.destroy === "function") {
+    cyInstance.destroy();
+  }
+  cyInstance = window.cytoscape({
+    container,
+    elements,
+    style: CYTOSCAPE_STYLE,
+    layout: getConcentricLayoutOptions(),
+    minZoom: 0.4,
+    maxZoom: 2.5,
+    userZoomingEnabled: true,
+    userPanningEnabled: true,
+    boxSelectionEnabled: false,
+  });
+  attachCytoscapeEventHandlers(cyInstance);
+  return cyInstance;
+}
+
+function renderGraphFromApiPayload(payload) {
+  stopColoringSimulation(false);
+  const normalized = normalizeGraphApiPayload(payload);
+
+  currentGraphElements = normalized.elements;
+  currentCourseMetadata = normalized.metadata;
+  currentShiftByNode = normalized.shiftByNode;
+  currentShiftColorOverrides = normalized.shiftColorOverrides;
+  isSampleGraphMode = false;
+  activeShiftFilter = null;
+  activeFocusedNodeId = null;
+
+  if (normalized.algorithm) {
+    activeAlgorithm = normalized.algorithm;
+    updateAlgorithmButtons();
+  }
+
+  applyGraphElementsToCytoscape(currentGraphElements);
+  renderGraphLegend();
+  updateClearFocusButtonVisibility();
+  updateZoomStatusLabel();
+
+  const nodes = getGraphNodesList();
+  if (nodes.length > 0) {
+    const topNode = [...nodes].sort((a, b) => (b.data.degree || 0) - (a.data.degree || 0))[0];
+    renderNodeInspector(topNode.data.id);
+    const shiftText =
+      normalized.chromaticNumber > 0
+        ? `${normalized.chromaticNumber} ca thi`
+        : "chưa tô màu ca thi";
+    setStatusBannerText(
+      `Đã tải đồ thị: ${normalized.nodesCount} môn, ${normalized.edgesCount} cạnh (${shiftText})`
+    );
+  } else {
+    const headingEl = document.getElementById("graph-inspector-heading");
+    const badgeEl = document.getElementById("graph-inspector-badge");
+    const listEl = document.getElementById("graph-inspector-details");
+    if (headingEl) headingEl.textContent = "Chưa có dữ liệu đồ thị";
+    if (badgeEl) {
+      badgeEl.className =
+        "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700";
+      badgeEl.textContent = "0 môn thi";
+    }
+    if (listEl) listEl.replaceChildren();
+    setStatusBannerText("Kỳ thi chưa có dữ liệu đăng ký môn thi để vẽ đồ thị.");
+  }
+
+  return normalized;
+}
+
+async function fetchGraphDataFromApi(examId) {
+  const endpoint = `/exams/${encodeURIComponent(examId)}/graph`;
+  if (typeof apiFetch === "function") {
+    return apiFetch(endpoint);
+  }
+  if (typeof fetch !== "function") {
+    throw new Error("Trình duyệt không hỗ trợ fetch.");
+  }
+  const token = typeof getAccessToken === "function" ? getAccessToken() : null;
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const response = await fetch(`/api/v1${endpoint}`, { headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.detail || data.message || `Không thể tải đồ thị (HTTP ${response.status}).`);
+  }
+  return data;
+}
+
+async function fetchAndRenderExamGraph(examId) {
+  if (!examId) return null;
+  const requestId = ++latestGraphRequestId;
+  setStatusBannerText("Đang tải dữ liệu đồ thị từ máy chủ...");
+  try {
+    const payload = await fetchGraphDataFromApi(examId);
+    if (requestId !== latestGraphRequestId) return null;
+    return renderGraphFromApiPayload(payload);
+  } catch (err) {
+    if (requestId !== latestGraphRequestId) return null;
+    const msg = err && err.message ? err.message : "Không thể tải đồ thị từ máy chủ.";
+    setStatusBannerText(msg);
+    return null;
+  }
+}
+
+async function loadGraphExamsFromApi() {
+  try {
+    let exams = null;
+    if (typeof apiFetch === "function") {
+      exams = await apiFetch("/ky-thi");
+    } else if (typeof fetch === "function") {
+      const token = typeof getAccessToken === "function" ? getAccessToken() : null;
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const response = await fetch("/api/v1/ky-thi", { headers });
+      if (response.ok) {
+        exams = await response.json();
+      }
+    }
+
+    if (!Array.isArray(exams) || exams.length === 0) return null;
+
+    graphExamOptions = exams.map((exam) => {
+      const id = exam.id ?? exam.ky_thi_id ?? null;
+      const code = exam.ma_ky_thi || `KYTHI_${id}`;
+      const name = exam.ten_ky_thi || "Kỳ thi";
+      const year = exam.nam_hoc || "2026 - 2027";
+      return {
+        id,
+        ma_ky_thi: code,
+        nam_hoc: year,
+        label: `${code} - ${name}`,
+      };
+    });
+
+    const preferred =
+      graphExamOptions.find((e) => e.ma_ky_thi === activeExamCode) || graphExamOptions[0];
+    syncGraphExamSelectors(preferred.nam_hoc, preferred.ma_ky_thi);
+    return activeExamId;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function loadGraphPageData() {
+  const startRequestId = latestGraphRequestId;
+  const examId = await loadGraphExamsFromApi();
+  if (examId !== null && examId !== undefined && latestGraphRequestId === startRequestId) {
+    return fetchAndRenderExamGraph(examId);
+  }
+  return null;
+}
+
 function initConflictGraph() {
   const container = document.getElementById("cy");
   if (!container || typeof window.cytoscape !== "function") return null;
@@ -786,7 +1165,7 @@ function initConflictGraph() {
 
   cyInstance = window.cytoscape({
     container,
-    elements: SAMPLE_GRAPH_ELEMENTS,
+    elements: currentGraphElements,
     style: CYTOSCAPE_STYLE,
     layout: getConcentricLayoutOptions(),
     minZoom: 0.4,
@@ -796,33 +1175,21 @@ function initConflictGraph() {
     boxSelectionEnabled: false,
   });
 
-  if (cyInstance && typeof cyInstance.on === "function") {
-    cyInstance.on("tap", "node", (evt) => {
-      const id = evt && evt.target && typeof evt.target.id === "function" ? evt.target.id() : null;
-      if (id) focusGraphNode(id);
-    });
-    cyInstance.on("tap", "edge", (evt) => {
-      if (simulationTimerId !== null) {
-        stopColoringSimulation(true);
-      }
-      const data = evt && evt.target && typeof evt.target.data === "function" ? evt.target.data() : null;
-      if (data) renderEdgeInspector(data);
-    });
-    cyInstance.on("tap", (evt) => {
-      if (evt && evt.target === cyInstance) {
-        clearGraphHighlight();
-      }
-    });
-    cyInstance.on("zoom", () => {
-      updateZoomStatusLabel();
-    });
-  }
+  attachCytoscapeEventHandlers(cyInstance);
 
   updateAlgorithmButtons();
   renderGraphLegend();
   updateClearFocusButtonVisibility();
-  renderNodeInspector("IT002");
+  const firstNode = getGraphNodesList()[0];
+  if (firstNode) {
+    renderNodeInspector(firstNode.data.id);
+  }
   updateZoomStatusLabel();
+
+  if (typeof apiFetch === "function" || typeof fetch === "function") {
+    loadGraphPageData();
+  }
+
   return cyInstance;
 }
 
@@ -1020,7 +1387,8 @@ async function submitScheduleRun(event) {
       }
     }
 
-    if (typeof runAutoSchedule === "function") {
+    const refreshedGraph = await fetchAndRenderExamGraph(examId);
+    if (!refreshedGraph && typeof runAutoSchedule === "function") {
       runAutoSchedule();
     }
     const algoName = MODAL_ALGORITHM_LABELS[chosenAlgo];
