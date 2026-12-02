@@ -123,8 +123,10 @@ def _build_sqlite_crown_fixture():
     )
     db.add_all([admin, sv_user, exam_crown, exam_empty])
 
-    # 8 môn: A1..A4 và B1..B4 tạo thành đồ thị vương miện S_4 (A_i nối mọi B_j với j != i)
-    course_codes = ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4"]
+    # 8 môn: M1_A..M4_A và M1_B..M4_B đặt tên xen kẽ theo thứ tự bảng chữ cái
+    # (M1_A, M1_B, M2_A, M2_B, ...) tạo Crown Graph S_4 (M{i}_A nối mọi M{j}_B với j != i)
+    # -> DSatur đạt đúng sắc số tối ưu 2 màu, còn Welsh-Powell (largest_first) cần 4 màu.
+    course_codes = ["M1_A", "M1_B", "M2_A", "M2_B", "M3_A", "M3_B", "M4_A", "M4_B"]
     courses = {}
     for idx, code in enumerate(course_codes, start=1):
         c = MonHoc(id=idx, ma_mon=code, ten_mon=f"Môn {code}", thoi_luong_phut=90, so_tin_chi=3)
@@ -153,9 +155,9 @@ def _build_sqlite_crown_fixture():
                 continue
             sv = SinhVien(id=sv_id, mssv=f"SV{sv_id:04d}", ho_ten=f"Sinh viên {sv_id}", lop_sinh_hoat="CNTT")
             db.add(sv)
-            db.add(DangKyThi(id=dk_id, ky_thi_id=1, sinh_vien_id=sv_id, mon_hoc_id=courses[f"A{i}"].id))
+            db.add(DangKyThi(id=dk_id, ky_thi_id=1, sinh_vien_id=sv_id, mon_hoc_id=courses[f"M{i}_A"].id))
             dk_id += 1
-            db.add(DangKyThi(id=dk_id, ky_thi_id=1, sinh_vien_id=sv_id, mon_hoc_id=courses[f"B{j}"].id))
+            db.add(DangKyThi(id=dk_id, ky_thi_id=1, sinh_vien_id=sv_id, mon_hoc_id=courses[f"M{j}_B"].id))
             dk_id += 1
             sv_id += 1
 
@@ -218,8 +220,10 @@ def test_rbac_validation_crown_graph_and_dry_run_sqlite() -> None:
         cmp_data = body["comparison"]
         assert cmp_data["both_valid"] is True
         assert cmp_data["dsatur_colors"] == 2
-        assert cmp_data["dsatur_colors"] <= cmp_data["welsh_powell_colors"]
-        assert cmp_data["color_difference"] == cmp_data["welsh_powell_colors"] - cmp_data["dsatur_colors"]
+        assert cmp_data["welsh_powell_colors"] == 4
+        assert cmp_data["color_difference"] == 2
+        assert cmp_data["coloring_winner"] == "DSATUR"
+        assert cmp_data["schedule_winner"] == "DSATUR"
         assert cmp_data["dsatur_coloring_ms"] >= 0.0
         assert cmp_data["welsh_powell_coloring_ms"] >= 0.0
 
