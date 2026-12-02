@@ -22,8 +22,6 @@ def test_graph_html_elements():
         'id="tab-graph"',
         'id="graph-year-select"',
         'id="graph-exam-select"',
-        'id="btn-algo-dsatur"',
-        'id="btn-algo-welsh-powell"',
         'id="btn-run-schedule"',
         'id="graph-node-search"',
         'id="cy"',
@@ -37,11 +35,31 @@ def test_graph_html_elements():
         'onclick="resetGraphView()"',
         'id="graph-zoom-label"',
         'id="graph-legend"',
+        'id="graph-canvas-stage"',
+        'id="graph-inspector-panel"',
+        'id="graph-inspector-drag-handle"',
         'id="graph-inspector-badge"',
         'id="graph-inspector-details"',
         'src="/js/admin/graph.js"',
     ]:
         assert marker in html, f"Thiếu phần tử UI đồ thị trong graph.html: {marker}"
+    assert 'id="btn-algo-dsatur"' not in html and 'id="btn-algo-welsh-powell"' not in html, (
+        "Đã gỡ thanh công cụ DSatur/Welsh-Powell thứ hai phía dưới header"
+    )
+    assert (
+        html.index('id="graph-node-search"')
+        < html.index('id="graph-year-select"')
+        < html.index('id="graph-exam-select"')
+        < html.index('id="btn-run-schedule"')
+    ), "Thứ tự trên header phải là: Tìm kiếm | Năm học | Kỳ thi | Xếp lịch thi tự động"
+    assert "lg:col-span-8" not in html and "lg:col-span-4" not in html, (
+        "Khung đồ thị phải mở rộng toàn màn hình, không chia cột 8/4"
+    )
+    assert (
+        html.index('id="cy"')
+        < html.index('id="graph-inspector-panel"')
+        < html.index('id="graph-legend"')
+    ), "Bảng thông tin phải nằm bên trong khung đồ thị"
     assert 'id="graph-layout-select"' not in html, "Đã bỏ ô chọn bố cục, dùng cố định Concentric"
     assert 'list="graph-node-suggestions"' not in html, "Ô tìm kiếm không gắn datalist để ẩn mũi tên dropdown"
     assert 'id="graph-verifier-card"' not in html, "Đã xóa khung Schedule Verifier"
@@ -67,10 +85,14 @@ def test_graph_js_structure_and_xss():
         "function runAutoSchedule",
         "function startColoringSimulation",
         "function focusGraphNode",
+        "function focusGraphEdge",
         "function filterGraphByShift",
         "function clearGraphHighlight",
         "function searchGraphNode",
         "function getConcentricLayoutOptions",
+        "function resolveNearestInspectorCorner",
+        "function snapInspectorToCorner",
+        "function initInspectorCornerDrag",
         "function initConflictGraph",
         "function zoomInGraph",
         "function zoomOutGraph",
@@ -110,6 +132,7 @@ const makeEl = (tag = "div") => {
     textContent: "",
     value: "",
     selected: false,
+    style: {},
     children: [],
     attrs: {},
     classList: makeClassList(),
@@ -124,6 +147,9 @@ const makeEl = (tag = "div") => {
 const elements = {
   cy: makeEl("div"),
   "cy-fallback-svg": makeEl("svg"),
+  "graph-canvas-stage": makeEl("div"),
+  "graph-inspector-panel": makeEl("aside"),
+  "graph-inspector-drag-handle": makeEl("div"),
   "graph-year-select": makeEl("select"),
   "graph-exam-select": makeEl("select"),
   "btn-algo-dsatur": makeEl("button"),
@@ -132,7 +158,7 @@ const elements = {
   "graph-node-search": makeEl("input"),
   "graph-status-banner": makeEl("span"),
   "graph-legend-buttons": makeEl("div"),
-  "graph-inspector-heading": makeEl("h3"),
+  "graph-inspector-heading": makeEl("h2"),
   "graph-inspector-badge": makeEl("span"),
   "graph-inspector-details": makeEl("ul"),
   "graph-zoom-label": makeEl("span"),
@@ -143,6 +169,71 @@ let currentZoom = 1.0;
 let fitCalls = 0;
 let lastLayoutName = null;
 const eventHandlers = {};
+let mockElements = [];
+const mockElementById = {};
+
+const makeCollection = (items) => {
+  const unique = Array.from(new Set(items));
+  const col = {
+    items: unique,
+    length: unique.length,
+    forEach: (fn) => unique.forEach((it) => fn(makeCollection([it]))),
+    filter: (fn) => makeCollection(unique.filter((it) => fn(makeCollection([it])))),
+    addClass: (clsStr) => {
+      String(clsStr || "").split(/\s+/).filter(Boolean).forEach((c) => {
+        unique.forEach((it) => it._classes.add(c));
+      });
+      return col;
+    },
+    removeClass: (clsStr) => {
+      String(clsStr || "").split(/\s+/).filter(Boolean).forEach((c) => {
+        unique.forEach((it) => it._classes.delete(c));
+      });
+      return col;
+    },
+    hasClass: (c) => unique.length > 0 && unique[0]._classes.has(c),
+    unselect: () => col,
+    not: (other) => {
+      const exclude = new Set(other && other.items ? other.items : []);
+      return makeCollection(unique.filter((it) => !exclude.has(it)));
+    },
+    union: (other) => {
+      const extra = other && other.items ? other.items : (other ? [other] : []);
+      return makeCollection([...unique, ...extra]);
+    },
+    id: () => (unique[0] ? unique[0]._data.id : null),
+    data: (key, val) => {
+      if (!unique[0]) return undefined;
+      if (typeof key === "undefined") return unique[0]._data;
+      if (typeof val === "undefined") return unique[0]._data[key];
+      unique[0]._data[key] = val;
+      return col;
+    },
+    closedNeighborhood: () => {
+      const target = unique[0];
+      if (!target || target._isEdge) return col;
+      const nid = target._data.id;
+      const related = [target];
+      mockElements.forEach((el) => {
+        if (el._isEdge && (el._data.source === nid || el._data.target === nid)) {
+          related.push(el);
+          if (mockElementById[el._data.source]) related.push(mockElementById[el._data.source]);
+          if (mockElementById[el._data.target]) related.push(mockElementById[el._data.target]);
+        }
+      });
+      return makeCollection(related);
+    },
+    connectedNodes: () => {
+      const target = unique[0];
+      if (!target || !target._isEdge) return makeCollection([]);
+      const endpoints = [];
+      if (mockElementById[target._data.source]) endpoints.push(mockElementById[target._data.source]);
+      if (mockElementById[target._data.target]) endpoints.push(mockElementById[target._data.target]);
+      return makeCollection(endpoints);
+    },
+  };
+  return col;
+};
 
 const mockCy = {
   zoom: (arg) => {
@@ -159,6 +250,9 @@ const mockCy = {
     lastLayoutName = opts.name;
     return { run: () => {} };
   },
+  elements: () => makeCollection(mockElements),
+  nodes: () => makeCollection(mockElements.filter((el) => !el._isEdge)),
+  getElementById: (id) => (mockElementById[id] ? makeCollection([mockElementById[id]]) : makeCollection([])),
   on: (evt, selector, fn) => {
     const key = typeof selector === "string" ? `${evt}:${selector}` : evt;
     const handler = typeof selector === "function" ? selector : fn;
@@ -185,6 +279,15 @@ const sandbox = {
   window: {
     cytoscape: (config) => {
       capturedConfig = config;
+      mockElements = (config.elements || []).map((entry) => {
+        const item = {
+          _data: { ...(entry.data || {}) },
+          _isEdge: Boolean(entry.data && entry.data.source),
+          _classes: new Set(),
+        };
+        mockElementById[item._data.id] = item;
+        return item;
+      });
       return mockCy;
     },
   },
@@ -251,6 +354,43 @@ assert.strictEqual(
   "Cấu trúc Dữ liệu & Giải thuật - Lý thuyết Đồ thị"
 );
 assert.strictEqual(elements["graph-inspector-badge"].textContent, "IT002 - IT001");
+
+// Kiểm tra chọn đỉnh IT009 rồi chọn cạnh IT002-IT003 (e3):
+// cạnh e3 + 2 đỉnh đầu mút IT002, IT003 phải sáng lên (không bị mờ),
+// còn cụm đỉnh cũ IT009, IT006, IT007 phải chuyển sang mờ.
+eventHandlers["tap:node"]({ target: mockCy.getElementById("IT009") });
+assert.ok(mockCy.getElementById("IT009").hasClass("highlighted"));
+assert.ok(mockCy.getElementById("IT006").hasClass("highlighted"));
+assert.ok(mockCy.getElementById("IT007").hasClass("highlighted"));
+assert.ok(mockCy.getElementById("e3").hasClass("dimmed"));
+
+eventHandlers["tap:edge"]({ target: mockCy.getElementById("e3") });
+assert.strictEqual(elements["graph-inspector-badge"].textContent, "IT002 - IT003");
+assert.ok(mockCy.getElementById("e3").hasClass("highlighted"), "Cạnh đang chọn phải sáng lên");
+assert.ok(!mockCy.getElementById("e3").hasClass("dimmed"), "Cạnh đang chọn không được bị mờ");
+assert.ok(mockCy.getElementById("IT002").hasClass("highlighted"), "Đỉnh đầu mút IT002 phải sáng lên");
+assert.ok(mockCy.getElementById("IT003").hasClass("highlighted"), "Đỉnh đầu mút IT003 phải sáng lên");
+assert.ok(!mockCy.getElementById("IT009").hasClass("highlighted"), "Đỉnh chọn trước đó (IT009) không được giữ sáng");
+assert.ok(mockCy.getElementById("IT009").hasClass("dimmed"), "Đỉnh không liên quan (IT009) phải mờ đi");
+assert.ok(!elements["btn-graph-clear-focus"].classList.contains("hidden"));
+
+sandbox.clearGraphHighlight();
+assert.ok(!mockCy.getElementById("e3").hasClass("highlighted"));
+assert.ok(!mockCy.getElementById("IT009").hasClass("dimmed"));
+assert.ok(elements["btn-graph-clear-focus"].classList.contains("hidden"));
+
+// Kiểm tra tính góc gần nhất & hút bảng Inspector sang 4 góc trong khung đồ thị
+assert.strictEqual(sandbox.resolveNearestInspectorCorner(20, 20, 340, 180, 1200, 600), "top-left");
+assert.strictEqual(sandbox.resolveNearestInspectorCorner(820, 20, 340, 180, 1200, 600), "top-right");
+assert.strictEqual(sandbox.resolveNearestInspectorCorner(20, 380, 340, 180, 1200, 600), "bottom-left");
+assert.strictEqual(sandbox.resolveNearestInspectorCorner(820, 380, 340, 180, 1200, 600), "bottom-right");
+
+assert.strictEqual(sandbox.snapInspectorToCorner("bottom-left", false), "bottom-left");
+assert.strictEqual(elements["graph-inspector-panel"].attrs["data-corner"], "bottom-left");
+assert.ok(elements["graph-inspector-panel"].classList.contains("bottom-14"));
+assert.ok(elements["graph-inspector-panel"].classList.contains("left-4"));
+assert.ok(!elements["graph-inspector-panel"].classList.contains("top-4"));
+assert.ok(!elements["graph-inspector-panel"].classList.contains("right-4"));
 
 // Kiểm tra bấm thuật toán Welsh-Powell / DSatur tự động chạy mô phỏng tô màu 0 xung đột
 const wpRes = sandbox.selectGraphAlgorithm("WELSH_POWELL");

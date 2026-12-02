@@ -1,10 +1,11 @@
-"""Pydantic v2 schemas for automated exam scheduling API (UC08 - Ngày 8).
+"""Pydantic v2 schemas for automated exam scheduling & schedule lookup APIs (UC08, UC10).
 
-Phụ trách: TV3 (Backend: API Xếp lịch & Bảo mật)
+Phụ trách: TV3 (UC08 - Ngày 8), TV4 (UC10 - Ngày 9)
 Tham chiếu: docs/03. Architecture and algorithms.md & docs/08. Implementation plan.md
 """
 
-from typing import Any, Literal
+from datetime import date, time
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -40,3 +41,103 @@ class ScheduleRunResponse(BaseModel):
     execution_time_ms: float
     shifts: list[dict[str, Any]]
     verifier: dict[str, Any]
+
+
+class ExamScheduleItemOut(BaseModel):
+    """Chi tiết một phân bổ môn thi - ca thi - phòng thi cho Admin & FullCalendar (UC10)."""
+
+    lich_thi_id: int
+    ca_thi_id: int
+    stt_ca: int
+    ngay_thi: date
+    gio_bat_dau: time
+    gio_ket_thuc: time
+    thuat_toan: str
+    mon_hoc_id: int
+    ma_mon: str
+    ten_mon: str
+    thoi_luong_phut: int
+    phong_thi_id: int
+    ma_phong: str
+    ten_phong: str
+    toa_nha: Optional[str] = None
+    suc_chua: int
+    so_luong_sv: int
+    ghi_chu: Optional[str] = None
+
+
+class ExamScheduleListResponse(BaseModel):
+    """Phản hồi danh sách lịch thi chi tiết toàn trường cho Admin (UC10 - Ngày 9)."""
+
+    ky_thi_id: int
+    ma_ky_thi: str
+    ten_ky_thi: str
+    trang_thai: str
+    total_items: int
+    items: list[ExamScheduleItemOut]
+
+
+class CytoscapeNodeData(BaseModel):
+    """Thuộc tính `data` của một đỉnh môn thi tương thích trực tiếp với Cytoscape.js (UC09)."""
+
+    id: str
+    label: str
+    mon_hoc_id: int
+    ma_mon: str
+    ten_mon: str
+    so_sv: int
+    degree: int
+    deg: int
+    shift: Optional[int] = None
+    stt_ca: Optional[int] = None
+    ngay_thi: Optional[date] = None
+    gio_bat_dau: Optional[time] = None
+    gio_ket_thuc: Optional[time] = None
+    rooms: list[str] = Field(default_factory=list)
+    color: str
+    borderColor: str
+
+
+class CytoscapeNodeElement(BaseModel):
+    """Phần tử đỉnh theo cấu trúc `{ data: {...} }` của Cytoscape.js."""
+
+    data: CytoscapeNodeData
+
+
+class CytoscapeEdgeData(BaseModel):
+    """Thuộc tính `data` của một cạnh xung đột (u, v) tương thích trực tiếp với Cytoscape.js (UC09)."""
+
+    id: str
+    source: str
+    target: str
+    mon_u: str
+    mon_v: str
+    weight: int
+    trong_so_xung_dot: int
+    weightLabel: str
+    same_shift_conflict: bool = False
+
+
+class CytoscapeEdgeElement(BaseModel):
+    """Phần tử cạnh theo cấu trúc `{ data: {...} }` của Cytoscape.js."""
+
+    data: CytoscapeEdgeData
+
+
+class ExamGraphResponse(BaseModel):
+    """Phản hồi đồ thị xung đột đã/chưa tô màu cấu trúc Cytoscape.js cho Admin (UC09 - TV3 Ngày 10)."""
+
+    ky_thi_id: int
+    ma_ky_thi: str
+    ten_ky_thi: str
+    trang_thai: str
+    thuat_toan: Optional[str] = None
+    total_nodes: int
+    total_edges: int
+    total_shifts: int
+    is_colored: bool
+    conflict_edges_count: int
+    graph_metrics: dict[str, Any]
+    nodes: list[CytoscapeNodeElement]
+    edges: list[CytoscapeEdgeElement]
+

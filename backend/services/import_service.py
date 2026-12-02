@@ -21,6 +21,8 @@ import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 import python_multipart  # noqa: F401 - bảo đảm python-multipart sẵn sàng cho UploadFile
+from sqlalchemy import func, tuple_
+from sqlalchemy.orm import Session
 from typing_extensions import Annotated
 
 from backend.schemas.master_data import (
@@ -35,9 +37,67 @@ MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # Chống ZIP bomb khi giải n�
 UPLOAD_READ_CHUNK_BYTES = 64 * 1024
 MAX_IMPORT_ROWS = 50_000
 ALLOWED_IMPORT_EXTENSIONS = (".csv", ".xlsx")
+FORMULA_INJECTION_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 ImportEntity = Literal["ky_thi", "mon_hoc", "sinh_vien", "phong_thi", "dang_ky_thi"]
 ImportFormat = Literal["csv", "xlsx"]
+
+
+@dataclass(frozen=True)
+class FormulaCellResult:
+    """Kết quả vô hiệu hóa Formula Injection cho một giá trị ô văn bản."""
+
+    value: Optional[str]
+    neutralized: bool
+
+
+def neutralize_formula_cell(raw_value: Any) -> FormulaCellResult:
+    """Vô hiệu hóa CSV/Excel Formula Injection cho chuỗi mở đầu bằng =, +, -, @, \\t, \\r.
+
+    - Chống bypass qua khoảng trắng thường ('  =1+1') lẫn Unicode whitespace ('\\u00a0=1+1').
+    - Thêm tiền tố dấu nháy đơn (') để Excel/Calc xử lý như chuỗi thuần.
+    - Lũy đẳng (idempotent): chuỗi đã có dấu nháy đơn mở đầu không bị chèn lặp.
+    """
+    if raw_value is None:
+        return FormulaCellResult(value=None, neutralized=False)
+
+    text = str(raw_value)
+    if "\x00" in text:
+        raise ValueError("Chuỗi chứa ký tự NUL (\\x00) không hợp lệ.")
+
+    trimmed = text.strip()
+    if not trimmed:
+        return FormulaCellResult(value="", neutralized=False)
+
+    # Giữ nguyên \t và \r ở đầu sau khi bỏ space ASCII để bắt biến thể trốn tránh control-char
+    leading_spaces_removed = text.lstrip(" ")
+    if leading_spaces_removed.startswith(("\t", "\r")):
+        return FormulaCellResult(
+            value=f"'{leading_spaces_removed.rstrip(' ')}",
+            neutralized=True,
+        )
+
+    # Kiểm tra lại phần đầu của chuỗi đã trim mọi khoảng trắng Unicode (vd: \xa0, \n, \u2003)
+    if trimmed.startswith(FORMULA_INJECTION_PREFIXES):
+        return FormulaCellResult(value=f"'{trimmed}", neutralized=True)
+
+    return FormulaCellResult(value=trimmed, neutralized=False)
+
+
+def sanitize_export_cell(raw_value: Any) -> str:
+    """Chuẩn hóa an toàn một ô dữ liệu trước khi xuất CSV/Excel (chống Formula Injection)."""
+    if raw_value is None:
+        return ""
+    if isinstance(raw_value, str):
+        return neutralize_formula_cell(raw_value).value or ""
+    if isinstance(raw_value, (datetime, date)):
+        return raw_value.isoformat()
+    return str(raw_value)
+
+
+def sanitize_export_row(row: Iterable[Any]) -> list[str]:
+    """Vô hiệu hóa Formula Injection trên toàn bộ các ô của một dòng export CSV/Excel."""
+    return [sanitize_export_cell(cell) for cell in row]
 
 
 class DangKyThiImportRow(BaseModel):
@@ -185,7 +245,9 @@ class ImportParseResult:
     headers: list[str]
     total_rows: int
     records: list[BaseModel] = field(default_factory=list)
+    row_numbers: list[int] = field(default_factory=list)
     errors: list[ImportRowError] = field(default_factory=list)
+    neutralized_count: int = 0
 
     @property
     def is_valid(self) -> bool:
@@ -219,8 +281,33 @@ class ImportParseResult:
             "total_rows": self.total_rows,
             "valid_count": self.valid_count,
             "error_count": self.error_count,
+            "neutralized_count": self.neutralized_count,
             "is_valid": self.is_valid,
             "errors": [err.to_dict() for err in self.errors],
+        }
+
+
+@dataclass(frozen=True)
+class ImportCommitResult:
+    """Kết quả ghi toàn lô dữ liệu hợp lệ vào PostgreSQL trong giao dịch ACID."""
+
+    entity: ImportEntity
+    file_format: ImportFormat
+    filename: str
+    total_rows: int
+    imported_count: int
+    neutralized_count: int = 0
+    message: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "entity": self.entity,
+            "file_format": self.file_format,
+            "filename": self.filename,
+            "total_rows": self.total_rows,
+            "imported_count": self.imported_count,
+            "neutralized_count": self.neutralized_count,
+            "message": self.message,
         }
 
 
@@ -330,10 +417,11 @@ def _validate_xlsx_zip_safety(content: bytes) -> None:
 
 
 def _read_xlsx_rows(content: bytes) -> list[list[Any]]:
-    """Đọc sheet đầu tiên từ tệp Excel .xlsx ở chế độ chỉ đọc an toàn."""
+    """Đọc sheet đầu tiên từ tệp .xlsx và khôi phục công thức chưa cache (data_only fallback)."""
     _validate_xlsx_zip_safety(content)
 
     workbook = None
+    raw_workbook = None
     try:
         workbook = openpyxl.load_workbook(
             io.BytesIO(content),
@@ -345,13 +433,39 @@ def _read_xlsx_rows(content: bytes) -> list[list[Any]]:
             raise ImportValidationError("Tệp Excel không có trang tính (worksheet) nào.", status_code=400)
 
         rows: list[list[Any]] = []
+        has_none = False
         for index, row in enumerate(sheet.iter_rows(values_only=True), start=1):
             if index > MAX_IMPORT_ROWS + 1:
                 raise ImportValidationError(
                     f"Số dòng dữ liệu vượt quá giới hạn cho phép ({MAX_IMPORT_ROWS} dòng).",
                     status_code=400,
                 )
-            rows.append(list(row))
+            row_list = list(row)
+            if not has_none and any(cell is None for cell in row_list):
+                has_none = True
+            rows.append(row_list)
+
+        # Ô công thức mới tạo chưa có cache (<v>) bị data_only=True đọc thành None:
+        # mở fallback data_only=False để bắt chuỗi "=..." phục vụ chống Formula Injection.
+        if rows:
+            raw_workbook = openpyxl.load_workbook(
+                io.BytesIO(content),
+                read_only=True,
+                data_only=False,
+            )
+            raw_sheet = raw_workbook.active
+            if raw_sheet is not None:
+                for row_idx, raw_row in enumerate(
+                    raw_sheet.iter_rows(max_row=len(rows), values_only=True)
+                ):
+                    target_row = rows[row_idx]
+                    for col_idx, raw_val in enumerate(raw_row):
+                        if isinstance(raw_val, str) and raw_val.lstrip().startswith("="):
+                            if col_idx >= len(target_row):
+                                target_row.extend([None] * (col_idx + 1 - len(target_row)))
+                            if target_row[col_idx] is None or has_none:
+                                if target_row[col_idx] is None:
+                                    target_row[col_idx] = raw_val
         return rows
     except ImportValidationError:
         raise
@@ -370,6 +484,8 @@ def _read_xlsx_rows(content: bytes) -> list[list[Any]]:
             status_code=400,
         ) from exc
     finally:
+        if raw_workbook is not None:
+            raw_workbook.close()
         if workbook is not None:
             workbook.close()
 
@@ -423,23 +539,22 @@ def _extract_and_validate_headers(raw_header_row: list[Any], spec: EntityImportS
     return normalized_headers
 
 
-def _coerce_string_cell(raw_value: Any) -> Any:
-    """Chuẩn hóa giá trị ô dạng chuỗi (kể cả mã số do Excel tự ép sang int/float)."""
+def _coerce_string_cell(raw_value: Any) -> tuple[Any, bool]:
+    """Chuẩn hóa ô văn bản (gồm cả số từ Excel) và vô hiệu hóa Formula Injection."""
     if raw_value is None:
-        return None
+        return None, False
     if isinstance(raw_value, bool):
-        return raw_value  # Để Pydantic từ chối boolean truyền nhầm vào trường chuỗi
+        return raw_value, False  # Để Pydantic từ chối boolean truyền nhầm vào trường chuỗi
     if isinstance(raw_value, int):
-        return str(raw_value)
+        return str(raw_value), False
     if isinstance(raw_value, float):
         if not math.isfinite(raw_value):
             raise ValueError("Giá trị số không hữu hạn (NaN/Infinity) không hợp lệ.")
-        return str(int(raw_value)) if raw_value.is_integer() else str(raw_value)
+        return (str(int(raw_value)) if raw_value.is_integer() else str(raw_value)), False
     if isinstance(raw_value, str):
-        if "\x00" in raw_value:
-            raise ValueError("Chuỗi chứa ký tự NUL (\\x00) không hợp lệ.")
-        return raw_value.strip()
-    return raw_value
+        res = neutralize_formula_cell(raw_value)
+        return res.value, res.neutralized
+    return raw_value, False
 
 
 def _coerce_int_cell(raw_value: Any) -> Any:
@@ -515,10 +630,11 @@ def _build_row_payload(
     headers: list[str],
     raw_row: list[Any],
     spec: EntityImportSpec,
-) -> tuple[dict[str, Any], list[str]]:
-    """Ánh xạ một dòng thô thành dict theo header và thu thập lỗi tiền xử lý (nếu có)."""
+) -> tuple[dict[str, Any], list[str], int]:
+    """Ánh xạ một dòng thô thành dict theo header, chống Formula Injection và gom lỗi tiền xử lý."""
     payload: dict[str, Any] = {}
     pre_errors: list[str] = []
+    neutralized_in_row = 0
 
     if len(raw_row) > len(headers) and any(not _is_blank_cell(cell) for cell in raw_row[len(headers) :]):
         pre_errors.append(
@@ -550,11 +666,17 @@ def _build_row_payload(
                 continue  # Mặc định True khi bỏ trống trong CSV/Excel
             payload[field_name] = coerced
         elif field_name in spec.string_fields:
+            # Không để tiền tố nháy đơn (') làm chuỗi sai kiểu "@evil.com" vượt qua EMAIL_REGEX
+            if field_name == "email" and isinstance(raw_val, str) and raw_val.strip().startswith("@"):
+                pre_errors.append("email: Định dạng email không hợp lệ.")
+                continue
             try:
-                coerced = _coerce_string_cell(raw_val)
+                coerced, was_neutralized = _coerce_string_cell(raw_val)
             except ValueError as exc:
                 pre_errors.append(f"{field_name}: {exc}")
                 continue
+            if was_neutralized:
+                neutralized_in_row += 1
             # Khi ô string bị bỏ trống nhưng đây là trường tùy chọn (vd: trang_thai mặc định)
             if field_name == "trang_thai" and (coerced is None or coerced == ""):
                 continue
@@ -562,7 +684,7 @@ def _build_row_payload(
         else:
             payload[field_name] = raw_val
 
-    return payload, pre_errors
+    return payload, pre_errors, neutralized_in_row
 
 
 def _format_pydantic_error(exc: ValidationError) -> list[str]:
@@ -602,17 +724,19 @@ def parse_import_bytes(
     headers = _extract_and_validate_headers(raw_rows[0], spec)
 
     records: list[BaseModel] = []
+    row_numbers: list[int] = []
     row_errors: list[ImportRowError] = []
     seen_keys: dict[tuple[Any, ...], int] = {}
     seen_emails: dict[str, int] = {}
     total_data_rows = 0
+    total_neutralized = 0
 
     for row_number, raw_row in enumerate(raw_rows[1:], start=2):
         if _is_blank_row(raw_row):
             continue
         total_data_rows += 1
 
-        payload, pre_errors = _build_row_payload(headers, raw_row, spec)
+        payload, pre_errors, row_neutralized = _build_row_payload(headers, raw_row, spec)
         messages: list[str] = list(pre_errors)
 
         model_obj: Optional[BaseModel] = None
@@ -649,6 +773,8 @@ def parse_import_bytes(
             if normalized_email is not None:
                 seen_emails[normalized_email] = row_number
             records.append(model_obj)
+            row_numbers.append(row_number)
+            total_neutralized += row_neutralized
 
     if total_data_rows == 0:
         raise ImportValidationError(
@@ -663,7 +789,9 @@ def parse_import_bytes(
         headers=headers,
         total_rows=total_data_rows,
         records=records,
+        row_numbers=row_numbers,
         errors=row_errors,
+        neutralized_count=total_neutralized,
     )
     if raise_on_row_errors:
         result.raise_for_errors()
@@ -721,11 +849,218 @@ async def parse_upload_file(
     )
 
 
+def _get_master_db_model_map() -> dict[ImportEntity, tuple[type[Any], str, str]]:
+    """Trả về ánh xạ thực thể -> (ORM Model, tên cột mã nghiệp vụ, nhãn hiển thị)."""
+    from backend.models.models import KyThi, MonHoc, PhongThi, SinhVien
+
+    return {
+        "ky_thi": (KyThi, "ma_ky_thi", "Mã kỳ thi"),
+        "mon_hoc": (MonHoc, "ma_mon", "Mã môn"),
+        "sinh_vien": (SinhVien, "mssv", "MSSV"),
+        "phong_thi": (PhongThi, "ma_phong", "Mã phòng"),
+    }
+
+
+def _build_master_orm_rows(
+    db: Session,
+    parse_result: ImportParseResult,
+    row_numbers: list[int],
+) -> list[Any]:
+    """Kiểm tra trùng khóa nghiệp vụ trong DB và dựng danh sách ORM cho 4 danh mục chính."""
+    model_cls, key_attr, key_label = _get_master_db_model_map()[parse_result.entity]
+    key_col = getattr(model_cls, key_attr)
+    incoming_keys = [getattr(record, key_attr) for record in parse_result.records]
+
+    existing_keys = {
+        row[0] for row in db.query(key_col).filter(key_col.in_(incoming_keys)).all()
+    }
+    if existing_keys:
+        conflict_errors = [
+            ImportRowError(
+                row_number=row_num,
+                messages=[f"{key_label} '{getattr(record, key_attr)}' đã tồn tại trong CSDL."],
+            )
+            for row_num, record in zip(row_numbers, parse_result.records)
+            if getattr(record, key_attr) in existing_keys
+        ]
+        preview = " | ".join(err.format_message() for err in conflict_errors[:5])
+        raise ImportValidationError(
+            f"Phát hiện {len(conflict_errors)} dòng trùng dữ liệu đã tồn tại trong CSDL (đã rollback toàn bộ): {preview}",
+            status_code=409,
+            row_errors=conflict_errors,
+        )
+
+    if parse_result.entity == "sinh_vien":
+        incoming_emails = [
+            rec.email.lower()
+            for rec in parse_result.records
+            if getattr(rec, "email", None)
+        ]
+        if incoming_emails:
+            existing_emails = {
+                row[0]
+                for row in db.query(func.lower(model_cls.email))
+                .filter(func.lower(model_cls.email).in_(incoming_emails))
+                .all()
+                if row[0]
+            }
+            if existing_emails:
+                email_conflicts = [
+                    ImportRowError(
+                        row_number=row_num,
+                        messages=[f"Email '{record.email}' đã tồn tại trong CSDL."],
+                    )
+                    for row_num, record in zip(row_numbers, parse_result.records)
+                    if getattr(record, "email", None)
+                    and record.email.lower() in existing_emails
+                ]
+                preview = " | ".join(err.format_message() for err in email_conflicts[:5])
+                raise ImportValidationError(
+                    f"Phát hiện {len(email_conflicts)} dòng trùng email đã tồn tại trong CSDL (đã rollback toàn bộ): {preview}",
+                    status_code=409,
+                    row_errors=email_conflicts,
+                )
+
+    return [model_cls(**record.model_dump()) for record in parse_result.records]
+
+
+def _build_registration_orm_rows(
+    db: Session,
+    parse_result: ImportParseResult,
+    row_numbers: list[int],
+) -> list[Any]:
+    """Ánh xạ hàng loạt (ma_ky_thi, ma_mon, mssv) -> ID và chống trùng cặp đăng ký."""
+    from backend.models.models import DangKyThi, KyThi, MonHoc, SinhVien
+
+    exam_codes = {rec.ma_ky_thi for rec in parse_result.records}
+    course_codes = {rec.ma_mon for rec in parse_result.records}
+    student_codes = {rec.mssv for rec in parse_result.records}
+
+    exam_id_by_code = dict(
+        db.query(KyThi.ma_ky_thi, KyThi.id).filter(KyThi.ma_ky_thi.in_(exam_codes)).all()
+    )
+    course_id_by_code = dict(
+        db.query(MonHoc.ma_mon, MonHoc.id).filter(MonHoc.ma_mon.in_(course_codes)).all()
+    )
+    student_id_by_mssv = dict(
+        db.query(SinhVien.mssv, SinhVien.id).filter(SinhVien.mssv.in_(student_codes)).all()
+    )
+
+    missing_fk_errors: list[ImportRowError] = []
+    resolved_rows: list[tuple[int, Any, int, int, int]] = []
+
+    for row_num, rec in zip(row_numbers, parse_result.records):
+        ky_thi_id = exam_id_by_code.get(rec.ma_ky_thi)
+        mon_hoc_id = course_id_by_code.get(rec.ma_mon)
+        sinh_vien_id = student_id_by_mssv.get(rec.mssv)
+
+        row_missing: list[str] = []
+        if ky_thi_id is None:
+            row_missing.append(f"Không tìm thấy kỳ thi '{rec.ma_ky_thi}'")
+        if mon_hoc_id is None:
+            row_missing.append(f"Không tìm thấy môn học '{rec.ma_mon}'")
+        if sinh_vien_id is None:
+            row_missing.append(f"Không tìm thấy sinh viên '{rec.mssv}'")
+
+        if row_missing:
+            missing_fk_errors.append(ImportRowError(row_number=row_num, messages=row_missing))
+        else:
+            resolved_rows.append((row_num, rec, ky_thi_id, sinh_vien_id, mon_hoc_id))
+
+    if missing_fk_errors:
+        preview = " | ".join(err.format_message() for err in missing_fk_errors[:5])
+        raise ImportValidationError(
+            f"Có {len(missing_fk_errors)} dòng tham chiếu mã không tồn tại trong CSDL (đã rollback toàn bộ): {preview}",
+            status_code=422,
+            row_errors=missing_fk_errors,
+        )
+
+    incoming_triples = [(eid, sid, cid) for _, _, eid, sid, cid in resolved_rows]
+    existing_triples = set(
+        db.query(
+            DangKyThi.ky_thi_id,
+            DangKyThi.sinh_vien_id,
+            DangKyThi.mon_hoc_id,
+        )
+        .filter(
+            tuple_(
+                DangKyThi.ky_thi_id,
+                DangKyThi.sinh_vien_id,
+                DangKyThi.mon_hoc_id,
+            ).in_(incoming_triples)
+        )
+        .all()
+    )
+
+    if existing_triples:
+        conflict_errors = [
+            ImportRowError(
+                row_number=row_num,
+                messages=[
+                    f"Sinh viên '{rec.mssv}' đã đăng ký môn '{rec.ma_mon}' trong kỳ thi '{rec.ma_ky_thi}'."
+                ],
+            )
+            for row_num, rec, eid, sid, cid in resolved_rows
+            if (eid, sid, cid) in existing_triples
+        ]
+        preview = " | ".join(err.format_message() for err in conflict_errors[:5])
+        raise ImportValidationError(
+            f"Phát hiện {len(conflict_errors)} đăng ký thi đã tồn tại trong CSDL (đã rollback toàn bộ): {preview}",
+            status_code=409,
+            row_errors=conflict_errors,
+        )
+
+    return [
+        DangKyThi(ky_thi_id=eid, sinh_vien_id=sid, mon_hoc_id=cid)
+        for _, _, eid, sid, cid in resolved_rows
+    ]
+
+
+def persist_import_result(
+    db: Session,
+    parse_result: ImportParseResult,
+) -> ImportCommitResult:
+    """Nạp toàn bộ bản ghi đã validate vào Session hiện tại (chạy trong transactional_scope).
+
+    Thực hiện `db.flush()` trước khi thoát hàm để bắt sớm lỗi ràng buộc CSDL và kích hoạt rollback
+    toàn lô nếu có bất kỳ bản ghi nào xung đột hoặc vi phạm khóa ngoại.
+    """
+    parse_result.raise_for_errors()
+    if not parse_result.records:
+        raise ImportValidationError(
+            "Không có bản ghi hợp lệ nào để nạp vào CSDL.",
+            status_code=400,
+        )
+
+    row_numbers = parse_result.row_numbers or list(range(2, 2 + len(parse_result.records)))
+    if parse_result.entity == "dang_ky_thi":
+        orm_objects = _build_registration_orm_rows(db, parse_result, row_numbers)
+    else:
+        orm_objects = _build_master_orm_rows(db, parse_result, row_numbers)
+
+    db.add_all(orm_objects)
+    db.flush()
+
+    spec = ENTITY_IMPORT_SPECS[parse_result.entity]
+    return ImportCommitResult(
+        entity=parse_result.entity,
+        file_format=parse_result.file_format,
+        filename=parse_result.filename,
+        total_rows=parse_result.total_rows,
+        imported_count=len(orm_objects),
+        neutralized_count=parse_result.neutralized_count,
+        message=f"Đã import thành công {len(orm_objects)} bản ghi {spec.label}.",
+    )
+
+
 __all__ = [
     "ALLOWED_IMPORT_EXTENSIONS",
     "DangKyThiImportRow",
     "ENTITY_IMPORT_SPECS",
     "EntityImportSpec",
+    "FORMULA_INJECTION_PREFIXES",
+    "FormulaCellResult",
+    "ImportCommitResult",
     "ImportEntity",
     "ImportFormat",
     "ImportParseResult",
@@ -736,8 +1071,12 @@ __all__ = [
     "MAX_XLSX_UNCOMPRESSED_BYTES",
     "detect_import_format",
     "get_entity_spec",
+    "neutralize_formula_cell",
     "parse_import_bytes",
     "parse_upload_file",
+    "persist_import_result",
     "read_upload_file_bounded",
+    "sanitize_export_cell",
+    "sanitize_export_row",
     "validate_file_size",
 ]

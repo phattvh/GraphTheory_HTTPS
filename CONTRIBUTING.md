@@ -1,25 +1,28 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # Đóng góp cho GraphTheory_HTTPS
 
-Cảm ơn bạn đã quan tâm và đóng góp cho **GraphTheory_HTTPS**. Mọi đóng góp từ tính năng mới, sửa lỗi, tối ưu thuật toán đến hoàn thiện tài liệu đều được tiếp nhận qua **Issue** và **Pull Request** trên GitHub.
+Mọi đóng góp về tính năng, sửa lỗi, thuật toán, kiểm thử và tài liệu cho **GraphTheory_HTTPS** đều được tiếp nhận qua **Issue** và **Pull Request** trên GitHub. Tài liệu này quy định quy trình chuẩn để mỗi thay đổi luôn dễ kiểm chứng, tái lập và không làm lệch tài liệu so với mã nguồn.
 
 ---
 
-## 1. Báo lỗi và đề xuất tính năng
+## 1. Báo lỗi, đề xuất & Bảo mật
 
-- **Báo lỗi / Đề xuất tính năng:** Mở một [GitHub Issue](https://github.com/phattvh/GraphTheory_HTTPS/issues) mô tả rõ bước tái hiện, kết quả mong đợi, kết quả thực tế và môi trường chạy (OS, phiên bản Docker).
-- **Lỗ hổng bảo mật:** **Không** công khai lỗ hổng qua Issue. Vui lòng tuân theo quy trình báo cáo riêng tại [SECURITY.md](SECURITY.md).
+- **Báo lỗi (Bug report):** Mở [GitHub Issue](https://github.com/phattvh/GraphTheory_HTTPS/issues) kèm phiên bản OS/Docker, các bước tái hiện, kết quả mong đợi, kết quả thực tế và log liên quan. **Lưu ý:** xóa sạch mật khẩu, `JWT_SECRET`, token hoặc thông tin nhạy cảm trước khi dán log.
+- **Đề xuất tính năng:** Mở Issue nêu rõ vấn đề cần giải quyết, hướng đề xuất và phạm vi ảnh hưởng.
+- **Lỗ hổng bảo mật:** **Không** mở Issue công khai. Báo cáo riêng tư theo quy trình tại [SECURITY.md](SECURITY.md).
 
 ---
 
-## 2. Chuẩn bị môi trường (Docker-First)
+## 2. Thiết lập môi trường phát triển (Docker-First)
 
-Dự án chạy hoàn toàn bằng 3 Docker image chính thức (`postgres:16-alpine`, `python:3.12-slim`, `caddy:2-alpine`). Bạn không cần cài PostgreSQL hay các thư viện Python của backend trực tiếp lên máy chủ.
+Dự án đóng gói hoàn toàn trên 3 Docker image có gắn phiên bản cố định (`postgres:16-alpine`, `python:3.12-slim`, `caddy:2-alpine`). Không cài trực tiếp PostgreSQL hay gói Python của backend lên máy host.
 
 **Yêu cầu tối thiểu:**
 
 - `Docker` & `Docker Compose` v2
-- `Git`, `make`, `python3` (chạy kiểm thử từ host)
-- `node` (khuyến nghị — chạy kiểm thử runtime cho `web/js/`)
+- `Git`, `make`, `python3` (chạy bộ kiểm thử host)
+- `node` (chạy kiểm thử runtime cho `web/js/`)
 
 **Khởi chạy cục bộ:**
 
@@ -28,113 +31,106 @@ git clone https://github.com/phattvh/GraphTheory_HTTPS.git
 cd GraphTheory_HTTPS
 cp .env.example .env
 make up
+make seed
 ```
 
-Kiểm tra hệ thống đã sẵn sàng:
+**Xác nhận hệ thống sẵn sàng:**
 
 - Giao diện web: `https://localhost` (chấp nhận chứng chỉ tự ký cục bộ của Caddy)
 - API Health: `curl -k https://localhost/api/v1/health`
 - Xem log realtime: `make logs`
+- Xem toàn bộ lệnh hỗ trợ: `make help`
 
 ---
 
 ## 3. Quy trình nhánh Git & Pull Request
 
-Dự án áp dụng mô hình nhánh 3 tầng để bảo vệ bản phát hành ổn định:
+Mọi thay đổi phải thực hiện trên nhánh riêng tách từ bản mới nhất của `main` và chỉ gộp vào `main` qua Pull Request sau khi vượt qua toàn bộ bộ kiểm thử tự động:
 
-| Nhánh            | Vai trò               | Quy tắc                                                             |
-| :--------------- | :-------------------- | :------------------------------------------------------------------ |
-| `main`           | Bản phát hành ổn định | Không push trực tiếp; chỉ nhận code đã kiểm thử qua merge từ `test` |
-| `test`           | Nhánh tích hợp chung  | Nơi gộp và kiểm thử tích hợp toàn hệ thống trước khi đưa lên `main` |
-| `feat/<ten>`     | Tính năng mới         | Tách từ bản mới nhất của `test` (VD: `feat/rbac-dependencies`)      |
-| `fix/<ten>`      | Sửa lỗi               | Tách từ bản mới nhất của `test` (VD: `fix/capslock-x11`)            |
-| `refactor/<ten>` | Tái cấu trúc mã       | Không làm thay đổi hành vi chức năng (VD: `refactor/shared-ui`)     |
-| `docs/<ten>`     | Cập nhật tài liệu     | Chỉ thay đổi tài liệu / hướng dẫn (VD: `docs/oss-standard-polish`)  |
-| `test/<ten>`     | Bổ sung kiểm thử      | Thêm hoặc mở rộng bộ test tự động                                   |
-
-**Quy trình chuẩn cho mỗi thay đổi:**
+| Tiền tố nhánh    | Mục đích                             | Ví dụ                                 |
+| :--------------- | :----------------------------------- | :------------------------------------ |
+| `feat/<ten>`     | Thêm tính năng mới                   | `feat/(10)-exam-graph-api`            |
+| `fix/<ten>`      | Sửa lỗi hoặc gia cố bảo mật          | `fix/calendar-retry-exam-id`          |
+| `test/<ten>`     | Bổ sung hoặc mở rộng kiểm thử tự động | `test/exam-graph-api`                 |
+| `refactor/<ten>` | Tái cấu trúc mã không đổi hành vi    | `refactor/remove-hardcoded-mocks`     |
+| `docs/<ten>`     | Cập nhật tài liệu / hướng dẫn        | `docs/implementation-plan-14-days`    |
 
 ```bash
-# 1. Đồng bộ nhánh test mới nhất trước khi tách nhánh
-git checkout test
-git pull origin test
+# 1. Đồng bộ nhánh gốc mới nhất trước khi tách nhánh
+git checkout main
+git pull --ff-only origin main
 
 # 2. Tạo nhánh làm việc riêng
 git checkout -b feat/<ten-chuc-nang>
 
-# 3. Code + viết test + chạy make test PASS 100% + commit nhỏ gọn
-# 4. Đẩy nhánh lên GitHub và mở Pull Request nhắm vào nhánh test
+# 3. Code + viết test + chạy `make test` PASS 100% + chạy `make clean`
+# 4. Đẩy nhánh và mở Pull Request nhắm vào `main`
 git push -u origin feat/<ten-chuc-nang>
 ```
 
-Sau khi Pull Request được review và merge vào `test`, hãy **xóa nhánh tính năng** (cả cục bộ và trên remote) để giữ kho mã sạch gọn.
+Sau khi Pull Request được merge, xóa nhánh đã dùng ở cả máy cục bộ và remote để giữ kho mã sạch gọn.
 
 ---
 
-## 4. Kiểm thử trước khi commit
+## 4. Cổng kiểm thử bắt buộc (`make test`)
 
-Mọi thay đổi bắt buộc vượt qua **100%** bộ kiểm thử tự động trước khi commit và trước khi mở Pull Request:
+Tiêu chuẩn chất lượng được kiểm chứng bằng tự động hóa, không bằng giả định. Trước khi commit và trước khi mở Pull Request, chạy:
 
 ```bash
 make test
 ```
 
-Lệnh `make test` (xem đủ các lệnh bằng `make help`) lần lượt chạy hai nhóm gồm **25 bộ kiểm thử**:
+Lệnh `make test` chạy toàn bộ **35 bộ kiểm thử** chia thành 2 nhóm trong [Makefile](Makefile):
 
-- **`make test-host` (13 bộ):** Kiểm thử tích hợp qua `https://localhost` (Caddy HTTPS, OWASP headers, API xác thực, CRUD danh mục & đăng ký thi), kiểm thử giao diện & runtime JS (`layout`, `login`, `api_client`, `student_room_ui`, `import_ui`, `graph_ui`, `calendar_ui`, `stats_ui`, SRI CDN) và kiểm thử tính toàn vẹn tài liệu (`tests/docs_test.py`).
-- **`make test-backend` (12 bộ):** Chạy bên trong container `fastapi` để kiểm thử lược đồ 8 bảng PostgreSQL, ORM/CheckConstraints/Pydantic schemas & `transactional_scope`, `seed.py`, thuật toán đồ thị & phân phòng (`graph_builder`, `dsatur`, `welsh_powell`, `room_allocator`, `overflow_allocator`, `verifier`), phân quyền RBAC và bảo mật mật khẩu/JWT/`Settings` (với cờ `-W error`).
+- **`make test-host` (15 bộ):** Kiểm thử Docker/Caddy HTTPS & security headers, API xác thực, CRUD danh mục, giao diện & runtime JS (`layout`, `login`, `api_client`, `student_room_ui`, `import_ui`, `graph_ui`, `schedule_ui`, `calendar_ui`, `stats_ui`, E2E) và kiểm thử tính toàn vẹn tài liệu (`tests/docs_test.py`).
+- **`make test-backend` (20 bộ):** Chạy trong container `fastapi` để kiểm thử lược đồ 8 bảng PostgreSQL, ORM/schemas, `import_service`/`import_api`, `seed.py`, thuật toán đồ thị & phân phòng (`graph_builder`, `dsatur`, `welsh_powell`, `room_allocator`, `overflow_allocator`, `verifier`, `graph_sql`, `scheduler_pipeline`, `shift_time_mapping`, `schedule_persistence`), API lịch thi/đồ thị, RBAC và bảo mật mật khẩu/JWT (`-W error`).
 
-**Quy tắc viết kiểm thử:**
+**Yêu cầu khi thêm hoặc sửa mã:**
 
-- Mỗi chức năng mới phải có file kiểm thử tương ứng đặt tại `tests/<ten_chuc_nang>_test.py`.
-- Đăng ký file test mới vào target phù hợp (`test-host` hoặc `test-backend`) trong [Makefile](Makefile).
-- Kết hợp kiểm thử thủ công trên trình duyệt / API đối với các thay đổi giao diện và luồng người dùng.
-
----
-
-## 5. Quy ước Commit & Tổ chức mã nguồn
-
-### Commit nhỏ gọn & Conventional Commits
-
-- **Atomic Commits:** Hoàn thành một phần việc độc lập thì commit ngay; không gộp nhiều tính năng hoặc bản sửa lỗi không liên quan vào chung một commit.
-- **Tiền tố chuẩn [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):**
-
-| Tiền tố     | Mục đích                               | Ví dụ                                                             |
-| :---------- | :------------------------------------- | :---------------------------------------------------------------- |
-| `feat:`     | Thêm tính năng mới                     | `feat(auth): add get_current_user and require_admin dependencies` |
-| `fix:`      | Sửa lỗi hoặc gia cố bảo mật            | `fix(api): harden DELETE rollback and cap pagination offset`      |
-| `test:`     | Thêm / cập nhật kiểm thử tự động       | `test(docs): add docs_test.py to validate markdown links`         |
-| `refactor:` | Tái cấu trúc mã không đổi hành vi      | `refactor(ui): remove static exam config card`                    |
-| `style:`    | Chỉnh sửa bố cục / định dạng           | `style(ui): center CRUD table headers and code columns`           |
-| `docs:`     | Cập nhật tài liệu                      | `docs: add SaigonOS-style root docs and docs/README.md`           |
-| `chore:`    | Cập nhật cấu hình, `Makefile`, tooling | `chore: add Makefile for Docker Compose and test automation`      |
-
-### Tổ chức mã & Vệ sinh kho lưu trữ
-
-- Giữ đúng cấu trúc phân lớp đã thống nhất trong [docs/09. Project structure.md](docs/09.%20Project%20structure.md) (mỗi nhóm API 1 router trong `backend/routers/`, mỗi trang Admin 1 file JS trong `web/js/admin/`) để hạn chế xung đột Git.
-- Không sửa đổi comment/docstring không liên quan ngoài phạm vi thay đổi.
-- Chạy `make clean` và kiểm tra `git status` trước khi commit; **tuyệt đối không** commit `.env`, `__pycache__/`, `.pytest_cache/`, log hoặc tệp tạm.
+- Mỗi tính năng hoặc bản sửa lỗi mới phải có kiểm thử tự động tại `tests/<ten_chuc_nang>_test.py` và được đăng ký vào [Makefile](Makefile).
+- Kết hợp kiểm thử thủ công đối với luồng giao diện / API thực tế qua `https://localhost`.
+- Các ID tham số hóa trong test (nếu dùng `pytest.mark.parametrize`) dùng ASCII chữ thường nối bằng dấu gạch ngang (VD: `missing-token`, `invalid-id`), không dùng dấu tiếng Việt.
+- Trước khi commit, chạy `make clean` và xác nhận `git status` không chứa `.env`, `__pycache__/`, `.pytest_cache/`, log hoặc tệp tạm.
 
 ---
 
-## 6. Đồng bộ tài liệu & Changelog
+## 5. Quy ước Commit, Changelog & Đồng bộ tài liệu
 
-Khi thêm tính năng, endpoint, trang giao diện hoặc tệp kiểm thử mới, hãy cập nhật đồng bộ:
+### Conventional Commits (1 dòng)
 
-1. **[docs/README.md](docs/README.md):** Thêm liên kết nếu bổ sung tài liệu mới trong `docs/`.
-2. **[docs/08. Implementation plan.md](docs/08.%20Implementation%20plan.md):** Cập nhật trạng thái hạng mục hoàn thành.
-3. **[docs/09. Project structure.md](docs/09.%20Project%20structure.md):** Bổ sung file mới vào cây thư mục chuẩn.
-4. **[Makefile](Makefile):** Đăng ký tệp `tests/*_test.py` mới.
-5. **[CHANGELOG.md](CHANGELOG.md):** Ghi nhận các thay đổi đáng chú ý vào mục **Chưa phát hành**.
+Mỗi commit là một thay đổi nhỏ, tách bạch (atomic) và dùng tiêu đề 1 dòng theo chuẩn [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/):
 
-Chạy lệnh sau để xác nhận toàn bộ liên kết Markdown, chỉ mục tài liệu và `Makefile` đều khớp 100%:
+| Tiền tố     | Mục đích                               | Ví dụ                                                              |
+| :---------- | :------------------------------------- | :----------------------------------------------------------------- |
+| `feat:`     | Thêm tính năng mới                     | `feat(graph-api): add GET /api/v1/exams/{exam_id}/graph endpoint`  |
+| `fix:`      | Sửa lỗi hoặc gia cố bảo mật            | `fix(calendar): preserve selected exam ID before fetch for retry`  |
+| `test:`     | Thêm / cập nhật kiểm thử tự động       | `test(graph-api): add exam_graph_api_test.py for Cytoscape JSON`   |
+| `refactor:` | Tái cấu trúc mã không đổi hành vi      | `refactor(ui): remove hardcoded fallback data from admin views`    |
+| `style:`    | Chỉnh sửa bố cục / định dạng           | `style(calendar): format shift and date column headers cleanly`    |
+| `docs:`     | Cập nhật tài liệu                      | `docs(plan): update implementation plan to 14-day coding schedule` |
+| `chore:`    | Cập nhật cấu hình, `Makefile`, tooling | `chore: pin Docker base images and update Makefile targets`        |
+
+### Changelog & Không lệch tài liệu (Zero-Drift)
+
+- Ghi nhận các thay đổi có tác động đến người dùng (hành vi mới, mặc định, mã lỗi, breaking change) vào mục `## [Chưa phát hành]` trong [CHANGELOG.md](CHANGELOG.md) theo nhóm `Thêm` / `Thay đổi` / `Sửa`; bỏ qua refactor nội bộ thuần túy.
+- Khi thêm tệp, endpoint, trang web hoặc bộ kiểm thử mới, cập nhật đồng bộ:
+  1. [docs/README.md](docs/README.md) (chỉ mục tài liệu)
+  2. [docs/08. Implementation plan.md](docs/08.%20Implementation%20plan.md) (tiến độ thực hiện)
+  3. [docs/09. Project structure.md](docs/09.%20Project%20structure.md) (cây thư mục chuẩn)
+  4. [Makefile](Makefile) (đăng ký `tests/*_test.py`)
+- Xác nhận không có liên kết hỏng hoặc tệp test bị bỏ sót bằng lệnh:
 
 ```bash
 python3 tests/docs_test.py
 ```
 
+### Nguyên tắc tổ chức mã nguồn
+
+- Tuân thủ kiến trúc phân lớp tại [docs/09. Project structure.md](docs/09.%20Project%20structure.md) (mỗi nhóm API một router trong `backend/routers/`, mỗi trang Admin một file JS trong `web/js/admin/`).
+- Giữ nguyên comment/docstring không liên quan ngoài phạm vi thay đổi.
+
 ---
 
-## 7. Giấy phép của phần đóng góp
+## 6. Giấy phép đóng góp
 
-Mọi đóng góp gửi vào **GraphTheory_HTTPS** được phát hành theo giấy phép **[Apache-2.0](LICENSE)**, thống nhất với phần còn lại của dự án.
+Bằng việc gửi Pull Request vào **GraphTheory_HTTPS**, bạn đồng ý rằng phần mã nguồn và tài liệu đóng góp được phát hành theo giấy phép **[Apache-2.0](LICENSE)** của dự án.

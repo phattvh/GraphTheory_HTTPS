@@ -65,7 +65,17 @@
       font-size: 0.78rem;
       font-weight: 700;
       color: var(--cal-ink-strong);
+      text-align: center;
+      vertical-align: middle;
       transition: background-color 150ms ease, color 150ms ease;
+    }
+    #admin-fullcalendar .fc-col-header-cell-cushion {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      width: 100%;
     }
     #admin-fullcalendar .fc-col-header-cell.is-empty-day-col {
       background-color: var(--cal-surface-subtle);
@@ -78,19 +88,43 @@
     #admin-fullcalendar tr.is-empty-week-row .fc-daygrid-day-frame {
       min-height: 44px !important;
     }
-    #admin-fullcalendar .fc-timegrid-slot-label,
+    #admin-fullcalendar .fc-timegrid-axis,
+    #admin-fullcalendar .fc-timegrid-slot-label {
+      width: 104px !important;
+      min-width: 104px !important;
+      vertical-align: middle !important;
+      text-align: center !important;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--cal-ink-body);
+      font-variant-numeric: tabular-nums;
+    }
     #admin-fullcalendar .fc-daygrid-day-number {
       font-size: 0.74rem;
       font-weight: 600;
       color: var(--cal-ink-body);
       font-variant-numeric: tabular-nums;
     }
+    #admin-fullcalendar .fc-timegrid-slot-label-frame {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      text-align: center !important;
+      width: 100%;
+      height: 100%;
+    }
     #admin-fullcalendar .fc-timegrid-axis-cushion,
     #admin-fullcalendar .fc-timegrid-slot-label-cushion {
       white-space: nowrap;
-      padding: 8px 12px;
+      text-align: center !important;
+      padding: 8px 8px;
       font-weight: 700;
       color: var(--cal-ink-strong);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.35;
     }
     #admin-fullcalendar.is-shift-axis .fc-timegrid-slot {
       height: var(--https-shift-row-height, 9rem);
@@ -265,21 +299,11 @@
               type="search"
               id="calendar-search-input"
               oninput="filterCalendarEvents()"
-              placeholder="Tìm mã môn, tên môn, phòng thi, ca thi (VD: IT001, A101, Ca 1)..."
+              placeholder="Tìm mã môn, tên môn, phòng thi hoặc ca thi…"
               aria-label="Tìm kiếm môn học, phòng thi hoặc ca thi"
               class="w-full pl-9 pr-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200/60 focus:bg-white text-slate-800 border border-transparent focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1 transition"
             />
             <datalist id="calendar-search-suggestions" class="hidden">
-              <option value="IT001">IT001 - Lý thuyết Đồ thị</option>
-              <option value="IT002">IT002 - Cấu trúc Dữ liệu &amp; Giải thuật</option>
-              <option value="IT003">IT003 - Hệ Quản trị CSDL PostgreSQL</option>
-              <option value="IT004">IT004 - Lập trình Web</option>
-              <option value="IT005">IT005 - An toàn &amp; Bảo mật Thông tin</option>
-              <option value="IT006">IT006 - Trí tuệ Nhân tạo</option>
-              <option value="IT008">IT008 - Toán Rời rạc &amp; Tổ hợp</option>
-              <option value="A101">Phòng thi A101</option>
-              <option value="A102">Phòng thi A102</option>
-              <option value="B201">Phòng thi B201</option>
               <option value="Ca 1">Ca 1: 7h30 - 9h00</option>
               <option value="Ca 2">Ca 2: 9h30 - 11h00</option>
               <option value="Ca 3">Ca 3: 13h30 - 15h00</option>
@@ -287,8 +311,21 @@
             </datalist>
           </div>
 
-          <!-- Cụm chọn Năm học / Học kỳ / Tuần & Chế độ xem Tuần / Tháng bên phải -->
+          <!-- Cụm chọn Kỳ thi / Năm học / Học kỳ / Tuần / Ngày / Tháng & Chế độ xem Tuần / Ngày / Tháng bên phải -->
           <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Ô chọn Kỳ thi nạp động từ GET /api/v1/ky-thi -->
+            <div class="https-outlined-select-group">
+              <label for="calendar-select-exam" class="https-outlined-select-label">Kỳ thi</label>
+              <select id="calendar-select-exam" onchange="handleExamSelectionChange()"
+                aria-label="Chọn kỳ thi"
+                class="https-outlined-select min-w-[180px] max-w-[260px]">
+                <option value="">Đang tải kỳ thi…</option>
+              </select>
+              <svg class="https-outlined-select-arrow" viewBox="0 0 10 6" fill="currentColor" aria-hidden="true">
+                <path d="M0 0.5L5 5.5L10 0.5H0Z" />
+              </svg>
+            </div>
+
             <!-- Ô chọn Năm học -->
             <div class="https-outlined-select-group">
               <label for="calendar-select-year" class="https-outlined-select-label">Năm học</label>
@@ -319,7 +356,7 @@
               </svg>
             </div>
 
-            <!-- Ô chọn Tuần (Hiện khi ở chế độ xem Tuần, ẩn khi ở chế độ xem Tháng) -->
+            <!-- Ô chọn Tuần (Hiện khi ở chế độ xem Tuần) -->
             <div id="calendar-week-select-group" class="https-outlined-select-group">
               <label for="calendar-select-week" class="https-outlined-select-label">Tuần</label>
               <select id="calendar-select-week" onchange="handleAcademicPeriodChange('week')"
@@ -335,7 +372,20 @@
               </svg>
             </div>
 
-            <!-- Ô chọn Tháng (Ẩn khi ở chế độ xem Tuần, hiện ra giống ô Tuần khi bấm sang chế độ xem Tháng) -->
+            <!-- Ô chọn Ngày (Hiện khi ở chế độ xem Ngày) -->
+            <div id="calendar-day-select-group" class="https-outlined-select-group hidden">
+              <label for="calendar-select-day" class="https-outlined-select-label">Ngày</label>
+              <select id="calendar-select-day" onchange="handleAcademicPeriodChange('day')"
+                aria-label="Chọn ngày thi"
+                class="https-outlined-select min-w-[172px] tabular-nums">
+                <option value="2026-12-15" selected>Thứ 3, 15/12/2026</option>
+              </select>
+              <svg class="https-outlined-select-arrow" viewBox="0 0 10 6" fill="currentColor" aria-hidden="true">
+                <path d="M0 0.5L5 5.5L10 0.5H0Z" />
+              </svg>
+            </div>
+
+            <!-- Ô chọn Tháng (Hiện khi ở chế độ xem Tháng) -->
             <div id="calendar-month-select-group" class="https-outlined-select-group hidden">
               <label for="calendar-select-month" class="https-outlined-select-label">Tháng</label>
               <select id="calendar-select-month" onchange="handleAcademicPeriodChange('month')"
@@ -354,40 +404,113 @@
 
             <span class="h-4 w-[1px] bg-slate-200 mx-0.5" aria-hidden="true"></span>
 
-            <!-- Chuyển chế độ xem Tuần (timeGridWeek) & Tháng (dayGridMonth) -->
-            <button type="button" id="btn-view-week" data-calendar-view="timeGridWeek"
-              aria-pressed="true" onclick="switchCalendarView('timeGridWeek')"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white active:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 transition cursor-pointer">
-              Tuần
-            </button>
+            <!-- Chuyển chế độ xem Tuần (timeGridWeek), Ngày (timeGridDay) & Tháng (dayGridMonth) -->
+            <div class="inline-flex items-center gap-1.5" role="group" aria-label="Chế độ xem lịch">
+              <span class="text-xs font-semibold text-slate-600 mr-0.5">Chế độ xem:</span>
+              <button type="button" id="btn-view-week" data-calendar-view="timeGridWeek"
+                aria-pressed="true" onclick="switchCalendarView('timeGridWeek')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white active:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 transition cursor-pointer">
+                Tuần
+              </button>
 
-            <button type="button" id="btn-view-month" data-calendar-view="dayGridMonth"
-              aria-pressed="false" onclick="switchCalendarView('dayGridMonth')"
-              class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:text-slate-900 active:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 transition cursor-pointer">
-              Tháng
-            </button>
+              <button type="button" id="btn-view-day" data-calendar-view="timeGridDay"
+                aria-pressed="false" onclick="switchCalendarView('timeGridDay')"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:text-slate-900 active:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 transition cursor-pointer">
+                Ngày
+              </button>
+
+              <button type="button" id="btn-view-month" data-calendar-view="dayGridMonth"
+                aria-pressed="false" onclick="switchCalendarView('dayGridMonth')"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:text-slate-900 active:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 transition cursor-pointer">
+                Tháng
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- Khung chính hiển thị thuần FullCalendar (Tuần / Tháng) -->
-        <div id="admin-fullcalendar-shell" class="bg-white p-6 rounded-xl border border-slate-200 space-y-5">
-          <!-- Tiêu đề động đồng bộ với chế độ xem FullCalendar -->
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
-            <div class="flex flex-wrap items-center gap-3">
-              <span id="calendar-view-badge" class="px-2.5 py-1 rounded-md text-xs font-bold bg-blue-50 text-blue-800">
-                Chế độ xem: Tuần
-              </span>
-              <h2 id="calendar-current-range" class="font-bold text-slate-900 tabular-nums">
-                Tuần thi: Thứ Hai 15/12/2026 - Thứ Bảy 20/12/2026
-              </h2>
-            </div>
+        <!-- Khung chính hiển thị thuần FullCalendar (Tuần / Ngày / Tháng) -->
+        <div id="admin-fullcalendar-shell" class="bg-white p-6 rounded-xl border border-slate-200 space-y-4">
+          <!-- Trạng thái đang tải dữ liệu lịch thi -->
+          <div id="calendar-loading-banner" role="status" aria-live="polite"
+            class="hidden flex items-center gap-2.5 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-xs font-medium text-blue-900 no-print">
+            <svg class="w-4 h-4 animate-spin text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+              <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4z"></path>
+            </svg>
+            <span id="calendar-loading-text">Đang tải lịch thi toàn trường từ máy chủ…</span>
           </div>
+
+          <!-- Trạng thái lỗi API / mạng kèm nút Thử lại -->
+          <div id="calendar-error-banner" role="alert"
+            class="hidden flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-900 no-print">
+            <span id="calendar-error-message">Không thể tải dữ liệu lịch thi. Vui lòng thử lại.</span>
+            <button type="button" id="btn-retry-calendar" onclick="retryLoadCalendarSchedule()"
+              class="px-3 py-1 rounded-md text-xs font-semibold bg-red-600 text-white hover:bg-red-700 active:bg-red-800 transition cursor-pointer">
+              Thử lại
+            </button>
+          </div>
+
+          <p id="calendar-empty-notice" class="hidden rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-600">
+            Chưa có lịch thi được lưu cho kỳ thi hiện tại. Hãy chạy xếp lịch tự động để hiển thị các ca thi lên bảng lịch.
+          </p>
 
           <!-- Container mount trực tiếp của thư viện FullCalendar.js -->
           <div id="admin-fullcalendar" class="is-shift-axis w-full" aria-label="Lịch thi toàn trường FullCalendar"></div>
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Modal xem chi tiết ca thi & phân bổ phòng thi (UC10) -->
+  <div id="calendar-event-modal" role="dialog" aria-modal="true" aria-labelledby="calendar-modal-title"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl overflow-hidden">
+      <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200 bg-slate-50/70">
+        <div class="space-y-1">
+          <span id="calendar-modal-shift-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-900">Ca 1</span>
+          <h2 id="calendar-modal-title" class="text-base font-bold text-slate-900">Chi tiết ca thi</h2>
+        </div>
+        <button type="button" id="btn-close-event-modal" onclick="closeCalendarEventModal()"
+          aria-label="Đóng chi tiết ca thi"
+          class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs text-slate-700">
+        <dl class="grid grid-cols-2 gap-3">
+          <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+            <dt class="text-[11px] font-semibold text-slate-500">Ngày thi</dt>
+            <dd id="calendar-modal-date" class="mt-0.5 font-bold text-slate-900 tabular-nums">--</dd>
+          </div>
+          <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+            <dt class="text-[11px] font-semibold text-slate-500">Khung giờ &amp; Thời lượng</dt>
+            <dd id="calendar-modal-time" class="mt-0.5 font-bold text-slate-900 tabular-nums">--</dd>
+          </div>
+          <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+            <dt class="text-[11px] font-semibold text-slate-500">Tổng thí sinh</dt>
+            <dd id="calendar-modal-students" class="mt-0.5 font-bold text-slate-900 tabular-nums">--</dd>
+          </div>
+          <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+            <dt class="text-[11px] font-semibold text-slate-500">Thuật toán xếp lịch</dt>
+            <dd id="calendar-modal-algorithm" class="mt-0.5 font-bold text-slate-900">--</dd>
+          </div>
+        </dl>
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-semibold text-slate-500">Phân bổ phòng thi</div>
+          <ul id="calendar-modal-rooms" class="space-y-1.5"></ul>
+        </div>
+        <p id="calendar-modal-note" class="hidden rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-amber-900"></p>
+      </div>
+      <div class="flex justify-end px-5 py-3 border-t border-slate-200 bg-slate-50/50">
+        <button type="button" onclick="closeCalendarEventModal()"
+          class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer">
+          Đóng
+        </button>
+      </div>
+    </div>
   </div>
 
   <script src="/js/core/auth.js"></script>

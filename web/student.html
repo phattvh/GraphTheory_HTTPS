@@ -16,6 +16,20 @@
     h1, h2, h3 {
       text-wrap: balance;
     }
+    #student-header h1 {
+      font-size: 1.375rem;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+    }
+    #student-main-content h2 {
+      font-size: 1.05rem;
+      line-height: 1.4;
+      letter-spacing: -0.01em;
+    }
+    #student-main-content h3 {
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
     button {
       white-space: nowrap;
     }
@@ -56,16 +70,21 @@
 
     <div class="flex items-center gap-3 flex-wrap">
       <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">
-        <span>JWT Role: sinh_vien</span>
+        <span id="student-role-badge">Sinh viên (sinh_vien)</span>
         <span class="h-3 w-px bg-slate-600" aria-hidden="true"></span>
-        <span>MSSV: 22110399 (Chống IDOR)</span>
+        <span id="student-mssv-badge">MSSV: --</span>
       </span>
-      <span class="text-sm font-semibold text-slate-800" id="student-user-display">
-        Bùi Thiên Phúc (22110399)
+      <span class="text-sm font-semibold text-slate-800 truncate max-w-[220px]" id="student-user-display">
+        Đang xác thực tài khoản...
       </span>
-      <button type="button" onclick="handleLogout()"
-        class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-slate-800 whitespace-nowrap transition">
-        Đăng xuất
+      <button type="button" id="btn-student-logout" onclick="handleLogout()"
+        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-red-50 hover:text-red-700 hover:border-red-200 active:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-slate-800 whitespace-nowrap transition">
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" x2="9" y1="12" y2="12"></line>
+        </svg>
+        <span>Đăng xuất</span>
       </button>
     </div>
   </header>
@@ -77,131 +96,42 @@
     <div class="bg-white px-6 py-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
       <div class="space-y-1">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="text-sm font-bold text-slate-900">Lịch thi học kỳ 1 (Năm học 2026 - 2027)</h2>
-          <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 text-xs font-semibold">Đã đăng ký: 4 học phần</span>
+          <h2 id="student-exam-period-heading" class="text-sm font-bold text-slate-900">Lịch thi cá nhân</h2>
+          <span id="student-registered-count-badge" class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">Chưa công bố lịch thi</span>
         </div>
-        <p class="text-xs text-slate-600">Cam kết từ thuật toán DSatur: 0% trùng ca thi, các môn đã được phân vào 4 ca riêng biệt.</p>
+        <p id="student-schedule-summary" class="text-xs text-slate-600">Lịch thi cá nhân sẽ tự động hiển thị tại đây ngay khi Phòng Đào tạo công bố kỳ thi.</p>
       </div>
       <div class="flex items-center gap-2.5 no-print">
-        <button type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-slate-200/70 hover:bg-slate-200 active:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-slate-800 whitespace-nowrap transition">
+        <button id="btn-export-student-schedule" type="button" disabled class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-slate-200/70 hover:bg-slate-200 active:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-slate-800 whitespace-nowrap transition-colors">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
           <span>Tải lịch thi CSV / Excel (UTF-8 BOM)</span>
         </button>
-        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 active:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-white whitespace-nowrap transition">
+        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 active:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-white whitespace-nowrap transition-colors">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"></path><rect x="6" y="14" width="12" height="8" rx="1"></rect></svg>
           <span>In phiếu dự thi / Lưu PDF</span>
         </button>
       </div>
     </div>
 
-    <!-- Bố cục 2 cột: Danh sách 4 môn thi cá nhân (Trái) + Lịch Tuần (Phải) -->
+    <!-- Bố cục 2 cột: Danh sách môn thi cá nhân (Trái) + Lịch Tuần (Phải) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
 
-      <!-- Cột trái (5/12): Danh sách phẳng 4 môn thi cá nhân (không lồng card) -->
+      <!-- Cột trái (5/12): Danh sách phẳng các môn thi cá nhân (không lồng card) -->
       <section class="lg:col-span-5 bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col">
-        <h3 class="text-sm font-bold text-slate-900 pb-3 border-b border-slate-200">Danh sách môn thi cá nhân (MSSV 22110399)</h3>
+        <h3 id="student-exam-list-heading" class="text-sm font-bold text-slate-900 pb-3 border-b border-slate-200">Danh sách môn thi cá nhân</h3>
 
-        <ul class="divide-y divide-slate-200 flex-1">
-          <li class="py-3.5 text-xs space-y-1.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">Ca 1</span>
-              <span class="text-slate-600 font-medium">Thứ Hai 15/12/2026 (07:30 - 09:00)</span>
-            </div>
-            <div class="font-bold text-slate-900 text-sm">IT002 - Cấu trúc Dữ liệu &amp; Giải thuật</div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700">
-              <span>Phòng thi: <strong class="font-semibold text-slate-900">A101</strong></span>
-              <span>Thời lượng: 90 phút</span>
-              <span>Ghế: 14</span>
-            </div>
-          </li>
-
-          <li class="py-3.5 text-xs space-y-1.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center px-2 py-0.5 rounded bg-emerald-50 text-slate-600 font-semibold">Ca 2</span>
-              <span class="text-slate-600 font-medium">Thứ Hai 15/12/2026 (09:30 - 11:00)</span>
-            </div>
-            <div class="font-bold text-slate-900 text-sm">IT001 - Lý thuyết Đồ thị (Graph Theory)</div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700">
-              <span>Phòng thi: <strong class="font-semibold text-slate-900">A102</strong></span>
-              <span>Thời lượng: 90 phút</span>
-              <span>Ghế: 08</span>
-            </div>
-          </li>
-
-          <li class="py-3.5 text-xs space-y-1.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center px-2 py-0.5 rounded bg-amber-50 text-slate-600 font-semibold">Ca 3</span>
-              <span class="text-slate-600 font-medium">Thứ Hai 15/12/2026 (13:30 - 15:00)</span>
-            </div>
-            <div class="font-bold text-slate-900 text-sm">IT008 - Toán Rời rạc &amp; Tổ hợp</div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700">
-              <span>Phòng thi: <strong class="font-semibold text-slate-900">A101</strong></span>
-              <span>Thời lượng: 90 phút</span>
-              <span>Ghế: 22</span>
-            </div>
-          </li>
-
-          <li class="pt-3.5 text-xs space-y-1.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-200/80 text-slate-600 font-semibold">Ca 4</span>
-              <span class="text-slate-600 font-medium">Thứ Hai 15/12/2026 (15:30 - 17:00)</span>
-            </div>
-            <div class="font-bold text-slate-900 text-sm">IT003 - Hệ Quản trị CSDL PostgreSQL</div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700">
-              <span>Phòng thi: <strong class="font-semibold text-slate-900">B201</strong></span>
-              <span>Thời lượng: 90 phút</span>
-              <span>Ghế: 05</span>
-            </div>
+        <ul id="student-exam-list" class="divide-y divide-slate-200 flex-1">
+          <li id="student-exam-empty-item" class="py-8 text-xs text-slate-600 leading-relaxed">
+            Chưa có môn thi nào được công bố cho tài khoản sinh viên này. Vui lòng quay lại kiểm tra sau khi kỳ thi chuyển sang trạng thái công bố.
           </li>
         </ul>
       </section>
 
-      <!-- Cột phải (7/12): Lịch Tuần Cá nhân trực tiếp trong #student-fullcalendar-shell (không lồng 3 tầng card) -->
+      <!-- Cột phải (7/12): Lịch Tuần Cá nhân trực tiếp trong #student-fullcalendar-shell -->
       <section id="student-fullcalendar-shell" class="lg:col-span-7 bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col">
-        <h3 class="text-sm font-bold text-slate-900 mb-4">Lịch tuần cá nhân (Tháng 12/2026)</h3>
-        <div class="flex-1 w-full grid grid-cols-5 border border-slate-200 bg-white rounded-lg overflow-hidden text-xs">
-          <!-- Hàng tiêu đề -->
-          <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
-          <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
-          <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
-          <div class="h-10 border-b border-r border-slate-200 bg-slate-50"></div>
-          <div class="h-10 border-b border-slate-200 bg-slate-50"></div>
-
-          <!-- Ca 1 -->
-          <div class="h-24 border-b border-r border-slate-200"></div>
-          <div class="h-24 border-b border-r border-slate-200 p-1.5">
-            <div class="w-full h-full rounded-md bg-blue-100 border-2 border-blue-500"></div>
-          </div>
-          <div class="h-24 border-b border-r border-slate-200"></div>
-          <div class="h-24 border-b border-r border-slate-200"></div>
-          <div class="h-24 border-b border-slate-200"></div>
-
-          <!-- Ca 2 -->
-          <div class="h-24 border-b border-r border-slate-200"></div>
-          <div class="h-24 border-b border-r border-slate-200 p-1.5">
-            <div class="w-full h-full rounded-md bg-emerald-100 border-2 border-emerald-500"></div>
-          </div>
-          <div class="h-24 border-b border-r border-slate-200"></div>
-          <div class="h-24 border-b border-r border-slate-200"></div>
-          <div class="h-24 border-b border-slate-200"></div>
-
-          <!-- Ca 3 -->
-          <div class="h-24 border-b border-r border-slate-200"></div>
-          <div class="h-24 border-b border-r border-slate-200 p-1.5">
-            <div class="w-full h-full rounded-md bg-amber-100 border-2 border-amber-500"></div>
-          </div>
-          <div class="h-24 border-b border-r border-slate-200"></div>
-          <div class="h-24 border-b border-r border-slate-200"></div>
-          <div class="h-24 border-b border-slate-200"></div>
-
-          <!-- Ca 4 -->
-          <div class="h-24 border-r border-slate-200"></div>
-          <div class="h-24 border-r border-slate-200 p-1.5">
-            <div class="w-full h-full rounded-md bg-purple-100 border-2 border-purple-500"></div>
-          </div>
-          <div class="h-24 border-r border-slate-200"></div>
-          <div class="h-24 border-r border-slate-200"></div>
-          <div class="h-24"></div>
+        <h3 class="text-sm font-bold text-slate-900 pb-3 border-b border-slate-200">Lịch tuần cá nhân</h3>
+        <div id="student-calendar-mount" class="flex-1 flex items-center justify-center py-12 text-xs text-slate-600 text-center">
+          Bảng lịch tuần cá nhân sẽ hiển thị các ca thi tương ứng ngay khi có dữ liệu lịch thi được công bố.
         </div>
       </section>
 

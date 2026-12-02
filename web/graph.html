@@ -30,6 +30,10 @@
       display: none !important;
       -webkit-appearance: none;
     }
+    #graph-inspector-panel.is-dragging {
+      box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+      cursor: grabbing;
+    }
     button:disabled, select:disabled, input:disabled {
       opacity: 0.6;
       cursor: not-allowed;
@@ -46,7 +50,7 @@
       <!-- MÀN HÌNH 03: ĐỒ THỊ XUNG ĐỘT & XẾP LỊCH DSATUR (UC08, UC09) -->
       <section id="tab-graph" class="admin-tab-section flex-1 space-y-5">
 
-        <!-- Thanh tiêu đề & Bộ lọc 2 cấp Năm học -> Kỳ thi đồng bộ với trang Thống kê -->
+        <!-- Thanh tiêu đề & Cụm tìm kiếm | Năm học - Kỳ thi | Xếp lịch tự động -->
         <header class="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-slate-200">
           <div>
             <h1 id="graph-page-heading" class="text-lg font-bold text-slate-900">
@@ -54,7 +58,25 @@
             </h1>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3 no-print">
+          <div class="flex flex-wrap items-center justify-end gap-3 no-print">
+            <!-- Tìm kiếm & định vị nhanh đỉnh môn học (bên trái ô Năm học) -->
+            <div class="relative w-64 sm:w-72">
+              <svg class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input
+                id="graph-node-search"
+                type="search"
+                oninput="searchGraphNode(this.value)"
+                placeholder="Tìm mã môn (VD: IT002,...)"
+                aria-label="Tìm kiếm và định vị môn học trên đồ thị"
+                class="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 focus:bg-white text-slate-800 border border-slate-300 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1 transition"
+              />
+            </div>
+
+            <span class="hidden sm:inline-block h-5 w-px bg-slate-200" aria-hidden="true"></span>
+
             <div class="flex items-center gap-2">
               <label for="graph-year-select" class="text-xs font-semibold text-slate-600">Năm học:</label>
               <select
@@ -63,8 +85,7 @@
                 onchange="handleGraphYearChange()"
                 class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <option value="2026 - 2027" selected>2026 - 2027</option>
-                <option value="2025 - 2026">2025 - 2026</option>
+                <option value="">Đang tải năm học…</option>
               </select>
             </div>
 
@@ -76,56 +97,13 @@
                 onchange="handleGraphExamChange()"
                 class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <option value="KTHK1_2026" selected>KTHK1_2026 - Thi cuối kỳ HK1</option>
+                <option value="">Đang tải kỳ thi…</option>
               </select>
             </div>
-          </div>
-        </header>
 
-        <!-- Thanh công cụ Thuật toán, Nút chạy Xếp lịch & Tìm kiếm nhanh căn lề phải -->
-        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-sm no-print">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <!-- Chuyển đổi thuật toán DSatur / Welsh-Powell -->
-            <div class="inline-flex items-center gap-1.5" role="group" aria-label="Chọn thuật toán tô màu">
-              <button
-                id="btn-algo-dsatur"
-                type="button"
-                aria-pressed="true"
-                onclick="selectGraphAlgorithm('DSATUR')"
-                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white active:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 transition cursor-pointer"
-              >
-                DSatur
-              </button>
-              <button
-                id="btn-algo-welsh-powell"
-                type="button"
-                aria-pressed="false"
-                onclick="selectGraphAlgorithm('WELSH_POWELL')"
-                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 transition cursor-pointer"
-              >
-                Welsh-Powell
-              </button>
-            </div>
-          </div>
+            <span class="hidden sm:inline-block h-5 w-px bg-slate-200" aria-hidden="true"></span>
 
-          <div class="flex flex-wrap items-center justify-end gap-2.5 ml-auto">
-            <!-- Tìm kiếm & định vị nhanh đỉnh môn học -->
-            <div class="relative w-72">
-              <svg class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8"></circle>
-                <path d="m21 21-4.3-4.3"></path>
-              </svg>
-              <input
-                id="graph-node-search"
-                type="search"
-                oninput="searchGraphNode(this.value)"
-                placeholder="Tìm mã môn (VD: IT002,...)"
-                aria-label="Tìm kiếm và định vị môn học trên đồ thị"
-                class="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs font-medium bg-slate-50 hover:bg-slate-100 focus:bg-white text-slate-800 border border-slate-200 focus:border-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-1 transition"
-              />
-            </div>
-
-            <!-- Nút mở modal chọn thuật toán & chạy xếp lịch tự động -->
+            <!-- Nút mở modal chọn thuật toán & chạy xếp lịch tự động (bên phải ô Kỳ thi) -->
             <button
               id="btn-run-schedule"
               type="button"
@@ -138,123 +116,134 @@
               <span>Xếp lịch thi tự động</span>
             </button>
           </div>
-        </div>
+        </header>
 
-        <!-- Bố cục chính 2 cột: Canvas Đồ thị (8 cột) + Inspector & Verifier (4 cột) -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-          <!-- CỘT TRÁI: Khung hiển thị Đồ thị Cytoscape.js -->
-          <div id="cytoscape-container-shell" class="lg:col-span-8 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-            <!-- Tiêu đề khung đồ thị & Thanh trạng thái mô phỏng / xếp lịch -->
-            <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
-              <h2 class="text-sm font-bold text-slate-900">
-                Đồ thị xung đột môn thi
-              </h2>
-              <span id="graph-status-banner" class="text-xs font-medium text-slate-500" aria-live="polite"></span>
-            </div>
-
-            <!-- Vùng Canvas tương tác Cytoscape.js + Nút Zoom nổi -->
-            <div class="relative bg-slate-50/70">
-              <div id="cy" class="w-full h-[500px]"></div>
-
-              <svg id="cy-fallback-svg" role="img" aria-label="Sơ đồ minh họa đồ thị xung đột môn thi" class="absolute inset-4 w-[calc(100%-2rem)] h-[calc(100%-2rem)] pointer-events-none" viewBox="0 0 720 460" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <line x1="360" y1="220" x2="200" y2="110" stroke="#94A3B8" stroke-width="3"/>
-                <line x1="360" y1="220" x2="520" y2="110" stroke="#94A3B8" stroke-width="2.5"/>
-                <line x1="360" y1="220" x2="180" y2="340" stroke="#94A3B8" stroke-width="2"/>
-                <line x1="360" y1="220" x2="540" y2="340" stroke="#94A3B8" stroke-width="3"/>
-                <line x1="200" y1="110" x2="520" y2="110" stroke="#CBD5E1" stroke-width="2"/>
-                <line x1="200" y1="110" x2="180" y2="340" stroke="#CBD5E1" stroke-width="2"/>
-                <line x1="520" y1="110" x2="540" y2="340" stroke="#CBD5E1" stroke-width="2"/>
-                <line x1="180" y1="340" x2="360" y2="410" stroke="#CBD5E1" stroke-width="2"/>
-                <line x1="540" y1="340" x2="360" y2="410" stroke="#CBD5E1" stroke-width="2"/>
-                <line x1="200" y1="110" x2="90" y2="220" stroke="#CBD5E1" stroke-width="1.5"/>
-                <line x1="520" y1="110" x2="630" y2="220" stroke="#CBD5E1" stroke-width="1.5"/>
-                <circle cx="360" cy="220" r="40" fill="#2563EB" stroke="#1E3A8A" stroke-width="4"/>
-                <text x="360" y="224" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="bold">IT002</text>
-                <circle cx="200" cy="110" r="33" fill="#10B981" stroke="#065F46" stroke-width="2"/>
-                <text x="200" y="114" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">IT001</text>
-                <circle cx="520" cy="110" r="33" fill="#F59E0B" stroke="#92400E" stroke-width="2"/>
-                <text x="520" y="114" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">IT008</text>
-                <circle cx="180" cy="340" r="31" fill="#8B5CF6" stroke="#5B21B6" stroke-width="2"/>
-                <text x="180" y="344" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">IT003</text>
-                <circle cx="540" cy="340" r="33" fill="#10B981" stroke="#065F46" stroke-width="2"/>
-                <text x="540" y="344" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">IT006</text>
-                <circle cx="360" cy="410" r="28" fill="#F59E0B" stroke="#92400E" stroke-width="2"/>
-                <text x="360" y="414" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">IT004</text>
-                <circle cx="90" cy="220" r="27" fill="#2563EB" stroke="#1E3A8A" stroke-width="2"/>
-                <text x="90" y="224" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="bold">IT005</text>
-                <circle cx="630" cy="220" r="27" fill="#8B5CF6" stroke="#5B21B6" stroke-width="2"/>
-                <text x="630" y="224" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="bold">IT007</text>
-              </svg>
-
-              <!-- Nút xóa trạng thái Focus/Lọc nổi góc dưới trái -->
-              <button
-                id="btn-graph-clear-focus"
-                type="button"
-                onclick="clearGraphHighlight()"
-                class="hidden absolute bottom-3 left-3 z-10 px-3 py-1.5 rounded-lg bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-sm text-xs font-semibold transition cursor-pointer"
-              >
-                Hiển thị toàn bộ đồ thị
-              </button>
-
-              <!-- Cụm điều khiển Zoom nổi góc dưới phải -->
-              <nav aria-label="Điều khiển thu phóng đồ thị" class="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1 no-print">
-                <button
-                  id="btn-graph-zoom-out"
-                  type="button"
-                  onclick="zoomOutGraph()"
-                  title="Thu nhỏ"
-                  aria-label="Thu nhỏ đồ thị"
-                  class="w-7 h-7 rounded-md text-xs font-bold bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer"
-                >
-                  −
-                </button>
-                <button
-                  id="btn-graph-zoom-in"
-                  type="button"
-                  onclick="zoomInGraph()"
-                  title="Phóng to"
-                  aria-label="Phóng to đồ thị"
-                  class="w-7 h-7 rounded-md text-xs font-bold bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer"
-                >
-                  +
-                </button>
-                <button
-                  id="btn-graph-fit"
-                  type="button"
-                  onclick="resetGraphView()"
-                  title="Căn vừa khung hình"
-                  class="px-2.5 h-7 rounded-md text-xs font-medium bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer"
-                >
-                  Mặc định
-                </button>
-                <span id="graph-zoom-label" class="h-7 px-2 rounded-md bg-white/95 border border-slate-200 inline-flex items-center text-[11px] font-mono font-semibold text-slate-600 tabular-nums">100%</span>
-              </nav>
-            </div>
-
-            <!-- Thanh chú giải tương tác theo Ca thi (Click để lọc & kiểm chứng 0 cạnh cùng màu) -->
-            <div id="graph-legend" class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-slate-200 bg-white text-xs">
-              <div id="graph-legend-buttons" class="flex flex-wrap items-center gap-2"></div>
-            </div>
+        <!-- Khung hiển thị Đồ thị Cytoscape.js toàn màn hình kèm bảng Chi tiết kéo thả 4 góc bên trong -->
+        <div id="cytoscape-container-shell" class="w-full flex-1 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <!-- Tiêu đề khung đồ thị -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200">
+            <h2 class="text-sm font-bold text-slate-900">
+              Đồ thị xung đột môn thi
+            </h2>
+            <span id="graph-status-banner" class="text-xs font-medium text-slate-500" aria-live="polite"></span>
           </div>
 
-          <!-- CỘT PHẢI: Node/Edge Inspector + Schedule Verifier -->
-          <div class="lg:col-span-4 space-y-5">
-            <!-- Card Chi tiết Đỉnh / Cạnh đang chọn -->
-            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
-              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                <h2 id="graph-inspector-heading" class="text-sm font-bold text-slate-900">
-                  Cấu trúc Dữ liệu &amp; Giải thuật
-                </h2>
-                <span id="graph-inspector-badge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
-                  Mã học phần: IT002 (Ca 1)
-                </span>
+          <!-- Vùng Canvas tương tác Cytoscape.js toàn màn hình + Inspector kéo thả 4 góc + Nút Zoom góc dưới phải -->
+          <div id="graph-canvas-stage" class="relative flex-1 bg-slate-50/70 min-h-[580px]">
+            <div id="cy" class="w-full h-[calc(100vh-220px)] min-h-[580px]"></div>
+
+            <svg id="cy-fallback-svg" role="img" aria-label="Sơ đồ minh họa đồ thị xung đột môn thi" class="absolute inset-4 w-[calc(100%-2rem)] h-[calc(100%-2rem)] pointer-events-none" viewBox="0 0 720 460" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <line x1="360" y1="220" x2="200" y2="110" stroke="#94A3B8" stroke-width="3"/>
+              <line x1="360" y1="220" x2="520" y2="110" stroke="#94A3B8" stroke-width="2.5"/>
+              <line x1="360" y1="220" x2="180" y2="340" stroke="#94A3B8" stroke-width="2"/>
+              <line x1="360" y1="220" x2="540" y2="340" stroke="#94A3B8" stroke-width="3"/>
+              <line x1="200" y1="110" x2="520" y2="110" stroke="#CBD5E1" stroke-width="2"/>
+              <line x1="200" y1="110" x2="180" y2="340" stroke="#CBD5E1" stroke-width="2"/>
+              <line x1="520" y1="110" x2="540" y2="340" stroke="#CBD5E1" stroke-width="2"/>
+              <line x1="180" y1="340" x2="360" y2="410" stroke="#CBD5E1" stroke-width="2"/>
+              <line x1="540" y1="340" x2="360" y2="410" stroke="#CBD5E1" stroke-width="2"/>
+              <line x1="200" y1="110" x2="90" y2="220" stroke="#CBD5E1" stroke-width="1.5"/>
+              <line x1="520" y1="110" x2="630" y2="220" stroke="#CBD5E1" stroke-width="1.5"/>
+              <circle cx="360" cy="220" r="40" fill="#2563EB" stroke="#1E3A8A" stroke-width="4"/>
+              <text x="360" y="224" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="bold">IT002</text>
+              <circle cx="200" cy="110" r="33" fill="#10B981" stroke="#065F46" stroke-width="2"/>
+              <text x="200" y="114" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">IT001</text>
+              <circle cx="520" cy="110" r="33" fill="#F59E0B" stroke="#92400E" stroke-width="2"/>
+              <text x="520" y="114" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">IT008</text>
+              <circle cx="180" cy="340" r="31" fill="#8B5CF6" stroke="#5B21B6" stroke-width="2"/>
+              <text x="180" y="344" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">IT003</text>
+              <circle cx="540" cy="340" r="33" fill="#10B981" stroke="#065F46" stroke-width="2"/>
+              <text x="540" y="344" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">IT006</text>
+              <circle cx="360" cy="410" r="28" fill="#F59E0B" stroke="#92400E" stroke-width="2"/>
+              <text x="360" y="414" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold">IT004</text>
+              <circle cx="90" cy="220" r="27" fill="#2563EB" stroke="#1E3A8A" stroke-width="2"/>
+              <text x="90" y="224" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="bold">IT005</text>
+              <circle cx="630" cy="220" r="27" fill="#8B5CF6" stroke="#5B21B6" stroke-width="2"/>
+              <text x="630" y="224" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="bold">IT007</text>
+            </svg>
+
+            <!-- Bảng Chi tiết Đỉnh / Cạnh kéo thả sang 4 góc trong khung đồ thị -->
+            <aside
+              id="graph-inspector-panel"
+              data-corner="top-right"
+              aria-label="Thông tin chi tiết đỉnh hoặc cạnh đang chọn"
+              class="absolute top-4 right-4 z-10 w-[340px] max-w-[calc(100%-2rem)] bg-white/95 backdrop-blur-sm p-4 rounded-xl border border-slate-200/90 shadow-md space-y-3"
+            >
+              <div
+                id="graph-inspector-drag-handle"
+                title="Kéo để di chuyển bảng sang góc khác"
+                class="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100 cursor-grab active:cursor-grabbing select-none touch-none"
+              >
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                  <h2 id="graph-inspector-heading" class="text-sm font-bold text-slate-900">
+                    Cấu trúc Dữ liệu &amp; Giải thuật
+                  </h2>
+                  <span id="graph-inspector-badge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
+                    Mã học phần: IT002 (Ca 1)
+                  </span>
+                </div>
+                <svg class="w-4 h-4 text-slate-400 hover:text-slate-600 shrink-0 mt-0.5 transition" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <circle cx="9" cy="6" r="1.6"></circle>
+                  <circle cx="15" cy="6" r="1.6"></circle>
+                  <circle cx="9" cy="12" r="1.6"></circle>
+                  <circle cx="15" cy="12" r="1.6"></circle>
+                  <circle cx="9" cy="18" r="1.6"></circle>
+                  <circle cx="15" cy="18" r="1.6"></circle>
+                </svg>
               </div>
 
               <ul id="graph-inspector-details" class="divide-y divide-slate-100 text-xs text-slate-700"></ul>
-            </div>
+            </aside>
+
+            <!-- Nút xóa trạng thái Focus/Lọc nổi góc dưới trái -->
+            <button
+              id="btn-graph-clear-focus"
+              type="button"
+              onclick="clearGraphHighlight()"
+              class="hidden absolute bottom-3 left-3 z-10 px-3 py-1.5 rounded-lg bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-sm text-xs font-semibold transition cursor-pointer"
+            >
+              Hiển thị toàn bộ đồ thị
+            </button>
+
+            <!-- Cụm điều khiển Zoom nổi góc dưới phải -->
+            <nav aria-label="Điều khiển thu phóng đồ thị" class="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1 no-print">
+              <button
+                id="btn-graph-zoom-out"
+                type="button"
+                onclick="zoomOutGraph()"
+                title="Thu nhỏ"
+                aria-label="Thu nhỏ đồ thị"
+                class="w-7 h-7 rounded-md text-xs font-bold bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer"
+              >
+                −
+              </button>
+              <button
+                id="btn-graph-zoom-in"
+                type="button"
+                onclick="zoomInGraph()"
+                title="Phóng to"
+                aria-label="Phóng to đồ thị"
+                class="w-7 h-7 rounded-md text-xs font-bold bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer"
+              >
+                +
+              </button>
+              <button
+                id="btn-graph-fit"
+                type="button"
+                onclick="resetGraphView()"
+                title="Căn vừa khung hình"
+                class="px-2.5 h-7 rounded-md text-xs font-medium bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer"
+              >
+                Mặc định
+              </button>
+              <span id="graph-zoom-label" class="h-7 px-2 rounded-md bg-white/95 border border-slate-200 inline-flex items-center text-[11px] font-mono font-semibold text-slate-600 tabular-nums">100%</span>
+            </nav>
           </div>
 
+          <!-- Thanh chú giải tương tác theo Ca thi (Click để lọc & kiểm chứng 0 cạnh cùng màu) -->
+          <div id="graph-legend" class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-slate-200 bg-white text-xs">
+            <div id="graph-legend-buttons" class="flex flex-wrap items-center gap-2"></div>
+          </div>
         </div>
       </section>
 
@@ -265,9 +254,9 @@
         aria-modal="true"
         aria-labelledby="schedule-modal-title"
         onclick="handleScheduleModalBackdropClick(event)"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px] no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 no-print"
       >
-        <div class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
+        <div class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden">
           <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
             <div>
               <h3 id="schedule-modal-title" class="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
@@ -277,7 +266,7 @@
                 <span>Xếp lịch thi tự động</span>
               </h3>
               <p class="text-[11px] text-slate-500 mt-0.5">
-                Chọn kỳ thi và thuật toán tô màu đồ thị để phân ca &amp; phân phòng FFD
+                Chọn kỳ thi và thuật toán tô màu đồ thị để phân ca và phân phòng FFD
               </p>
             </div>
             <button
@@ -285,7 +274,7 @@
               type="button"
               onclick="closeScheduleModal()"
               aria-label="Đóng cửa sổ xếp lịch"
-              class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center transition shrink-0 cursor-pointer"
+              class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 active:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center transition-colors shrink-0 cursor-pointer"
             >
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -303,9 +292,9 @@
                 id="schedule-exam-select"
                 name="ky_thi_id"
                 required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <option value="1">KTHK1_2026 — Thi Cuối Kỳ HK1 (2026 - 2027)</option>
+                <option value="">Đang tải danh sách kỳ thi…</option>
               </select>
             </div>
 
@@ -316,7 +305,7 @@
 
               <label
                 for="algo-radio-dsatur"
-                class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/50 cursor-pointer transition"
+                class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/50 cursor-pointer transition-colors"
               >
                 <input
                   id="algo-radio-dsatur"
@@ -325,11 +314,11 @@
                   value="DSATUR"
                   checked
                   onchange="syncModalAlgorithmSelection(this.value)"
-                  class="mt-0.5 text-blue-600 focus:ring-blue-500"
+                  class="mt-0.5 text-blue-600 focus:ring-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60"
                 />
                 <div class="space-y-0.5">
                   <div class="text-xs font-bold text-slate-900">
-                    DSatur (Degree of Saturation — Chính)
+                    DSatur (Degree of Saturation, thuật toán chính)
                   </div>
                   <p class="text-[11px] text-slate-600 leading-relaxed">
                     Ưu tiên tô đỉnh có độ bão hòa cao nhất trước, giúp tối ưu số ca thi tối thiểu χ(G).
@@ -339,7 +328,7 @@
 
               <label
                 for="algo-radio-welsh"
-                class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/50 cursor-pointer transition"
+                class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/50 cursor-pointer transition-colors"
               >
                 <input
                   id="algo-radio-welsh"
@@ -347,11 +336,11 @@
                   name="schedule-algorithm"
                   value="WELSH_POWELL"
                   onchange="syncModalAlgorithmSelection(this.value)"
-                  class="mt-0.5 text-blue-600 focus:ring-blue-500"
+                  class="mt-0.5 text-blue-600 focus:ring-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60"
                 />
                 <div class="space-y-0.5">
                   <div class="text-xs font-bold text-slate-900">
-                    Welsh–Powell (Largest First — Đối chứng)
+                    Welsh-Powell (Largest First, đối chứng)
                   </div>
                   <p class="text-[11px] text-slate-600 leading-relaxed">
                     Sắp xếp đỉnh theo bậc giảm dần để chạy đối chứng số ca thi và thời gian xử lý.
@@ -367,7 +356,7 @@
               class="hidden rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 flex items-center gap-3 text-xs text-blue-900"
             >
               <svg
-                class="w-5 h-5 animate-spin text-blue-600 shrink-0"
+                class="w-5 h-5 motion-safe:animate-spin motion-reduce:animate-none text-blue-600 shrink-0"
                 viewBox="0 0 24 24"
                 fill="none"
                 aria-hidden="true"
@@ -377,7 +366,7 @@
               </svg>
               <div class="space-y-0.5">
                 <div id="schedule-loading-title" class="font-bold">
-                  Đang chạy thuật toán xếp lịch...
+                  Đang chạy thuật toán xếp lịch…
                 </div>
                 <div id="schedule-loading-subtitle" class="text-[11px] text-blue-700">
                   Dựng đồ thị xung đột, tô màu đồ thị và phân phòng First-Fit Decreasing.
@@ -393,16 +382,16 @@
                 id="btn-cancel-schedule-modal"
                 type="button"
                 onclick="closeScheduleModal()"
-                class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer"
+                class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 active:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 id="schedule-modal-submit"
                 type="submit"
-                class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm transition inline-flex items-center gap-2 cursor-pointer"
+                class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm transition-colors inline-flex items-center gap-2 cursor-pointer"
               >
-                <span id="schedule-submit-spinner" class="hidden w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" aria-hidden="true"></span>
+                <span id="schedule-submit-spinner" class="hidden w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full motion-safe:animate-spin motion-reduce:animate-none" aria-hidden="true"></span>
                 <span id="schedule-submit-label">Bắt đầu xếp lịch</span>
               </button>
             </div>

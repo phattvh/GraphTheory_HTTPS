@@ -22,8 +22,6 @@ def test_schedule_modal_html_elements():
         'id="btn-run-schedule"',
         'onclick="openScheduleModal()"',
         "Xếp lịch thi tự động",
-        'id="btn-algo-dsatur"',
-        'id="btn-algo-welsh-powell"',
         'id="schedule-run-modal"',
         'id="schedule-run-form"',
         'id="schedule-exam-select"',
@@ -279,3 +277,11 @@ vm.runInContext(code, context);
         check=False,
     )
     assert result.returncode == 0, f"Node test thất bại:\n{result.stderr}\n{result.stdout}"
+
+
+if __name__ == "__main__":
+    test_schedule_modal_html_elements()
+    test_schedule_js_xss_and_symbols()
+    test_schedule_modal_runtime_behavior()
+    print("[PASS] ALL SCHEDULE UI TESTS PASSED 100%!")
+
