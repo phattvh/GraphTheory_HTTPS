@@ -1,21 +1,31 @@
 """Schedule router:
-- POST /api/v1/exams/{exam_id}/schedule (UC08 - Ngày 8, TV3)
-- GET  /api/v1/exams/{exam_id}/schedule (UC10 - Ngày 9, TV4)
-- GET  /api/v1/exams/{exam_id}/graph    (UC09 - Ngày 10, TV3)
+- POST /api/v1/exams/{exam_id}/schedule         (UC08 - Ngày 8, TV3)
+- GET  /api/v1/exams/{exam_id}/schedule         (UC10 - Ngày 9, TV4; UC11 - Ngày 11, TV3)
+- GET  /api/v1/exams/{exam_id}/graph            (UC09 - Ngày 10, TV3)
+- POST /api/v1/exams/{exam_id}/schedule/compare (UC08, UC14 - Ngày 11, TV1)
 
-Tham chiếu: docs/03. Architecture and algorithms.md, docs/06. Security and authorization.md
+Tham chiếu: docs/03. Architecture and algorithms.md, docs/05. Flow diagrams.md, docs/06. Security and authorization.md
 """
 
 from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, status
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
-from backend.core.security import require_admin
-from backend.models import CaThi, KyThi, LichThi, MonHoc, NguoiDung, PhongThi
+from backend.core.security import get_current_user, require_admin
+from backend.models import (
+    CaThi,
+    DangKyThi,
+    KyThi,
+    LichThi,
+    MonHoc,
+    NguoiDung,
+    PhongThi,
+    SinhVien,
+)
 from backend.schemas.master_data import MAX_PG_BIGINT
 from backend.schemas.schedule import (
     ExamGraphResponse,
@@ -89,15 +99,35 @@ def get_exam_schedule(
     skip: int = Query(default=0, ge=0, le=100_000),
     limit: int = Query(default=500, ge=1, le=500),
     db: Session = Depends(get_db),
-    _admin: NguoiDung = Depends(require_admin),
+    current_user: NguoiDung = Depends(get_current_user),
 ):
-    """Trả về danh sách lịch thi chi tiết toàn trường cho Admin, hỗ trợ lọc theo môn và phòng (UC10)."""
+    """Trả về lịch thi chi tiết theo vai trò (UC10 cho Admin, UC11 cho Sinh viên chống IDOR).
+
+    - `admin`: xem toàn bộ lịch thi của kỳ thi (mọi trạng thái), hỗ trợ lọc môn/phòng/ca/ngày.
+    - `sinh_vien`: chỉ được xem khi `ky_thi.trang_thai == 'cong_bo'` và chỉ trả về các môn
+      sinh viên đó đã đăng ký dựa trên `mssv` gắn với tài khoản JWT hiện tại.
+    """
     exam = db.query(KyThi).filter(KyThi.id == exam_id).first()
     if exam is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Không tìm thấy kỳ thi với id={exam_id}.",
         )
+
+    is_student = current_user.vai_tro != "admin"
+    student_mssv: Optional[str] = None
+    if is_student:
+        if exam.trang_thai != "cong_bo":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Kỳ thi chưa được công bố.",
+            )
+        student_mssv = (current_user.mssv or "").strip()
+        if not student_mssv:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản sinh viên chưa được liên kết MSSV.",
+            )
 
     query = (
         db.query(LichThi, CaThi, MonHoc, PhongThi)
@@ -106,6 +136,19 @@ def get_exam_schedule(
         .join(PhongThi, LichThi.phong_thi_id == PhongThi.id)
         .filter(CaThi.ky_thi_id == exam_id)
     )
+
+    if is_student:
+        query = (
+            query.join(
+                DangKyThi,
+                and_(
+                    DangKyThi.ky_thi_id == exam_id,
+                    DangKyThi.mon_hoc_id == LichThi.mon_hoc_id,
+                ),
+            )
+            .join(SinhVien, DangKyThi.sinh_vien_id == SinhVien.id)
+            .filter(SinhVien.mssv == student_mssv)
+        )
 
     if mon_hoc_id is not None:
         query = query.filter(LichThi.mon_hoc_id == mon_hoc_id)
