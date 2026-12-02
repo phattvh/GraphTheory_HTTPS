@@ -120,6 +120,55 @@
 
         <!-- Khung hiển thị Đồ thị Cytoscape.js toàn màn hình kèm bảng Chi tiết kéo thả 4 góc bên trong -->
         <div id="cytoscape-container-shell" class="w-full flex-1 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <!-- Bộ lọc Layout Cytoscape.js -->
+          <div class="flex flex-wrap items-center justify-end gap-3 px-5 py-2.5 border-b border-slate-200 no-print">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-slate-600">Bố cục:</span>
+              <div id="graph-layout-filter" role="group" aria-label="Chọn bố cục đồ thị Cytoscape" class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200 gap-0.5">
+                <button
+                  id="btn-layout-concentric"
+                  type="button"
+                  data-layout="concentric"
+                  aria-pressed="true"
+                  onclick="setGraphLayout('concentric')"
+                  class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition cursor-pointer"
+                >
+                  Concentric
+                </button>
+                <button
+                  id="btn-layout-cose"
+                  type="button"
+                  data-layout="cose"
+                  aria-pressed="false"
+                  onclick="setGraphLayout('cose')"
+                  class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-700 hover:bg-white transition cursor-pointer"
+                >
+                  CoSE
+                </button>
+                <button
+                  id="btn-layout-circle"
+                  type="button"
+                  data-layout="circle"
+                  aria-pressed="false"
+                  onclick="setGraphLayout('circle')"
+                  class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-700 hover:bg-white transition cursor-pointer"
+                >
+                  Circle
+                </button>
+                <button
+                  id="btn-layout-grid"
+                  type="button"
+                  data-layout="grid"
+                  aria-pressed="false"
+                  onclick="setGraphLayout('grid')"
+                  class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-700 hover:bg-white transition cursor-pointer"
+                >
+                  Grid
+                </button>
+              </div>
+            </div>
+          </div>
+
           <!-- Vùng Canvas tương tác Cytoscape.js toàn màn hình + Inspector kéo thả 4 góc + Nút Zoom góc dưới phải -->
           <div id="graph-canvas-stage" class="relative flex-1 bg-slate-50/70 min-h-[580px]">
             <div id="cy" class="w-full h-[calc(100vh-220px)] min-h-[580px]"></div>
@@ -232,9 +281,13 @@
             </nav>
           </div>
 
-          <!-- Thanh chú giải tương tác theo Ca thi (Click để lọc & kiểm chứng 0 cạnh cùng màu) -->
-          <div id="graph-legend" class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-slate-200 bg-white text-xs">
-            <div id="graph-legend-buttons" class="flex flex-wrap items-center gap-2"></div>
+          <!-- Bảng chú giải màu ứng với từng Ca thi (Click để lọc & kiểm chứng 0 cạnh cùng màu) -->
+          <div id="graph-legend" class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-slate-200 bg-white text-xs">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="font-semibold text-slate-600 shrink-0">Chú giải màu ca thi:</span>
+              <div id="graph-legend-buttons" class="flex flex-wrap items-center gap-2"></div>
+            </div>
+            <span id="graph-legend-summary" class="text-[11px] font-medium text-slate-500"></span>
           </div>
         </div>
       </section>
