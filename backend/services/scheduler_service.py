@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from backend.algorithms import (
     allocate_graph_schedule_with_overflow,
+    compare_coloring_algorithms,
     dsatur_coloring,
     get_graph_metrics,
     verify_schedule,
@@ -1173,6 +1174,146 @@ def run_exam_schedule(
         "ca_thi_inserted": ca_thi_inserted,
         "lich_thi_inserted": lich_thi_inserted,
         "trang_thai": exam_status,
+    }
+
+
+def benchmark_exam_algorithms(
+    db: Session,
+    ky_thi_id: int,
+    *,
+    allow_room_splitting: bool = True,
+    allow_shift_spilling: bool = True,
+) -> Dict[str, Any]:
+    """Chạy đối chứng đồng thời DSatur và Welsh–Powell trên cùng một kỳ thi (UC08, UC14 - Ngày 11).
+
+    Đặc điểm:
+    - Chỉ đọc CSDL 1 lần duy nhất (`ky_thi`, `dang_ky_thi`, `phong_thi`) để so sánh công bằng tuyệt đối.
+    - 100% Dry-Run: tuyệt đối không ghi/xóa `ca_thi`, `lich_thi` và không làm thay đổi `ky_thi.trang_thai`.
+    - Báo cáo đồng thời cả 2 tầng chỉ số:
+      1. Tầng tô màu đồ thị thuần (`compare_coloring_algorithms`): số màu chi(G) và thời gian tô màu (ms).
+      2. Tầng xếp lịch đầy đủ (`execute_scheduling_pipeline`): số ca thực tế sau FFD/Overflow,
+         tỷ lệ lấp đầy phòng (%), số môn chia phòng/tách ca, thời gian toàn pipeline (ms) và `is_valid`.
+
+    Raises:
+        ValueError: Nếu `ky_thi_id` không hợp lệ.
+        ExamNotFoundError: Nếu không tìm thấy kỳ thi có `id=ky_thi_id`.
+        SchedulingBusinessError: Nếu kỳ thi chưa có đăng ký, chưa có phòng khả dụng,
+            hoặc một trong 2 thuật toán không vượt qua `verify_schedule`.
+    """
+    exam_id = _validate_ky_thi_id(ky_thi_id)
+
+    exam_row = db.execute(SQL_FETCH_EXAM_BY_ID, {"ky_thi_id": exam_id}).mappings().first()
+    if exam_row is None:
+        raise ExamNotFoundError(
+            f"Không tìm thấy kỳ thi có id={exam_id} trong cơ sở dữ liệu."
+        )
+    ma_ky_thi = str(exam_row["ma_ky_thi"]).strip()
+    ngay_bat_dau = _coerce_date(exam_row["ngay_bat_dau"], "ngay_bat_dau")
+    so_ca_moi_ngay = int(exam_row["so_ca_moi_ngay"])
+
+    t_graph = time.perf_counter()
+    G = build_conflict_graph_from_db(db, exam_id, verify_exam_exists=False)
+    graph_build_ms = round((time.perf_counter() - t_graph) * 1000.0, 3)
+
+    if G.number_of_nodes() == 0:
+        raise SchedulingBusinessError(
+            f"Kỳ thi '{ma_ky_thi}' chưa có dữ liệu đăng ký thi để chạy đối chứng."
+        )
+
+    rooms_payload = fetch_active_rooms(db)
+    if not rooms_payload:
+        raise SchedulingBusinessError(
+            "Không có phòng thi nào đang ở trạng thái sử dụng (dang_su_dung=True)."
+        )
+
+    # 1. Đối chứng tầng tô màu đồ thị thuần (sắc số chi(G) & thời gian tô màu thuần)
+    coloring_cmp = compare_coloring_algorithms(G)
+    cmp_meta = coloring_cmp["comparison"]
+
+    # 2. Chạy pipeline đầy đủ (Tô màu -> FFD/Overflow -> Verifier) ở chế độ Dry-Run (không kiểm biên ngay_ket_thuc
+    #    để vẫn đo được số ca thực tế của thuật toán kém tối ưu hơn khi đối chiếu).
+    def _run_pipeline_timed(algo_name: str, chromatic_colors: int, coloring_ms: float) -> Dict[str, Any]:
+        t_start = time.perf_counter()
+        pipe = execute_scheduling_pipeline(
+            G,
+            rooms_payload,
+            algorithm=algo_name,
+            allow_room_splitting=allow_room_splitting,
+            allow_shift_spilling=allow_shift_spilling,
+            ngay_bat_dau=ngay_bat_dau,
+            so_ca_moi_ngay=so_ca_moi_ngay,
+            ngay_ket_thuc=None,
+        )
+        pipeline_ms = round((time.perf_counter() - t_start) * 1000.0, 4)
+        conflicts_count = int(
+            (pipe.get("verifier") or {})
+            .get("checks", {})
+            .get("conflicts", {})
+            .get("conflicts_count", 0)
+        )
+        return {
+            "algorithm": algo_name,
+            "chromatic_colors": int(chromatic_colors),
+            "total_shifts": int(pipe["total_shifts"]),
+            "total_rooms_used": int(pipe["total_rooms_used"]),
+            "avg_room_utilization_percent": float(pipe["avg_room_utilization_percent"]),
+            "split_courses_count": int(pipe["split_courses_count"]),
+            "spilled_courses_count": int(pipe["spilled_courses_count"]),
+            "coloring_time_ms": round(float(coloring_ms), 4),
+            "pipeline_time_ms": pipeline_ms,
+            "is_valid": bool(pipe["is_valid"]),
+            "conflicts_count": conflicts_count,
+        }
+
+    dsatur_metrics = _run_pipeline_timed(
+        "DSATUR",
+        cmp_meta["dsatur_colors"],
+        cmp_meta["dsatur_time_ms"],
+    )
+    wp_metrics = _run_pipeline_timed(
+        "WELSH_POWELL",
+        cmp_meta["welsh_powell_colors"],
+        cmp_meta["welsh_powell_time_ms"],
+    )
+
+    dsatur_shifts = dsatur_metrics["total_shifts"]
+    wp_shifts = wp_metrics["total_shifts"]
+    shift_diff = wp_shifts - dsatur_shifts
+    if dsatur_shifts < wp_shifts:
+        schedule_winner = "DSATUR"
+    elif dsatur_shifts > wp_shifts:
+        schedule_winner = "WELSH_POWELL"
+    else:
+        schedule_winner = "TIE"
+
+    total_students = sum(int(G.nodes[n].get("size", 0)) for n in G.nodes())
+    graph_metrics = get_graph_metrics(G)
+
+    return {
+        "ky_thi_id": int(exam_row["id"]),
+        "ma_ky_thi": ma_ky_thi,
+        "total_courses": G.number_of_nodes(),
+        "total_edges": G.number_of_edges(),
+        "total_students": total_students,
+        "graph_build_ms": graph_build_ms,
+        "graph_metrics": graph_metrics,
+        "dsatur": dsatur_metrics,
+        "welsh_powell": wp_metrics,
+        "comparison": {
+            "dsatur_colors": int(cmp_meta["dsatur_colors"]),
+            "welsh_powell_colors": int(cmp_meta["welsh_powell_colors"]),
+            "color_difference": int(cmp_meta["color_difference"]),
+            "dsatur_shifts": dsatur_shifts,
+            "welsh_powell_shifts": wp_shifts,
+            "shift_difference": shift_diff,
+            "coloring_winner": str(cmp_meta["winner"]),
+            "schedule_winner": schedule_winner,
+            "dsatur_coloring_ms": dsatur_metrics["coloring_time_ms"],
+            "welsh_powell_coloring_ms": wp_metrics["coloring_time_ms"],
+            "dsatur_pipeline_ms": dsatur_metrics["pipeline_time_ms"],
+            "welsh_powell_pipeline_ms": wp_metrics["pipeline_time_ms"],
+            "both_valid": bool(dsatur_metrics["is_valid"] and wp_metrics["is_valid"]),
+        },
     }
 
 
