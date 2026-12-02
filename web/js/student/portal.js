@@ -1,0 +1,893 @@
+/**
+ * Màn hình Cổng Sinh viên (Student Portal — UC11 UI, TV4 Ngày 11)
+ * File: web/js/student/portal.js
+ * Chức năng:
+ * - Chỉ hiển thị FullCalendar (Tuần / Ngày / Tháng) & danh sách các môn sinh viên đăng ký dự thi.
+ * - Nối API GET /api/v1/ky-thi (chỉ lọc kỳ thi trang_thai === 'cong_bo')
+ *   và GET /api/v1/exams/{id}/schedule (dùng Bearer JWT, tuyệt đối không gửi mssv trên URL/body — chống IDOR).
+ * - Đầy đủ trạng thái Loading / Empty / Error + Thử lại, modal chi tiết môn thi và 100% DOM API an toàn (textContent).
+ */
+
+const STUDENT_SHIFT_AXIS_ROWS = {
+  "01:00": "Ca 1\n7h30 - 9h00",
+  "02:00": "Ca 2\n9h30 - 11h00",
+  "03:00": "Ca 3\n13h30 - 15h00",
+  "04:00": "Ca 4\n15h30 - 17h00",
+};
+
+const STUDENT_WEEKDAY_LABELS_VI = [
+  "Chủ nhật",
+  "Thứ 2",
+  "Thứ 3",
+  "Thứ 4",
+  "Thứ 5",
+  "Thứ 6",
+  "Thứ 7",
+];
+
+const STUDENT_SHIFT_SLOTS = {
+  1: { startSlot: "01:00:00", endSlot: "02:00:00", realTime: "7h30 - 9h00" },
+  2: { startSlot: "02:00:00", endSlot: "03:00:00", realTime: "9h30 - 11h00" },
+  3: { startSlot: "03:00:00", endSlot: "04:00:00", realTime: "13h30 - 15h00" },
+  4: { startSlot: "04:00:00", endSlot: "05:00:00", realTime: "15h30 - 17h00" },
+};
+
+const STUDENT_SHIFT_PALETTE = {
+  1: {
+    label: "Ca 1: 7h30 - 9h00",
+    backgroundColor: "#eff6ff",
+    borderColor: "#93c5fd",
+    textColor: "#1e3a8a",
+    badgeClass: "inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-900",
+  },
+  2: {
+    label: "Ca 2: 9h30 - 11h00",
+    backgroundColor: "#ecfdf5",
+    borderColor: "#6ee7b7",
+    textColor: "#064e3b",
+    badgeClass: "inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-900",
+  },
+  3: {
+    label: "Ca 3: 13h30 - 15h00",
+    backgroundColor: "#fffbeb",
+    borderColor: "#fcd34d",
+    textColor: "#78350f",
+    badgeClass: "inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900",
+  },
+  4: {
+    label: "Ca 4: 15h30 - 17h00",
+    backgroundColor: "#f5f3ff",
+    borderColor: "#c4b5fd",
+    textColor: "#4c1d95",
+    badgeClass: "inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-violet-100 text-violet-900",
+  },
+};
+
+const STUDENT_SCHEDULE_PAGE_LIMIT = 500;
+
+let studentCalendarInstance = null;
+let studentCurrentView = "timeGridWeek";
+let studentPublishedExams = [];
+let studentActiveExamId = null;
+let studentScheduleEvents = [];
+let studentPortalLoading = false;
+
+function normalizeStudentViewName(viewName) {
+  if (viewName === "dayGridMonth") return "dayGridMonth";
+  if (viewName === "timeGridDay") return "timeGridDay";
+  return "timeGridWeek";
+}
+
+function formatStudentClockRangeVi(startClock = "", endClock = "") {
+  const fmt = (clock) => {
+    const parts = String(clock || "").split(":");
+    if (parts.length < 2) return "";
+    const hh = Number(parts[0]);
+    const mm = String(parts[1] || "00").padStart(2, "0");
+    if (Number.isNaN(hh)) return "";
+    return `${hh}h${mm}`;
+  };
+  const s = fmt(startClock);
+  const e = fmt(endClock);
+  return s && e ? `${s} - ${e}` : "";
+}
+
+function parseStudentIsoDateLocal(isoDateStr) {
+  const parts = String(isoDateStr || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function formatStudentDateVi(isoDateStr) {
+  const d = parseStudentIsoDateLocal(isoDateStr);
+  if (!d) return String(isoDateStr || "");
+  const weekday = STUDENT_WEEKDAY_LABELS_VI[d.getDay()] || "";
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = String(d.getFullYear());
+  return `${weekday}, ${dd}/${mm}/${yyyy}`;
+}
+
+function resolveStudentDailyShiftSlot(sttCa, startIso = "") {
+  const timePart = String(startIso || "").includes("T")
+    ? String(startIso).split("T")[1].slice(0, 5)
+    : String(startIso || "").slice(0, 5);
+  const byTime = {
+    "07:30": 1,
+    "09:30": 2,
+    "13:30": 3,
+    "15:30": 4,
+  };
+  if (byTime[timePart]) {
+    return byTime[timePart];
+  }
+  const n = Math.max(1, Number(sttCa) || 1);
+  return ((n - 1) % 4) + 1;
+}
+
+/**
+ * Chuyển đổi các bản ghi lịch thi cá nhân từ API GET /api/v1/exams/{id}/schedule
+ * sang danh sách sự kiện cá nhân (mỗi môn thi 1 thẻ sự kiện rõ ràng).
+ * @param {Array<Record<string, any>>} apiItems
+ */
+function mapStudentScheduleItemsToEvents(apiItems = []) {
+  const grouped = new Map();
+  (Array.isArray(apiItems) ? apiItems : []).forEach((row) => {
+    if (!row || !row.ma_mon || !row.ngay_thi) return;
+    const rawSttCa = Number(row.stt_ca) || 1;
+    const dailySlot = resolveStudentDailyShiftSlot(rawSttCa, row.gio_bat_dau);
+    const groupKey = `${row.ngay_thi}__${rawSttCa}__${row.ma_mon}`;
+    const startClock = String(row.gio_bat_dau || "07:30:00").slice(0, 8);
+    const endClock = String(row.gio_ket_thuc || "09:00:00").slice(0, 8);
+    const clockRange =
+      formatStudentClockRangeVi(startClock, endClock) ||
+      (STUDENT_SHIFT_SLOTS[dailySlot] && STUDENT_SHIFT_SLOTS[dailySlot].realTime) ||
+      "";
+
+    if (!grouped.has(groupKey)) {
+      grouped.set(groupKey, {
+        id: `sv-evt-${row.ngay_thi}-c${rawSttCa}-${row.ma_mon}`,
+        ma_mon: String(row.ma_mon),
+        ten_mon: String(row.ten_mon || row.ma_mon),
+        stt_ca: dailySlot,
+        raw_stt_ca: rawSttCa,
+        ngay_thi: String(row.ngay_thi),
+        start: `${row.ngay_thi}T${startClock}`,
+        end: `${row.ngay_thi}T${endClock}`,
+        khung_gio_ca: clockRange,
+        thoi_luong_phut: Number(row.thoi_luong_phut) || 0,
+        rooms: [],
+        room_details: [],
+        ghi_chu: "",
+      });
+    }
+
+    const entry = grouped.get(groupKey);
+    const roomCode = String(row.ma_phong || "").trim();
+    const building = String(row.toa_nha || "").trim();
+    const note = String(row.ghi_chu || "").trim();
+    if (roomCode && !entry.rooms.includes(roomCode)) {
+      entry.rooms.push(roomCode);
+      entry.room_details.push({
+        ma_phong: roomCode,
+        ten_phong: String(row.ten_phong || roomCode),
+        toa_nha: building,
+      });
+    }
+    if (note && !entry.ghi_chu) {
+      entry.ghi_chu = note;
+    }
+  });
+
+  return Array.from(grouped.values()).sort((a, b) => {
+    const cmpDate = a.ngay_thi.localeCompare(b.ngay_thi);
+    if (cmpDate !== 0) return cmpDate;
+    return a.stt_ca - b.stt_ca;
+  });
+}
+
+/**
+ * Chuyển danh sách sự kiện cá nhân sang Event Object của FullCalendar (4 hàng Ca 1..Ca 4).
+ * @param {Array<Record<string, any>>} eventsList
+ */
+function buildStudentFullCalendarEvents(eventsList = studentScheduleEvents) {
+  return (Array.isArray(eventsList) ? eventsList : []).map((item) => {
+    const palette = STUDENT_SHIFT_PALETTE[item.stt_ca] || STUDENT_SHIFT_PALETTE[1];
+    const slot = STUDENT_SHIFT_SLOTS[item.stt_ca] || STUDENT_SHIFT_SLOTS[1];
+    const roomText = Array.isArray(item.rooms) ? item.rooms.join(", ") : "";
+
+    return {
+      id: item.id,
+      title: `${item.ma_mon} - ${item.ten_mon}`,
+      start: `${item.ngay_thi}T${slot.startSlot}`,
+      end: `${item.ngay_thi}T${slot.endSlot}`,
+      backgroundColor: palette.backgroundColor,
+      borderColor: palette.borderColor,
+      textColor: palette.textColor,
+      extendedProps: {
+        ma_mon: item.ma_mon,
+        ten_mon: item.ten_mon,
+        stt_ca: item.stt_ca,
+        raw_stt_ca: item.raw_stt_ca || item.stt_ca,
+        ngay_thi: item.ngay_thi,
+        khung_gio_ca: item.khung_gio_ca || slot.realTime,
+        thoi_luong_phut: item.thoi_luong_phut || 0,
+        rooms: item.rooms || [],
+        room_details: item.room_details || [],
+        room_text: roomText,
+        ghi_chu: item.ghi_chu || "",
+      },
+    };
+  });
+}
+
+function formatStudentSlotLabel(dateObj) {
+  if (!dateObj || typeof dateObj.getTime !== "function" || Number.isNaN(dateObj.getTime())) {
+    return "";
+  }
+  const hh = String(dateObj.getHours()).padStart(2, "0");
+  const mm = String(dateObj.getMinutes()).padStart(2, "0");
+  return STUDENT_SHIFT_AXIS_ROWS[`${hh}:${mm}`] || "";
+}
+
+function renderStudentShiftSlotLabel(arg) {
+  const rawLabel = formatStudentSlotLabel(arg && arg.date);
+  if (!rawLabel || typeof document === "undefined" || typeof document.createElement !== "function") {
+    return rawLabel;
+  }
+  const [shiftTitle, timeRange] = rawLabel.split("\n");
+  const wrapper = document.createElement("div");
+  wrapper.className = "flex flex-col items-center justify-center text-center leading-snug";
+
+  const titleEl = document.createElement("span");
+  titleEl.className = "font-bold text-slate-900";
+  titleEl.textContent = shiftTitle || "";
+  wrapper.appendChild(titleEl);
+
+  if (timeRange) {
+    const timeEl = document.createElement("span");
+    timeEl.className = "text-[11px] font-semibold text-slate-600 tabular-nums whitespace-nowrap mt-0.5";
+    timeEl.textContent = timeRange;
+    wrapper.appendChild(timeEl);
+  }
+  return { domNodes: [wrapper] };
+}
+
+function renderStudentDayHeader(arg) {
+  const dateObj = arg && arg.date;
+  if (!dateObj || typeof dateObj.getTime !== "function" || Number.isNaN(dateObj.getTime())) {
+    return "";
+  }
+  const viewType = (arg && arg.view && arg.view.type) || studentCurrentView;
+  const weekday = STUDENT_WEEKDAY_LABELS_VI[dateObj.getDay()] || "";
+  const dd = String(dateObj.getDate()).padStart(2, "0");
+  const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const yyyy = String(dateObj.getFullYear());
+  const fullDate = `${dd}/${mm}/${yyyy}`;
+
+  if (typeof document === "undefined" || typeof document.createElement !== "function") {
+    return viewType === "dayGridMonth" ? weekday : `${weekday}\n${fullDate}`;
+  }
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "flex flex-col items-center justify-center text-center leading-tight";
+
+  const dayEl = document.createElement("span");
+  dayEl.className = "font-bold";
+  dayEl.textContent = weekday;
+  wrapper.appendChild(dayEl);
+
+  if (viewType !== "dayGridMonth") {
+    const dateEl = document.createElement("span");
+    dateEl.className = "text-[11px] font-medium tabular-nums mt-0.5 opacity-90";
+    dateEl.textContent = fullDate;
+    wrapper.appendChild(dateEl);
+  }
+  return { domNodes: [wrapper] };
+}
+
+function renderStudentEventContent(arg) {
+  if (typeof document === "undefined" || typeof document.createElement !== "function") {
+    return null;
+  }
+  const props = (arg && arg.event && arg.event.extendedProps) || {};
+  const roomText = Array.isArray(props.rooms) ? props.rooms.join(", ") : String(props.room_text || "");
+
+  const wrapper = document.createElement("div");
+  wrapper.className =
+    "flex flex-col justify-center h-full px-1 py-0.5 leading-snug whitespace-normal break-words";
+
+  const titleEl = document.createElement("div");
+  titleEl.className = "font-bold text-xs whitespace-normal break-words";
+  titleEl.textContent = props.ma_mon
+    ? `${props.ma_mon} - ${props.ten_mon || ""}`
+    : (arg.event && arg.event.title) || "";
+  wrapper.appendChild(titleEl);
+
+  if (props.khung_gio_ca) {
+    const timeEl = document.createElement("div");
+    timeEl.className = "text-[11px] opacity-90 whitespace-normal break-words mt-0.5";
+    timeEl.textContent = `Ca ${props.stt_ca || 1}: ${props.khung_gio_ca}`;
+    wrapper.appendChild(timeEl);
+  }
+
+  if (roomText) {
+    const roomEl = document.createElement("div");
+    roomEl.className = "text-[11px] opacity-90 whitespace-normal break-words mt-0.5";
+    roomEl.textContent = `Phòng: ${roomText}`;
+    wrapper.appendChild(roomEl);
+  }
+
+  return { domNodes: [wrapper] };
+}
+
+/**
+ * Render danh sách các môn sinh viên đăng ký dự thi ở cột trái bằng DOM API an toàn.
+ * @param {Array<Record<string, any>>} eventsList
+ * @param {string} emptyMessage
+ */
+function renderStudentExamList(eventsList = studentScheduleEvents, emptyMessage = "") {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const listEl = document.getElementById("student-exam-list");
+  if (!listEl || typeof listEl.replaceChildren !== "function") return;
+
+  if (!Array.isArray(eventsList) || eventsList.length === 0) {
+    const emptyLi = document.createElement("li");
+    emptyLi.id = "student-exam-empty-item";
+    emptyLi.className = "py-8 text-xs text-slate-600 leading-relaxed";
+    emptyLi.textContent =
+      emptyMessage ||
+      "Chưa có môn thi nào được công bố cho tài khoản sinh viên này. Vui lòng quay lại kiểm tra sau khi kỳ thi chuyển sang trạng thái công bố.";
+    listEl.replaceChildren(emptyLi);
+    return;
+  }
+
+  const nodes = eventsList.map((ev) => {
+    const palette = STUDENT_SHIFT_PALETTE[ev.stt_ca] || STUDENT_SHIFT_PALETTE[1];
+    const li = document.createElement("li");
+    li.className = "py-3.5 first:pt-3 last:pb-1";
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className =
+      "w-full text-left rounded-lg p-2.5 -mx-2.5 hover:bg-slate-50 transition cursor-pointer space-y-1.5";
+    btn.addEventListener("click", () => focusStudentExamEvent(ev.id));
+
+    const topRow = document.createElement("div");
+    topRow.className = "flex items-center justify-between gap-2";
+
+    const badge = document.createElement("span");
+    badge.className = palette.badgeClass;
+    badge.textContent = `Ca ${ev.stt_ca}: ${ev.khung_gio_ca || palette.label}`;
+    topRow.appendChild(badge);
+
+    const dateSpan = document.createElement("span");
+    dateSpan.className = "text-[11px] font-semibold text-slate-500 tabular-nums";
+    dateSpan.textContent = formatStudentDateVi(ev.ngay_thi);
+    topRow.appendChild(dateSpan);
+
+    const courseTitle = document.createElement("div");
+    courseTitle.className = "text-xs font-bold text-slate-900 whitespace-normal break-words";
+    courseTitle.textContent = `${ev.ma_mon} - ${ev.ten_mon}`;
+
+    const metaRow = document.createElement("div");
+    metaRow.className = "text-[11px] text-slate-600";
+    const roomSummary = (ev.room_details || [])
+      .map((r) => (r.toa_nha ? `${r.ma_phong} (Tòa ${r.toa_nha})` : r.ma_phong))
+      .join(", ");
+    metaRow.textContent = roomSummary ? `Phòng thi: ${roomSummary}` : "Phòng thi: Đang cập nhật";
+
+    btn.appendChild(topRow);
+    btn.appendChild(courseTitle);
+    btn.appendChild(metaRow);
+    li.appendChild(btn);
+    return li;
+  });
+
+  listEl.replaceChildren(...nodes);
+}
+
+/**
+ * Cập nhật tiêu đề kỳ thi, badge số môn đăng ký, thông báo trống và trạng thái nút Export CSV.
+ * @param {Record<string, any>|null} exam
+ * @param {Array<Record<string, any>>} eventsList
+ * @param {string} emptyMessage
+ */
+function updateStudentPortalSummary(exam = null, eventsList = studentScheduleEvents, emptyMessage = "") {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const headingEl = document.getElementById("student-exam-period-heading");
+  const countBadge = document.getElementById("student-registered-count-badge");
+  const summaryEl = document.getElementById("student-schedule-summary");
+  const emptyNotice = document.getElementById("student-calendar-empty-notice");
+  const exportBtn = document.getElementById("btn-export-student-schedule");
+
+  const count = Array.isArray(eventsList) ? eventsList.length : 0;
+
+  if (headingEl) {
+    headingEl.textContent = exam
+      ? `Lịch thi cá nhân — ${exam.ten_ky_thi || exam.ma_ky_thi || `Kỳ thi #${exam.id}`}`
+      : "Lịch thi cá nhân";
+  }
+
+  if (countBadge) {
+    if (!exam) {
+      countBadge.textContent = "Chưa công bố lịch thi";
+    } else if (count === 0) {
+      countBadge.textContent = "0 môn dự thi";
+    } else {
+      countBadge.textContent = `${count} môn dự thi`;
+    }
+  }
+
+  if (summaryEl) {
+    if (!exam) {
+      summaryEl.textContent =
+        emptyMessage ||
+        "Lịch thi cá nhân sẽ tự động hiển thị tại đây ngay khi Phòng Đào tạo công bố kỳ thi.";
+    } else if (count === 0) {
+      summaryEl.textContent =
+        emptyMessage ||
+        `Kỳ thi "${exam.ten_ky_thi || exam.ma_ky_thi}" đã công bố nhưng chưa ghi nhận môn thi nào cho tài khoản sinh viên của bạn.`;
+    } else {
+      summaryEl.textContent = `Hiển thị ${count} môn học bạn đăng ký dự thi trong kỳ thi "${exam.ten_ky_thi || exam.ma_ky_thi}". Bấm vào từng môn để xem chi tiết phòng thi.`;
+    }
+  }
+
+  if (emptyNotice && emptyNotice.classList) {
+    const isEmpty = count === 0;
+    if (emptyMessage) {
+      emptyNotice.textContent = emptyMessage;
+    } else if (!exam) {
+      emptyNotice.textContent =
+        "Chưa có kỳ thi nào ở trạng thái công bố. Lịch thi cá nhân sẽ tự động hiển thị khi Phòng Đào tạo công bố.";
+    } else if (isEmpty) {
+      emptyNotice.textContent =
+        "Bạn không có môn thi nào được xếp trong kỳ thi này.";
+    }
+    emptyNotice.classList.toggle("hidden", !isEmpty);
+  }
+
+  if (exportBtn) {
+    exportBtn.disabled = !(exam && count > 0);
+  }
+}
+
+function setStudentLoadingState(loading, label = "Đang tải lịch thi cá nhân từ máy chủ…") {
+  studentPortalLoading = Boolean(loading);
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const banner = document.getElementById("student-loading-banner");
+  const textEl = document.getElementById("student-loading-text");
+  const selectEl = document.getElementById("student-select-exam");
+
+  if (textEl && label) {
+    textEl.textContent = label;
+  }
+  if (banner && banner.classList) {
+    banner.classList.toggle("hidden", !studentPortalLoading);
+  }
+  if (selectEl) {
+    selectEl.disabled = studentPortalLoading;
+  }
+}
+
+function setStudentErrorState(message = "") {
+  const clean = String(message || "").trim();
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const banner = document.getElementById("student-error-banner");
+  const msgEl = document.getElementById("student-error-message");
+  if (msgEl && clean) {
+    msgEl.textContent = clean;
+  }
+  if (banner && banner.classList) {
+    banner.classList.toggle("hidden", !clean);
+  }
+}
+
+function syncStudentExamSelect(exams = [], selectedId = null) {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const selectEl = document.getElementById("student-select-exam");
+  if (!selectEl || typeof selectEl.replaceChildren !== "function") return;
+
+  if (!Array.isArray(exams) || exams.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "Chưa có kỳ thi công bố";
+    selectEl.replaceChildren(opt);
+    selectEl.value = "";
+    return;
+  }
+
+  const nodes = exams.map((ex) => {
+    const opt = document.createElement("option");
+    opt.value = String(ex.id);
+    const prefix = ex.ma_ky_thi ? `${ex.ma_ky_thi} - ` : "";
+    opt.textContent = `${prefix}${ex.ten_ky_thi || `Kỳ thi #${ex.id}`}`;
+    if (selectedId != null && String(ex.id) === String(selectedId)) {
+      opt.selected = true;
+    }
+    return opt;
+  });
+
+  selectEl.replaceChildren(...nodes);
+  if (selectedId != null) {
+    selectEl.value = String(selectedId);
+  }
+}
+
+/**
+ * Nạp danh sách sự kiện cá nhân vào FullCalendar và cột danh sách bên trái.
+ * @param {Array<Record<string, any>>} eventsList
+ * @param {Record<string, any>|null} exam
+ * @param {string} emptyMessage
+ */
+function setStudentScheduleEvents(eventsList = [], exam = null, emptyMessage = "") {
+  studentScheduleEvents = Array.isArray(eventsList) ? [...eventsList] : [];
+
+  if (studentCalendarInstance && typeof studentCalendarInstance.removeAllEvents === "function") {
+    studentCalendarInstance.removeAllEvents();
+    const fcEvents = buildStudentFullCalendarEvents(studentScheduleEvents);
+    fcEvents.forEach((ev) => studentCalendarInstance.addEvent(ev));
+  }
+
+  renderStudentExamList(studentScheduleEvents, emptyMessage);
+  updateStudentPortalSummary(exam, studentScheduleEvents, emptyMessage);
+  return studentScheduleEvents;
+}
+
+function updateStudentViewButtons(viewName) {
+  const safeView = normalizeStudentViewName(viewName);
+  const weekBtn = document.getElementById("btn-student-view-week");
+  const dayBtn = document.getElementById("btn-student-view-day");
+  const monthBtn = document.getElementById("btn-student-view-month");
+  const rangeLabel = document.getElementById("student-calendar-range-label");
+
+  const activeCls =
+    "px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition cursor-pointer";
+  const inactiveCls =
+    "px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:text-slate-900 transition cursor-pointer";
+
+  const pairs = [
+    [weekBtn, safeView === "timeGridWeek"],
+    [dayBtn, safeView === "timeGridDay"],
+    [monthBtn, safeView === "dayGridMonth"],
+  ];
+  pairs.forEach(([btn, active]) => {
+    if (!btn) return;
+    btn.className = active ? activeCls : inactiveCls;
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+
+  if (rangeLabel) {
+    const title =
+      studentCalendarInstance &&
+      studentCalendarInstance.view &&
+      studentCalendarInstance.view.title
+        ? studentCalendarInstance.view.title
+        : safeView === "timeGridDay"
+          ? "Chế độ xem Ngày"
+          : safeView === "dayGridMonth"
+            ? "Chế độ xem Tháng"
+            : "Chế độ xem Tuần";
+    rangeLabel.textContent = title;
+  }
+}
+
+function switchStudentCalendarView(viewName) {
+  const targetView = normalizeStudentViewName(viewName);
+  studentCurrentView = targetView;
+  if (studentCalendarInstance && typeof studentCalendarInstance.changeView === "function") {
+    studentCalendarInstance.changeView(targetView);
+  }
+  updateStudentViewButtons(targetView);
+  return targetView;
+}
+
+function navigateStudentCalendar(direction) {
+  if (!studentCalendarInstance) return false;
+  if (direction === "prev" && typeof studentCalendarInstance.prev === "function") {
+    studentCalendarInstance.prev();
+  } else if (direction === "next" && typeof studentCalendarInstance.next === "function") {
+    studentCalendarInstance.next();
+  }
+  updateStudentViewButtons(studentCurrentView);
+  return true;
+}
+
+function focusStudentExamEvent(eventId) {
+  const found = studentScheduleEvents.find((ev) => ev.id === eventId);
+  if (!found) return false;
+  if (studentCalendarInstance && typeof studentCalendarInstance.gotoDate === "function") {
+    studentCalendarInstance.gotoDate(found.ngay_thi);
+  }
+  updateStudentViewButtons(studentCurrentView);
+  return openStudentEventModal({
+    title: `${found.ma_mon} - ${found.ten_mon}`,
+    extendedProps: found,
+  });
+}
+
+function openStudentEventModal(fcEvent) {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return false;
+  const modal = document.getElementById("student-event-modal");
+  if (!modal || !fcEvent) return false;
+
+  const props = fcEvent.extendedProps || {};
+  const palette = STUDENT_SHIFT_PALETTE[props.stt_ca] || STUDENT_SHIFT_PALETTE[1];
+
+  const badgeEl = document.getElementById("student-modal-shift-badge");
+  const titleEl = document.getElementById("student-modal-title");
+  const dateEl = document.getElementById("student-modal-date");
+  const timeEl = document.getElementById("student-modal-time");
+  const roomEl = document.getElementById("student-modal-room");
+  const noteEl = document.getElementById("student-modal-note");
+
+  if (badgeEl) {
+    badgeEl.className = palette.badgeClass;
+    badgeEl.textContent = `Ca ${props.stt_ca || 1} (${props.khung_gio_ca || palette.label})`;
+  }
+  if (titleEl) {
+    titleEl.textContent = props.ma_mon
+      ? `${props.ma_mon} - ${props.ten_mon || ""}`
+      : String(fcEvent.title || "Chi tiết môn thi");
+  }
+  if (dateEl) {
+    dateEl.textContent = formatStudentDateVi(props.ngay_thi) || "--";
+  }
+  if (timeEl) {
+    const durationSuffix = props.thoi_luong_phut ? ` (${props.thoi_luong_phut} phút)` : "";
+    timeEl.textContent = `${props.khung_gio_ca || "--"}${durationSuffix}`;
+  }
+  if (roomEl) {
+    const details = Array.isArray(props.room_details) ? props.room_details : [];
+    const roomStr =
+      details.length > 0
+        ? details.map((r) => (r.toa_nha ? `${r.ma_phong} - Tòa ${r.toa_nha}` : r.ma_phong)).join(", ")
+        : Array.isArray(props.rooms) && props.rooms.length > 0
+          ? props.rooms.join(", ")
+          : "Đang cập nhật";
+    roomEl.textContent = roomStr;
+  }
+  if (noteEl && noteEl.classList) {
+    const noteText = String(props.ghi_chu || "").trim();
+    noteEl.textContent = noteText ? `Ghi chú: ${noteText}` : "";
+    noteEl.classList.toggle("hidden", !noteText);
+  }
+
+  if (modal.classList) {
+    modal.classList.remove("hidden");
+  }
+  return true;
+}
+
+function closeStudentEventModal() {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return false;
+  const modal = document.getElementById("student-event-modal");
+  if (modal && modal.classList) {
+    modal.classList.add("hidden");
+  }
+  return true;
+}
+
+function hasStudentSession() {
+  if (typeof getCurrentUser === "function") {
+    const user = getCurrentUser();
+    if (user && user.vai_tro && user.vai_tro !== "sinh_vien") {
+      return false;
+    }
+  }
+  if (typeof getAccessToken === "function") {
+    return Boolean(getAccessToken());
+  }
+  return false;
+}
+
+/**
+ * Tải toàn bộ các môn thi cá nhân của sinh viên cho 1 kỳ thi đã công bố.
+ * Tuyệt đối không gửi mssv từ client — Backend lấy mssv trực tiếp từ JWT (chống IDOR).
+ * @param {number|string} examId
+ */
+async function fetchStudentExamScheduleItems(examId) {
+  const allItems = [];
+  let skip = 0;
+  let totalItems = null;
+
+  while (totalItems === null || allItems.length < totalItems) {
+    const resp = await apiFetch(
+      `/exams/${encodeURIComponent(examId)}/schedule?skip=${skip}&limit=${STUDENT_SCHEDULE_PAGE_LIMIT}`
+    );
+    const batch = resp && Array.isArray(resp.items) ? resp.items : [];
+    totalItems = resp && typeof resp.total_items === "number" ? resp.total_items : batch.length;
+    allItems.push(...batch);
+    if (batch.length < STUDENT_SCHEDULE_PAGE_LIMIT || batch.length === 0) {
+      break;
+    }
+    skip += batch.length;
+  }
+
+  return allItems;
+}
+
+/**
+ * Nạp danh sách kỳ thi đã công bố và lịch thi cá nhân của sinh viên.
+ * @param {number|string|null} preferredExamId
+ * @param {{ skipExamsFetch?: boolean }} options
+ */
+async function loadStudentPortalSchedule(preferredExamId = null, options = {}) {
+  if (typeof apiFetch !== "function" || !hasStudentSession()) {
+    setStudentLoadingState(false);
+    updateStudentPortalSummary(null, studentScheduleEvents);
+    return [];
+  }
+
+  setStudentErrorState("");
+  setStudentLoadingState(true);
+
+  try {
+    let exams = studentPublishedExams;
+    if (!options.skipExamsFetch || !Array.isArray(exams) || exams.length === 0) {
+      const rawExams = await apiFetch("/ky-thi");
+      exams = (Array.isArray(rawExams) ? rawExams : []).filter(
+        (ex) => ex && ex.trang_thai === "cong_bo"
+      );
+      studentPublishedExams = exams;
+    }
+
+    if (exams.length === 0) {
+      studentActiveExamId = null;
+      syncStudentExamSelect([], null);
+      setStudentScheduleEvents(
+        [],
+        null,
+        "Hiện chưa có kỳ thi nào được công bố. Lịch thi cá nhân sẽ tự động hiển thị ngay khi Phòng Đào tạo công bố."
+      );
+      return [];
+    }
+
+    const chosen =
+      (preferredExamId != null
+        ? exams.find((ex) => String(ex.id) === String(preferredExamId))
+        : null) || exams[0];
+
+    studentActiveExamId = chosen.id;
+    syncStudentExamSelect(exams, chosen.id);
+
+    const items = await fetchStudentExamScheduleItems(chosen.id);
+    const mappedEvents = mapStudentScheduleItemsToEvents(items);
+    const focusDate = (mappedEvents[0] && mappedEvents[0].ngay_thi) || chosen.ngay_bat_dau;
+
+    if (
+      focusDate &&
+      studentCalendarInstance &&
+      typeof studentCalendarInstance.gotoDate === "function"
+    ) {
+      studentCalendarInstance.gotoDate(String(focusDate));
+    }
+
+    setStudentScheduleEvents(mappedEvents, chosen);
+    updateStudentViewButtons(studentCurrentView);
+    return mappedEvents;
+  } catch (err) {
+    const errMsg =
+      (err && err.message) ||
+      "Không thể tải lịch thi cá nhân từ máy chủ. Vui lòng thử lại sau.";
+    setStudentErrorState(errMsg);
+    return [];
+  } finally {
+    setStudentLoadingState(false);
+  }
+}
+
+function handleStudentExamChange() {
+  const selectEl = document.getElementById("student-select-exam");
+  if (!selectEl || !selectEl.value) return Promise.resolve([]);
+  return loadStudentPortalSchedule(selectEl.value, { skipExamsFetch: true });
+}
+
+function retryLoadStudentSchedule() {
+  return loadStudentPortalSchedule(studentActiveExamId, { skipExamsFetch: false });
+}
+
+/**
+ * Hỗ trợ xuất lịch thi cá nhân CSV (UC12 — sẽ kết nối đầy đủ khi backend mở GET /exams/{id}/export/lich_thi).
+ */
+function handleExportStudentSchedule() {
+  if (!studentActiveExamId || studentScheduleEvents.length === 0) return false;
+  const exportUrl = `/api/v1/exams/${encodeURIComponent(studentActiveExamId)}/export/lich_thi`;
+  if (typeof window !== "undefined" && typeof window.open === "function") {
+    window.open(exportUrl, "_blank", "noopener");
+  }
+  return true;
+}
+
+function getStudentCalendarViewConfig(initialView = "timeGridWeek") {
+  const safeView = normalizeStudentViewName(initialView);
+  return {
+    initialView: safeView,
+    initialDate: "2026-12-15",
+    locale: "vi",
+    firstDay: 1,
+    hiddenDays: [0],
+    allDaySlot: false,
+    slotMinTime: "01:00:00",
+    slotMaxTime: "05:00:00",
+    slotDuration: "01:00:00",
+    slotLabelInterval: "01:00:00",
+    slotEventOverlap: false,
+    slotLabelContent: (arg) => renderStudentShiftSlotLabel(arg),
+    dayHeaderContent: (arg) => renderStudentDayHeader(arg),
+    eventDisplay: "block",
+    eventContent: (arg) => renderStudentEventContent(arg),
+    eventClick: (info) => {
+      if (info && info.event) {
+        openStudentEventModal(info.event);
+      }
+    },
+    datesSet: () => {
+      updateStudentViewButtons(studentCurrentView);
+    },
+    expandRows: false,
+    height: "auto",
+    nowIndicator: false,
+    dayMaxEvents: false,
+    headerToolbar: false,
+    views: {
+      timeGridWeek: {
+        type: "timeGrid",
+        duration: { weeks: 1 },
+        buttonText: "Tuần",
+      },
+      timeGridDay: {
+        type: "timeGrid",
+        duration: { days: 1 },
+        buttonText: "Ngày",
+      },
+      dayGridMonth: {
+        type: "dayGrid",
+        duration: { months: 1 },
+        buttonText: "Tháng",
+      },
+    },
+    events: buildStudentFullCalendarEvents(studentScheduleEvents),
+  };
+}
+
+/**
+ * Khởi tạo FullCalendar cá nhân trên phần tử #student-fullcalendar.
+ */
+function initStudentPortalCalendar() {
+  const calendarEl = document.getElementById("student-fullcalendar");
+  if (!calendarEl) return null;
+
+  updateStudentViewButtons(studentCurrentView);
+
+  const modalEl = document.getElementById("student-event-modal");
+  if (modalEl && typeof modalEl.addEventListener === "function") {
+    modalEl.addEventListener("click", (evt) => {
+      if (evt.target === modalEl) {
+        closeStudentEventModal();
+      }
+    });
+  }
+
+  if (!window.FullCalendar || typeof window.FullCalendar.Calendar !== "function") {
+    return null;
+  }
+
+  const config = getStudentCalendarViewConfig(studentCurrentView);
+  studentCalendarInstance = new window.FullCalendar.Calendar(calendarEl, config);
+  studentCalendarInstance.render();
+  updateStudentViewButtons(studentCurrentView);
+  updateStudentPortalSummary(null, studentScheduleEvents);
+  loadStudentPortalSchedule();
+  return studentCalendarInstance;
+}
+
+document.addEventListener("keydown", (evt) => {
+  if (evt && evt.key === "Escape") {
+    closeStudentEventModal();
+  }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  initStudentPortalCalendar();
+});

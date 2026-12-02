@@ -752,7 +752,7 @@ def test_browser_e2e_auth_and_student_portal(cdp: CDPClient) -> None:
     ]
     forbidden_calls = [
         u for u in sent_urls
-        if any(ep in u for ep in ("/api/v1/mon-hoc", "/api/v1/sinh-vien", "/api/v1/phong-thi", "/api/v1/dang-ky-thi", "/api/v1/ky-thi"))
+        if any(ep in u for ep in ("/api/v1/mon-hoc", "/api/v1/sinh-vien", "/api/v1/phong-thi", "/api/v1/dang-ky-thi"))
     ]
     assert not forbidden_calls, f"Non-admin sv01 vẫn bắn API quản trị khi redirect từ index.html: {forbidden_calls}"
 

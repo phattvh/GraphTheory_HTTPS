@@ -6,13 +6,22 @@
   <meta name="description" content="Cổng thông tin lịch thi cá nhân và phiếu dự thi dành cho sinh viên trên hệ thống HTTPS." />
   <title>Cổng sinh viên: Lịch thi cá nhân (HTTPS)</title>
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
-  <!-- Tailwind CSS CDN theo 07. Technology stack.md -->
+  <!-- Tailwind CSS & FullCalendar v6 CDN theo 07. Technology stack.md -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" integrity="sha384-B1OFx8Gy9GjPu8UbUyXbGQpzll9ubAUQ9agInFJ8NnD7nYG1u/CLR+Sqr5yifl4q" crossorigin="anonymous" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/vi.global.min.js" integrity="sha384-9+ItvXCAtpB5kTPSX3nOe9eCBfTjCEKdLd/Oo8lYa9pM4qPFgMUiIcSgX9BvvTcu" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
   <link rel="stylesheet" href="/css/layout.css" />
   <style>
-    /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: none · nav: header-single · footer: none */
-    /* Hallmark · pre-emit critique: P4 H5 E5 S5 R5 V4 · weakest: R, nested bordered cards and middle-dot strings cluttered both columns; flattened containment and structured metadata rows */
+    :root {
+      --sv-cal-border: #e2e8f0;
+      --sv-cal-surface: #f7f9fc;
+      --sv-cal-surface-card: #ffffff;
+      --sv-cal-accent: #2563eb;
+      --sv-cal-ink: #1d283a;
+      --sv-cal-body: #334155;
+      --sv-cal-muted: #475569;
+    }
     h1, h2, h3 {
       text-wrap: balance;
     }
@@ -33,21 +42,109 @@
     button {
       white-space: nowrap;
     }
-    button:focus-visible, a:focus-visible {
-      outline: 2px solid var(--https-focus-ring);
+    button:focus-visible, a:focus-visible, select:focus-visible {
+      outline: 2px solid var(--https-focus-ring, #1d4ed8);
       outline-offset: 2px;
     }
     button:active {
       transform: translateY(0.5px);
     }
-    button:disabled {
-      background-color: var(--https-surface-subtle);
-      color: var(--https-muted);
+    button:disabled, select:disabled {
+      background-color: var(--https-surface-subtle, #f1f5f9);
+      color: var(--https-muted, #64748b);
       opacity: 0.65;
       cursor: not-allowed;
     }
+    #student-fullcalendar {
+      --fc-border-color: var(--sv-cal-border);
+      --fc-page-bg-color: var(--sv-cal-surface-card);
+      --fc-neutral-bg-color: var(--sv-cal-surface);
+      --fc-today-bg-color: rgba(37, 99, 235, 0.05);
+      --fc-now-indicator-color: var(--sv-cal-accent);
+      font-family: inherit;
+    }
+    #student-fullcalendar .fc-col-header-cell {
+      background-color: var(--sv-cal-surface);
+      padding: 8px 4px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--sv-cal-ink);
+      text-align: center;
+      vertical-align: middle;
+    }
+    #student-fullcalendar .fc-col-header-cell-cushion {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+    #student-fullcalendar .fc-timegrid-axis,
+    #student-fullcalendar .fc-timegrid-slot-label {
+      width: 96px !important;
+      min-width: 96px !important;
+      vertical-align: middle !important;
+      text-align: center !important;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--sv-cal-body);
+      font-variant-numeric: tabular-nums;
+    }
+    #student-fullcalendar .fc-timegrid-slot-label-frame {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      width: 100%;
+      height: 100%;
+    }
+    #student-fullcalendar .fc-timegrid-slot-label-cushion {
+      white-space: nowrap;
+      text-align: center !important;
+      padding: 6px;
+      font-weight: 700;
+      color: var(--sv-cal-ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.35;
+    }
+    #student-fullcalendar.is-shift-axis .fc-timegrid-slot {
+      height: var(--https-student-shift-row-height, 6.75rem);
+    }
+    #student-fullcalendar.is-shift-axis .fc-timegrid-slot-minor {
+      border-top-style: solid;
+    }
+    #student-fullcalendar.is-shift-axis .fc-timegrid-event-harness {
+      left: 3px !important;
+      right: 3px !important;
+    }
+    #student-fullcalendar .fc-event {
+      border-width: 1.5px;
+      border-style: solid;
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      line-height: 1.35;
+      cursor: pointer;
+      transition: transform 150ms ease, opacity 150ms ease;
+    }
+    #student-fullcalendar .fc-event:hover {
+      transform: translateY(-1px);
+    }
+    #student-fullcalendar .fc-daygrid-event {
+      white-space: normal;
+      min-height: 54px;
+      padding: 6px;
+      margin: 3px !important;
+      display: flex;
+      align-items: center;
+    }
     @media (prefers-reduced-motion: reduce) {
-      button:active {
+      button:active,
+      #student-fullcalendar .fc-event {
+        transition: none;
         transform: none;
       }
     }
@@ -92,7 +189,7 @@
   <!-- 2. NỘI DUNG CHÍNH CỔNG SINH VIÊN -->
   <main id="student-main-content" class="flex-1 max-w-[1440px] w-full mx-auto px-8 py-5 space-y-5">
 
-    <!-- Thanh Action Banner (UC12) -->
+    <!-- Thanh Action Banner (UC11, UC12) -->
     <div class="bg-white px-6 py-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
       <div class="space-y-1">
         <div class="flex flex-wrap items-center gap-2">
@@ -101,23 +198,53 @@
         </div>
         <p id="student-schedule-summary" class="text-xs text-slate-600">Lịch thi cá nhân sẽ tự động hiển thị tại đây ngay khi Phòng Đào tạo công bố kỳ thi.</p>
       </div>
-      <div class="flex items-center gap-2.5 no-print">
-        <button id="btn-export-student-schedule" type="button" disabled class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-slate-200/70 hover:bg-slate-200 active:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-slate-800 whitespace-nowrap transition-colors">
+      <div class="flex flex-wrap items-center gap-2.5 no-print">
+        <div class="inline-flex items-center gap-2">
+          <label for="student-select-exam" class="text-xs font-semibold text-slate-600">Kỳ thi:</label>
+          <select id="student-select-exam" onchange="handleStudentExamChange()" aria-label="Chọn kỳ thi đã công bố"
+            class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 min-w-[190px] max-w-[260px]">
+            <option value="">Đang tải kỳ thi…</option>
+          </select>
+        </div>
+
+        <button id="btn-export-student-schedule" type="button" disabled onclick="handleExportStudentSchedule()"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-slate-200/70 hover:bg-slate-200 active:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-slate-800 whitespace-nowrap transition-colors">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
           <span>Tải lịch thi CSV / Excel (UTF-8 BOM)</span>
         </button>
-        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 active:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-white whitespace-nowrap transition-colors">
+
+        <button type="button" id="btn-print-student-schedule" onclick="window.print()"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 active:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-white whitespace-nowrap transition-colors">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"></path><rect x="6" y="14" width="12" height="8" rx="1"></rect></svg>
           <span>In phiếu dự thi / Lưu PDF</span>
         </button>
       </div>
     </div>
 
-    <!-- Bố cục 2 cột: Danh sách môn thi cá nhân (Trái) + Lịch Tuần (Phải) -->
+    <!-- Trạng thái Loading & Error toàn trang Sinh viên -->
+    <div id="student-loading-banner" role="status" aria-live="polite"
+      class="hidden flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-xs font-medium text-blue-900 no-print">
+      <svg class="w-4 h-4 animate-spin text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+        <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4z"></path>
+      </svg>
+      <span id="student-loading-text">Đang tải lịch thi cá nhân từ máy chủ…</span>
+    </div>
+
+    <div id="student-error-banner" role="alert"
+      class="hidden flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-900 no-print">
+      <span id="student-error-message">Không thể tải lịch thi cá nhân. Vui lòng thử lại.</span>
+      <button type="button" id="btn-retry-student-schedule" onclick="retryLoadStudentSchedule()"
+        class="px-3 py-1 rounded-md text-xs font-semibold bg-red-600 text-white hover:bg-red-700 active:bg-red-800 transition cursor-pointer">
+        Thử lại
+      </button>
+    </div>
+
+    <!-- Bố cục 2 cột: Danh sách môn thi cá nhân (Trái) + FullCalendar cá nhân (Phải) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
 
-      <!-- Cột trái (5/12): Danh sách phẳng các môn thi cá nhân (không lồng card) -->
-      <section class="lg:col-span-5 bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+      <!-- Cột trái (4/12): Danh sách phẳng các môn sinh viên đăng ký dự thi -->
+      <section class="lg:col-span-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col">
         <h3 id="student-exam-list-heading" class="text-sm font-bold text-slate-900 pb-3 border-b border-slate-200">Danh sách môn thi cá nhân</h3>
 
         <ul id="student-exam-list" class="divide-y divide-slate-200 flex-1">
@@ -127,19 +254,130 @@
         </ul>
       </section>
 
-      <!-- Cột phải (7/12): Lịch Tuần Cá nhân trực tiếp trong #student-fullcalendar-shell -->
-      <section id="student-fullcalendar-shell" class="lg:col-span-7 bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col">
-        <h3 class="text-sm font-bold text-slate-900 pb-3 border-b border-slate-200">Lịch tuần cá nhân</h3>
-        <div id="student-calendar-mount" class="flex-1 flex items-center justify-center py-12 text-xs text-slate-600 text-center">
-          Bảng lịch tuần cá nhân sẽ hiển thị các ca thi tương ứng ngay khi có dữ liệu lịch thi được công bố.
+      <!-- Cột phải (8/12): Lịch thi cá nhân FullCalendar (Tuần / Ngày / Tháng) -->
+      <section id="student-fullcalendar-shell" class="lg:col-span-8 bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
+          <div class="space-y-1">
+            <h3 class="text-sm font-bold text-slate-900">Lịch thi cá nhân</h3>
+            <p id="student-calendar-range-label" class="text-xs font-medium text-slate-500 tabular-nums">Chế độ xem Tuần</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <!-- Điều hướng Trước / Sau -->
+            <div class="inline-flex items-center gap-1" role="group" aria-label="Điều hướng thời gian">
+              <button type="button" id="btn-student-prev" onclick="navigateStudentCalendar('prev')"
+                aria-label="Khoảng thời gian trước"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                Trước
+              </button>
+              <button type="button" id="btn-student-next" onclick="navigateStudentCalendar('next')"
+                aria-label="Khoảng thời gian sau"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                Sau
+              </button>
+            </div>
+
+            <span class="h-4 w-[1px] bg-slate-200" aria-hidden="true"></span>
+
+            <!-- Chuyển chế độ xem Tuần / Ngày / Tháng -->
+            <div class="inline-flex items-center gap-1" role="group" aria-label="Chế độ xem lịch cá nhân">
+              <button type="button" id="btn-student-view-week" data-calendar-view="timeGridWeek"
+                aria-pressed="true" onclick="switchStudentCalendarView('timeGridWeek')"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition cursor-pointer">
+                Tuần
+              </button>
+              <button type="button" id="btn-student-view-day" data-calendar-view="timeGridDay"
+                aria-pressed="false" onclick="switchStudentCalendarView('timeGridDay')"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:text-slate-900 transition cursor-pointer">
+                Ngày
+              </button>
+              <button type="button" id="btn-student-view-month" data-calendar-view="dayGridMonth"
+                aria-pressed="false" onclick="switchStudentCalendarView('dayGridMonth')"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:text-slate-900 transition cursor-pointer">
+                Tháng
+              </button>
+            </div>
+          </div>
         </div>
+
+        <!-- Chú giải 4 màu Ca thi -->
+        <div class="flex flex-wrap items-center gap-3 text-[11px]" aria-label="Chú giải màu ca thi">
+          <span class="inline-flex items-center gap-1.5 font-semibold text-blue-900">
+            <span class="w-2 h-2 rounded-full bg-blue-600" aria-hidden="true"></span>
+            Ca 1: 7h30 - 9h00
+          </span>
+          <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-900">
+            <span class="w-2 h-2 rounded-full bg-emerald-600" aria-hidden="true"></span>
+            Ca 2: 9h30 - 11h00
+          </span>
+          <span class="inline-flex items-center gap-1.5 font-semibold text-amber-900">
+            <span class="w-2 h-2 rounded-full bg-amber-600" aria-hidden="true"></span>
+            Ca 3: 13h30 - 15h00
+          </span>
+          <span class="inline-flex items-center gap-1.5 font-semibold text-violet-900">
+            <span class="w-2 h-2 rounded-full bg-violet-600" aria-hidden="true"></span>
+            Ca 4: 15h30 - 17h00
+          </span>
+        </div>
+
+        <p id="student-calendar-empty-notice" class="hidden rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-600">
+          Bảng lịch cá nhân sẽ hiển thị các ca thi bạn đăng ký ngay khi có kỳ thi được công bố.
+        </p>
+
+        <!-- Container mount trực tiếp của thư viện FullCalendar.js -->
+        <div id="student-fullcalendar" class="is-shift-axis w-full flex-1" aria-label="Lịch thi cá nhân FullCalendar"></div>
       </section>
 
     </div>
   </main>
 
+  <!-- Modal chi tiết môn thi cá nhân (UC11) -->
+  <div id="student-event-modal" role="dialog" aria-modal="true" aria-labelledby="student-modal-title"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print">
+    <div class="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+      <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200 bg-slate-50/70">
+        <div class="space-y-1">
+          <span id="student-modal-shift-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-900">Ca 1</span>
+          <h2 id="student-modal-title" class="text-base font-bold text-slate-900">Chi tiết môn thi</h2>
+        </div>
+        <button type="button" id="btn-close-student-modal" onclick="closeStudentEventModal()"
+          aria-label="Đóng chi tiết môn thi"
+          class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs text-slate-700">
+        <dl class="grid grid-cols-2 gap-3">
+          <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+            <dt class="text-[11px] font-semibold text-slate-500">Ngày thi</dt>
+            <dd id="student-modal-date" class="mt-0.5 font-bold text-slate-900 tabular-nums">--</dd>
+          </div>
+          <div class="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+            <dt class="text-[11px] font-semibold text-slate-500">Giờ thi &amp; Thời lượng</dt>
+            <dd id="student-modal-time" class="mt-0.5 font-bold text-slate-900 tabular-nums">--</dd>
+          </div>
+          <div class="col-span-2 rounded-lg bg-slate-50 border border-slate-200/80 p-3">
+            <dt class="text-[11px] font-semibold text-slate-500">Phòng thi &amp; Địa điểm</dt>
+            <dd id="student-modal-room" class="mt-0.5 font-bold text-slate-900">--</dd>
+          </div>
+        </dl>
+        <p id="student-modal-note" class="hidden rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-amber-900"></p>
+      </div>
+      <div class="flex justify-end px-5 py-3 border-t border-slate-200 bg-slate-50/50">
+        <button type="button" onclick="closeStudentEventModal()"
+          class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer">
+          Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="/js/core/auth.js"></script>
   <script src="/js/core/api.js"></script>
   <script src="/js/core/motion.js" defer></script>
+  <script src="/js/student/portal.js" defer></script>
 </body>
 </html>

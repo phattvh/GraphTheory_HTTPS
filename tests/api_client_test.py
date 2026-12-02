@@ -184,7 +184,7 @@ def test_pinned_cdn_sri_and_html_script_wiring():
     sri_pages = {
         "index.html": 1,
         "login.html": 1,
-        "student.html": 1,
+        "student.html": 3,
         "graph.html": 2,
         "stats.html": 2,
         "calendar.html": 3,
