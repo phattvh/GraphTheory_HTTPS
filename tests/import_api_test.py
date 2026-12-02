@@ -75,6 +75,21 @@ def _request_json(
         return err.code, (json.loads(raw) if raw else None)
 
 
+def _request_bytes(
+    path: str,
+    token: Optional[str] = None,
+) -> Tuple[int, dict[str, str], bytes]:
+    headers: dict[str, str] = {}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(f"{BASE_URL}{path}", headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(req, context=SSL_CTX, timeout=15) as resp:
+            return resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read()
+    except urllib.error.HTTPError as err:
+        return err.code, {k.lower(): v for k, v in err.headers.items()}, err.read()
+
+
 def _request_multipart(
     path: str,
     filename: str,
@@ -143,20 +158,20 @@ def _cleanup_test_rows(tag: str, student_user_id: Optional[int] = None) -> None:
 
 
 def test_openapi_and_rbac_guards(admin_token: str, tag: str) -> None:
-    """Test 1: OpenAPI có POST /api/v1/import/{entity}; chặn 401 (no token) và 403 (sinh_vien)."""
+    """Test 1: OpenAPI có POST /import/{entity} & GET /export/{entity}; chặn 401/403."""
     code, spec = _request_json("GET", "/openapi.json")
-    assert code == 200 and "/api/v1/import/{entity}" in spec.get("paths", {}), (
-        "Thiếu endpoint POST /api/v1/import/{entity} trong OpenAPI"
-    )
-    assert "post" in spec["paths"]["/api/v1/import/{entity}"]
+    paths = spec.get("paths", {})
+    assert code == 200 and "/api/v1/import/{entity}" in paths and "post" in paths["/api/v1/import/{entity}"]
+    assert "/api/v1/export/{entity}" in paths and "get" in paths["/api/v1/export/{entity}"]
 
     sample_csv = f"mssv,ho_ten\n{tag}01,Test User\n".encode("utf-8")
 
-    # Không có token -> 401
+    # Không có token -> 401 trên cả Import & Export
     c_noauth, _ = _request_multipart("/api/v1/import/sinh_vien", "sv.csv", sample_csv, "text/csv")
     assert c_noauth == 401, f"Expected 401 without token, got {c_noauth}"
+    assert _request_bytes("/api/v1/export/sinh_vien?format=csv")[0] == 401
 
-    # Token sinh viên -> 403 Forbidden
+    # Token sinh viên -> 403 Forbidden trên cả Import & Export
     db = SessionLocal()
     stu_user_id: Optional[int] = None
     try:
@@ -182,15 +197,18 @@ def test_openapi_and_rbac_guards(admin_token: str, tag: str) -> None:
             "/api/v1/import/sinh_vien", "sv.csv", sample_csv, "text/csv", token=stu_token
         )
         assert c_stu == 403, f"Expected 403 for student role, got {c_stu}: {body_stu}"
+        assert _request_bytes("/api/v1/export/sinh_vien?format=xlsx", token=stu_token)[0] == 403
     finally:
         db.close()
         _cleanup_test_rows(tag, student_user_id=stu_user_id)
 
-    # Định dạng tệp không hợp lệ -> 400, >5 MB -> 413
+    # Định dạng tệp không hợp lệ -> 400/422, >5 MB -> 413
     c_bad_ext, _ = _request_multipart(
         "/api/v1/import/sinh_vien", "sv.txt", sample_csv, "text/plain", token=admin_token
     )
     assert c_bad_ext == 400, f"Expected 400 for .txt file, got {c_bad_ext}"
+    assert _request_bytes("/api/v1/export/sinh_vien?format=pdf", token=admin_token)[0] == 422
+    assert _request_bytes("/api/v1/export/unknown_entity?format=csv", token=admin_token)[0] == 400
 
     c_big, _ = _request_multipart(
         "/api/v1/import/sinh_vien",
@@ -396,17 +414,88 @@ def test_acid_rollback_on_validation_conflict_and_fk_errors(admin_token: str, ta
         _cleanup_test_rows(tag)
 
 
+def test_export_backup_csv_xlsx_and_round_trip(admin_token: str, tag: str) -> None:
+    """Test 4 (Ngày 11): API GET /api/v1/export/{entity} xuất CSV (UTF-8 BOM) & XLSX chống Formula Injection."""
+    try:
+        db = SessionLocal()
+        try:
+            exam = KyThi(
+                ma_ky_thi=f"{tag}EKT",
+                ten_ky_thi="Kỳ thi Export Backup",
+                ngay_bat_dau=date(2027, 9, 1),
+                ngay_ket_thuc=date(2027, 9, 10),
+            )
+            course = MonHoc(
+                ma_mon=f"{tag}EM1",
+                ten_mon='=HYPERLINK("http://evil")',
+                thoi_luong_phut=90,
+                so_tin_chi=3,
+            )
+            student = SinhVien(
+                mssv=f"{tag}ESV1",
+                ho_ten="Nguyễn Sao Lưu",
+                email=f"{tag.lower()}exp@univ.edu.vn",
+                lop_sinh_hoat="22CNTT1",
+            )
+            room = PhongThi(
+                ma_phong=f"{tag}EP1",
+                ten_phong="Phòng Sao Lưu",
+                suc_chua=60,
+                toa_nha="A",
+                dang_su_dung=True,
+            )
+            db.add_all([exam, course, student, room])
+            db.flush()
+            exam_id = exam.id
+            db.add(DangKyThi(ky_thi_id=exam.id, mon_hoc_id=course.id, sinh_vien_id=student.id))
+            db.commit()
+        finally:
+            db.close()
+
+        for entity in ("ky_thi", "mon_hoc", "sinh_vien", "phong_thi", "dang_ky_thi"):
+            c_csv, h_csv, b_csv = _request_bytes(f"/api/v1/export/{entity}?format=csv", token=admin_token)
+            assert c_csv == 200, f"Export CSV failed for {entity}: {c_csv}"
+            assert b_csv.startswith(b"\xef\xbb\xbf"), f"Missing UTF-8 BOM on {entity} CSV"
+            assert f"{entity}_backup.csv" in h_csv.get("content-disposition", "")
+            assert h_csv.get("cache-control") == "no-store"
+
+            c_xlsx, h_xlsx, b_xlsx = _request_bytes(f"/api/v1/export/{entity}?format=xlsx", token=admin_token)
+            assert c_xlsx == 200, f"Export XLSX failed for {entity}: {c_xlsx}"
+            assert b_xlsx.startswith(b"PK\x03\x04"), f"Invalid XLSX signature on {entity}"
+            assert f"{entity}_backup.xlsx" in h_xlsx.get("content-disposition", "")
+            parsed_back = parse_import_bytes(entity, b_xlsx, f"{entity}_backup.xlsx")
+            assert parsed_back.is_valid and parsed_back.valid_count >= 1
+
+        _, _, course_csv = _request_bytes("/api/v1/export/mon_hoc?format=csv", token=admin_token)
+        decoded_csv = course_csv.decode("utf-8-sig")
+        assert f"{tag}EM1" in decoded_csv and '\'=HYPERLINK("http://evil")' in decoded_csv.replace('""', '"')
+
+        c_reg, _, b_reg = _request_bytes(
+            f"/api/v1/export/dang_ky_thi?format=csv&ky_thi_id={exam_id}",
+            token=admin_token,
+        )
+        assert c_reg == 200
+        reg_parsed = parse_import_bytes("dang_ky_thi", b_reg, "reg_filtered.csv")
+        assert reg_parsed.is_valid and reg_parsed.valid_count == 1
+        assert reg_parsed.records[0].ma_ky_thi == f"{tag}EKT"
+        assert _request_bytes("/api/v1/export/dang_ky_thi?format=csv&ky_thi_id=999999999", token=admin_token)[0] == 404
+    finally:
+        _cleanup_test_rows(tag)
+
+
 def main() -> None:
     tag = f"I9_{uuid.uuid4().hex[:6].upper()}_"
     admin_token = _login_admin()
-    print(f"=== BẮT ĐẦU KIỂM THỬ NGÀY 9 (TV2 Import ACID API qua {BASE_URL}) ===")
+    print(f"=== BẮT ĐẦU KIỂM THỬ NGÀY 9 & 11 (TV2 Import ACID & Export Backup qua {BASE_URL}) ===")
     test_openapi_and_rbac_guards(admin_token, tag)
-    print("✓ Test 1: OpenAPI endpoint POST /api/v1/import/{entity}, RBAC (401/403) & giới hạn tệp (400/413) đạt 100%.")
+    print("✓ Test 1: OpenAPI endpoints /import/{entity} & /export/{entity}, RBAC (401/403) & biên tệp đạt 100%.")
     test_import_all_five_entities_csv_and_xlsx(admin_token, tag)
     print("✓ Test 2: Import CSV (UTF-8 BOM) & XLSX đủ 5 thực thể và xác minh qua GET API đạt 100%.")
     test_acid_rollback_on_validation_conflict_and_fk_errors(admin_token, tag)
     print("✓ Test 3: Giao dịch ACID transactional_scope(db) rollback 100% khi có dòng lỗi, trùng CSDL, thiếu FK hoặc IntegrityError.")
-    print("=== TẤT CẢ CÁC BƯỚC KIỂM THỬ IMPORT API (NGÀY 9) ĐÃ ĐẠT 100% ===")
+    test_export_backup_csv_xlsx_and_round_trip(admin_token, tag)
+    print("✓ Test 4: Export backup CSV (UTF-8 BOM) & XLSX đủ 5 thực thể, lọc ky_thi_id & chống Formula Injection đạt 100%.")
+    print("=== TẤT CẢ CÁC BƯỚC KIỂM THỬ IMPORT/EXPORT & ACID (NGÀY 9 & 11) ĐÃ ĐẠT 100% ===")
 
 
 if __name__ == "__main__":
