@@ -115,6 +115,20 @@
               </svg>
               <span>Xếp lịch thi tự động</span>
             </button>
+
+            <!-- Nút Công bố lịch thi cho Admin (UC02 - Ngày 13) -->
+            <button
+              id="btn-publish-schedule"
+              type="button"
+              onclick="publishCurrentExamSchedule()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-white shadow-sm transition cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              </svg>
+              <span id="btn-publish-schedule-label">Công bố lịch thi</span>
+            </button>
           </div>
         </header>
 
