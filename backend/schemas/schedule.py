@@ -193,3 +193,69 @@ class ScheduleBenchmarkResponse(BaseModel):
     welsh_powell: AlgorithmBenchmarkMetrics
     comparison: AlgorithmComparisonSummary
 
+
+class TopDegreeCourseOut(BaseModel):
+    """Môn học có bậc xung đột deg(v) cao nhất trong đồ thị kỳ thi (UC14)."""
+
+    mon_hoc_id: int
+    ma_mon: str
+    ten_mon: str
+    degree: int
+    so_sv: int
+    total_conflict_weight: int
+    stt_ca: Optional[int] = None
+
+
+class DailyExamBucketOut(BaseModel):
+    """Nhóm phân bố số môn thi tối đa trong 1 ngày của sinh viên (UC14)."""
+
+    label: str
+    min_exams: int
+    max_exams: Optional[int] = None
+    students: int
+
+
+class ShiftBreakdownOut(BaseModel):
+    """Thống kê tải phòng và sĩ số theo từng ca thi (UC13)."""
+
+    stt_ca: int
+    label: str
+    ngay_thi: Optional[date] = None
+    gio_bat_dau: Optional[time] = None
+    gio_ket_thuc: Optional[time] = None
+    khung_gio: str
+    course_count: int
+    students: int
+    rooms_used: int
+    capacity_used: int
+    utilization_percent: float
+    status: str
+
+
+class ExamStatsResponse(BaseModel):
+    """Phản hồi tổng hợp KPI & dữ liệu biểu đồ phân tích cho Admin (GET /api/v1/exams/{exam_id}/stats)."""
+
+    ky_thi_id: int
+    ma_ky_thi: str
+    ten_ky_thi: str
+    trang_thai: str
+    thuat_toan: Optional[str] = None
+    total_courses: int
+    total_edges: int
+    total_students: int
+    total_registrations: int
+    total_rooms: int
+    total_shifts: int
+    is_scheduled: bool
+    conflict_edges_count: int
+    conflict_rate_percent: float
+    avg_room_utilization_percent: float
+    dsatur_shifts: Optional[int] = None
+    welsh_powell_shifts: Optional[int] = None
+    graph_metrics: dict[str, Any]
+    top_degree_courses: list[TopDegreeCourseOut]
+    daily_exam_distribution: list[DailyExamBucketOut]
+    shifts_breakdown: list[ShiftBreakdownOut]
+    algorithm_comparison: Optional[AlgorithmComparisonSummary] = None
+
+

@@ -1528,3 +1528,272 @@ def get_exam_conflict_graph_payload(db: Session, ky_thi_id: int) -> Dict[str, An
         "edges": edges_payload,
     }
 
+
+SQL_FETCH_EXAM_STATS_COUNTS = text(
+    """
+    SELECT
+        (SELECT COUNT(DISTINCT dk.sinh_vien_id) FROM dang_ky_thi dk WHERE dk.ky_thi_id = :ky_thi_id) AS total_students,
+        (SELECT COUNT(*) FROM dang_ky_thi dk WHERE dk.ky_thi_id = :ky_thi_id) AS total_registrations,
+        (SELECT COUNT(*) FROM phong_thi pt WHERE pt.dang_su_dung = TRUE) AS total_rooms
+    """
+)
+
+SQL_FETCH_EXAM_SHIFT_BREAKDOWN = text(
+    """
+    SELECT
+        ct.stt_ca,
+        ct.ngay_thi,
+        ct.gio_bat_dau,
+        ct.gio_ket_thuc,
+        ct.thuat_toan,
+        COUNT(DISTINCT lt.mon_hoc_id) AS course_count,
+        COALESCE(SUM(lt.so_luong_sv), 0) AS students,
+        COUNT(DISTINCT lt.phong_thi_id) AS rooms_used,
+        COALESCE(SUM(pt.suc_chua), 0) AS capacity_used
+    FROM ca_thi ct
+    LEFT JOIN lich_thi lt ON lt.ca_thi_id = ct.id
+    LEFT JOIN phong_thi pt ON pt.id = lt.phong_thi_id
+    WHERE ct.ky_thi_id = :ky_thi_id
+    GROUP BY ct.id, ct.stt_ca, ct.ngay_thi, ct.gio_bat_dau, ct.gio_ket_thuc, ct.thuat_toan
+    ORDER BY ct.stt_ca ASC, ct.id ASC
+    """
+)
+
+SQL_FETCH_STUDENT_DAILY_EXAM_LOADS = text(
+    """
+    SELECT
+        per_day.sinh_vien_id,
+        MAX(per_day.exams_in_day) AS max_exams_per_day
+    FROM (
+        SELECT
+            dk.sinh_vien_id,
+            ct.ngay_thi,
+            COUNT(DISTINCT dk.mon_hoc_id) AS exams_in_day
+        FROM dang_ky_thi dk
+        INNER JOIN lich_thi lt ON lt.mon_hoc_id = dk.mon_hoc_id
+        INNER JOIN ca_thi ct ON ct.id = lt.ca_thi_id AND ct.ky_thi_id = dk.ky_thi_id
+        WHERE dk.ky_thi_id = :ky_thi_id
+        GROUP BY dk.sinh_vien_id, ct.ngay_thi
+    ) AS per_day
+    GROUP BY per_day.sinh_vien_id
+    """
+)
+
+
+def _classify_shift_load_status(utilization_percent: float) -> str:
+    """Phân loại trạng thái tải phòng của một ca thi khớp với giao diện stats.js."""
+    if utilization_percent >= 80.0:
+        return "Tải cao"
+    if utilization_percent >= 65.0:
+        return "Ổn định"
+    return "Thông thoáng"
+
+
+def get_exam_stats_payload(
+    db: Session,
+    ky_thi_id: int,
+    *,
+    top_n: int = 5,
+) -> Dict[str, Any]:
+    """Tổng hợp số liệu KPI và dữ liệu biểu đồ phân tích cho kỳ thi (UC13, UC14 - TV3 Ngày 12).
+
+    Trả về:
+    - KPI tổng quan: |V| môn thi, |E| cạnh xung đột, số SV, lượt đăng ký, số phòng, số ca thi,
+      tỷ lệ xung đột (%), tỷ lệ lấp đầy phòng trung bình (%).
+    - Top môn có bậc đỉnh deg(v) cao nhất (`top_degree_courses`).
+    - Phân bố số môn thi tối đa trong 1 ngày của sinh viên (`daily_exam_distribution`).
+    - Chi tiết tải phòng từng ca thi (`shifts_breakdown`).
+    - Đối chứng DSatur vs Welsh-Powell ở chế độ Dry-Run (`algorithm_comparison`, `dsatur_shifts`, `welsh_powell_shifts`).
+    """
+    exam_id = _validate_ky_thi_id(ky_thi_id)
+    if not isinstance(top_n, int) or isinstance(top_n, bool) or top_n < 1 or top_n > 20:
+        raise ValueError("top_n phải là số nguyên trong khoảng [1, 20].")
+
+    exam_row = (
+        db.execute(SQL_FETCH_EXAM_GRAPH_META, {"ky_thi_id": exam_id})
+        .mappings()
+        .first()
+    )
+    if exam_row is None:
+        raise ExamNotFoundError(f"Không tìm thấy kỳ thi với id={exam_id}.")
+
+    counts_row = (
+        db.execute(SQL_FETCH_EXAM_STATS_COUNTS, {"ky_thi_id": exam_id})
+        .mappings()
+        .first()
+    )
+    total_students = int(counts_row["total_students"] or 0) if counts_row else 0
+    total_registrations = int(counts_row["total_registrations"] or 0) if counts_row else 0
+    total_rooms = int(counts_row["total_rooms"] or 0) if counts_row else 0
+
+    graph = build_conflict_graph_from_db(db, exam_id, verify_exam_exists=False)
+    graph_metrics = get_graph_metrics(graph)
+    total_courses = graph.number_of_nodes()
+    total_edges = graph.number_of_edges()
+
+    # Ánh xạ môn -> ca thi đã lưu để tính xung đột & gắn stt_ca cho top_degree_courses
+    assignment_rows = (
+        db.execute(SQL_FETCH_EXAM_GRAPH_ASSIGNMENTS, {"ky_thi_id": exam_id})
+        .mappings()
+        .all()
+    )
+    shift_by_course: Dict[str, int] = {}
+    detected_algorithm: Optional[str] = None
+    for row in assignment_rows:
+        code = str(row["ma_mon"]).strip()
+        if code not in shift_by_course:
+            shift_by_course[code] = int(row["stt_ca"])
+        if detected_algorithm is None and row["thuat_toan"]:
+            detected_algorithm = str(row["thuat_toan"]).strip()
+
+    conflict_edges_count = 0
+    for u, v in graph.edges():
+        su = shift_by_course.get(u)
+        sv = shift_by_course.get(v)
+        if su is not None and sv is not None and su == sv:
+            conflict_edges_count += 1
+
+    conflict_rate_percent = (
+        round((conflict_edges_count / total_edges) * 100.0, 2) if total_edges > 0 else 0.0
+    )
+
+    # Top N môn có bậc đỉnh deg(v) cao nhất
+    course_degree_items: List[Dict[str, Any]] = []
+    for code, attrs in graph.nodes(data=True):
+        deg = int(graph.degree(code))
+        total_weight = sum(
+            int(edge_attrs.get("weight", 0))
+            for _, _, edge_attrs in graph.edges(code, data=True)
+        )
+        course_degree_items.append(
+            {
+                "mon_hoc_id": int(attrs["mon_hoc_id"]),
+                "ma_mon": str(code),
+                "ten_mon": str(attrs.get("ten_mon", "")),
+                "degree": deg,
+                "so_sv": int(attrs.get("size", 0)),
+                "total_conflict_weight": total_weight,
+                "stt_ca": shift_by_course.get(str(code)),
+            }
+        )
+    course_degree_items.sort(
+        key=lambda item: (-item["degree"], -item["so_sv"], item["ma_mon"])
+    )
+    top_degree_courses = course_degree_items[:top_n]
+
+    # Chi tiết từng ca thi & tỷ lệ lấp đầy phòng TB
+    shift_rows = (
+        db.execute(SQL_FETCH_EXAM_SHIFT_BREAKDOWN, {"ky_thi_id": exam_id})
+        .mappings()
+        .all()
+    )
+    shifts_breakdown: List[Dict[str, Any]] = []
+    total_util_sum = 0.0
+    for row in shift_rows:
+        stt_ca = int(row["stt_ca"])
+        ngay_thi = _coerce_date(row["ngay_thi"], "ngay_thi") if row["ngay_thi"] is not None else None
+        gio_bat_dau = _coerce_time_value(row["gio_bat_dau"])
+        gio_ket_thuc = _coerce_time_value(row["gio_ket_thuc"])
+        khung_gio = (
+            f"{gio_bat_dau.strftime('%H:%M')} - {gio_ket_thuc.strftime('%H:%M')}"
+            if gio_bat_dau and gio_ket_thuc
+            else ""
+        )
+        students_in_shift = int(row["students"] or 0)
+        capacity_used = int(row["capacity_used"] or 0)
+        util_pct = (
+            round((students_in_shift / capacity_used) * 100.0, 1)
+            if capacity_used > 0
+            else 0.0
+        )
+        total_util_sum += util_pct
+        if detected_algorithm is None and row["thuat_toan"]:
+            detected_algorithm = str(row["thuat_toan"]).strip()
+
+        shifts_breakdown.append(
+            {
+                "stt_ca": stt_ca,
+                "label": f"Ca {stt_ca}",
+                "ngay_thi": ngay_thi,
+                "gio_bat_dau": gio_bat_dau,
+                "gio_ket_thuc": gio_ket_thuc,
+                "khung_gio": khung_gio,
+                "course_count": int(row["course_count"] or 0),
+                "students": students_in_shift,
+                "rooms_used": int(row["rooms_used"] or 0),
+                "capacity_used": capacity_used,
+                "utilization_percent": util_pct,
+                "status": _classify_shift_load_status(util_pct),
+            }
+        )
+
+    total_shifts = len(shifts_breakdown)
+    is_scheduled = total_shifts > 0
+    avg_room_utilization_percent = (
+        round(total_util_sum / total_shifts, 1) if total_shifts > 0 else 0.0
+    )
+
+    # Phân bố số môn thi tối đa / ngày của sinh viên
+    bucket_1 = 0
+    bucket_2 = 0
+    bucket_3_plus = 0
+    if is_scheduled:
+        daily_rows = (
+            db.execute(SQL_FETCH_STUDENT_DAILY_EXAM_LOADS, {"ky_thi_id": exam_id})
+            .mappings()
+            .all()
+        )
+        for row in daily_rows:
+            peak = int(row["max_exams_per_day"] or 0)
+            if peak == 1:
+                bucket_1 += 1
+            elif peak == 2:
+                bucket_2 += 1
+            elif peak >= 3:
+                bucket_3_plus += 1
+
+    daily_exam_distribution = [
+        {"label": "1 môn / ngày", "min_exams": 1, "max_exams": 1, "students": bucket_1},
+        {"label": "2 môn / ngày", "min_exams": 2, "max_exams": 2, "students": bucket_2},
+        {"label": "3+ môn / ngày", "min_exams": 3, "max_exams": None, "students": bucket_3_plus},
+    ]
+
+    # Đối chứng DSatur vs Welsh-Powell (Dry-Run); bỏ qua an toàn nếu kỳ thi chưa có đăng ký/phòng
+    algorithm_comparison: Optional[Dict[str, Any]] = None
+    dsatur_shifts: Optional[int] = None
+    welsh_powell_shifts: Optional[int] = None
+    if total_courses > 0 and total_rooms > 0:
+        try:
+            bench = benchmark_exam_algorithms(db, exam_id)
+            algorithm_comparison = bench["comparison"]
+            dsatur_shifts = int(algorithm_comparison["dsatur_shifts"])
+            welsh_powell_shifts = int(algorithm_comparison["welsh_powell_shifts"])
+        except SchedulingBusinessError:
+            algorithm_comparison = None
+
+    return {
+        "ky_thi_id": int(exam_row["id"]),
+        "ma_ky_thi": str(exam_row["ma_ky_thi"]).strip(),
+        "ten_ky_thi": str(exam_row["ten_ky_thi"]).strip(),
+        "trang_thai": str(exam_row["trang_thai"]).strip(),
+        "thuat_toan": detected_algorithm,
+        "total_courses": total_courses,
+        "total_edges": total_edges,
+        "total_students": total_students,
+        "total_registrations": total_registrations,
+        "total_rooms": total_rooms,
+        "total_shifts": total_shifts,
+        "is_scheduled": is_scheduled,
+        "conflict_edges_count": conflict_edges_count,
+        "conflict_rate_percent": conflict_rate_percent,
+        "avg_room_utilization_percent": avg_room_utilization_percent,
+        "dsatur_shifts": dsatur_shifts,
+        "welsh_powell_shifts": welsh_powell_shifts,
+        "graph_metrics": graph_metrics,
+        "top_degree_courses": top_degree_courses,
+        "daily_exam_distribution": daily_exam_distribution,
+        "shifts_breakdown": shifts_breakdown,
+        "algorithm_comparison": algorithm_comparison,
+    }
+
+
