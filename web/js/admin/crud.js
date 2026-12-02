@@ -782,6 +782,16 @@ function renderExamTable() {
       () => startEditExam(kt.ma_ky_thi),
       () => deleteExam(kt.ma_ky_thi)
     );
+    if (kt.trang_thai !== "cong_bo") {
+      const pubBtn = document.createElement("button");
+      pubBtn.type = "button";
+      pubBtn.setAttribute("data-publish-exam", String(kt.ma_ky_thi || ""));
+      pubBtn.className =
+        "px-2 py-1 rounded text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer";
+      pubBtn.textContent = "Công bố";
+      pubBtn.onclick = () => publishExamFromCrud(kt);
+      tdAct.prepend(pubBtn);
+    }
     tr.append(tdCode, tdName, tdRange, tdShifts, tdStatus, tdAct);
     tbody.appendChild(tr);
   });
@@ -934,6 +944,23 @@ function startEditExam(maKyThi) {
   if (titleEl) titleEl.textContent = "Chỉnh sửa kỳ thi";
   if (submitEl) submitEl.textContent = "Lưu thay đổi";
   openCrudModal("exam-crud-modal", "exam-form-ten");
+}
+
+async function publishExamFromCrud(exam) {
+  if (!exam || !exam.id) return null;
+  try {
+    const updated = await apiFetch(`/ky-thi/${exam.id}`, {
+      method: "PUT",
+      body: { trang_thai: "cong_bo" },
+    });
+    exam.trang_thai = (updated && updated.trang_thai) || "cong_bo";
+    renderExamTable();
+    return updated;
+  } catch (err) {
+    const msg = err && err.message ? err.message : "Không thể công bố kỳ thi.";
+    if (typeof showToast === "function") showToast(msg, "error");
+    return null;
+  }
 }
 
 function deleteExam(maKyThi) {
