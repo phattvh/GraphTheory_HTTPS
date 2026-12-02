@@ -141,3 +141,55 @@ class ExamGraphResponse(BaseModel):
     nodes: list[CytoscapeNodeElement]
     edges: list[CytoscapeEdgeElement]
 
+
+BenchmarkWinner = Literal["DSATUR", "WELSH_POWELL", "TIE"]
+
+
+class AlgorithmBenchmarkMetrics(BaseModel):
+    """Chỉ số hiệu năng và chất lượng xếp lịch của một thuật toán tô màu (UC08, UC14 - Ngày 11)."""
+
+    algorithm: ScheduleAlgorithm
+    chromatic_colors: int
+    total_shifts: int
+    total_rooms_used: int
+    avg_room_utilization_percent: float
+    split_courses_count: int
+    spilled_courses_count: int
+    coloring_time_ms: float
+    pipeline_time_ms: float
+    is_valid: bool
+    conflicts_count: int
+
+
+class AlgorithmComparisonSummary(BaseModel):
+    """Tổng hợp so sánh đối chứng DSatur vs Welsh-Powell về số ca chi(G) và thời gian xử lý."""
+
+    dsatur_colors: int
+    welsh_powell_colors: int
+    color_difference: int
+    dsatur_shifts: int
+    welsh_powell_shifts: int
+    shift_difference: int
+    coloring_winner: BenchmarkWinner
+    schedule_winner: BenchmarkWinner
+    dsatur_coloring_ms: float
+    welsh_powell_coloring_ms: float
+    dsatur_pipeline_ms: float
+    welsh_powell_pipeline_ms: float
+    both_valid: bool
+
+
+class ScheduleBenchmarkResponse(BaseModel):
+    """Phản hồi API chạy đối chứng đồng thời DSatur và Welsh-Powell (POST /api/v1/exams/{exam_id}/schedule/compare)."""
+
+    ky_thi_id: int
+    ma_ky_thi: str
+    total_courses: int
+    total_edges: int
+    total_students: int
+    graph_build_ms: float
+    graph_metrics: dict[str, Any]
+    dsatur: AlgorithmBenchmarkMetrics
+    welsh_powell: AlgorithmBenchmarkMetrics
+    comparison: AlgorithmComparisonSummary
+
