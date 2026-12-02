@@ -1232,7 +1232,10 @@ def benchmark_exam_algorithms(
 
     # 2. Chạy pipeline đầy đủ (Tô màu -> FFD/Overflow -> Verifier) ở chế độ Dry-Run (không kiểm biên ngay_ket_thuc
     #    để vẫn đo được số ca thực tế của thuật toán kém tối ưu hơn khi đối chiếu).
+    graph_metrics: Optional[Dict[str, Any]] = None
+
     def _run_pipeline_timed(algo_name: str, chromatic_colors: int, coloring_ms: float) -> Dict[str, Any]:
+        nonlocal graph_metrics
         t_start = time.perf_counter()
         pipe = execute_scheduling_pipeline(
             G,
@@ -1245,6 +1248,8 @@ def benchmark_exam_algorithms(
             ngay_ket_thuc=None,
         )
         pipeline_ms = round((time.perf_counter() - t_start) * 1000.0, 4)
+        if graph_metrics is None:
+            graph_metrics = pipe.get("graph_metrics")
         conflicts_count = int(
             (pipe.get("verifier") or {})
             .get("checks", {})
@@ -1287,7 +1292,8 @@ def benchmark_exam_algorithms(
         schedule_winner = "TIE"
 
     total_students = sum(int(G.nodes[n].get("size", 0)) for n in G.nodes())
-    graph_metrics = get_graph_metrics(G)
+    if graph_metrics is None:
+        graph_metrics = get_graph_metrics(G)
 
     return {
         "ky_thi_id": int(exam_row["id"]),
