@@ -1200,7 +1200,12 @@ function attachCytoscapeEventHandlers(cy) {
   if (!cy || typeof cy.on !== "function") return;
   cy.on("tap", "node", (evt) => {
     const id = evt && evt.target && typeof evt.target.id === "function" ? evt.target.id() : null;
-    if (id) focusGraphNode(id);
+    if (id) {
+      focusGraphNode(id);
+      if (typeof openGraphNodeModal === "function") {
+        openGraphNodeModal(id);
+      }
+    }
   });
   cy.on("tap", "edge", (evt) => {
     if (simulationTimerId !== null) {
@@ -1688,8 +1693,137 @@ async function submitScheduleRun(event) {
   }
 }
 
+/**
+ * Mở modal chi tiết môn thi khi người dùng click vào một đỉnh (node) trên Cytoscape.js.
+ * Hiển thị tên môn, mã môn, số SV đăng ký, bậc đỉnh deg(v), ca/phòng thi và danh sách đỉnh kề.
+ * @param {string} nodeId
+ */
+function openGraphNodeModal(nodeId) {
+  const modal = document.getElementById("graph-node-modal");
+  const nodeEntry = currentGraphElements.find(
+    (el) => el.data && el.data.id === nodeId && !el.data.source
+  );
+  if (!modal || !nodeEntry) return null;
+
+  const shift = getNodeShift(nodeId);
+  const shiftInfo = getShiftColorInfo(shift);
+  const meta = currentCourseMetadata[nodeId] ||
+    SAMPLE_COURSE_METADATA[nodeId] || {
+      ten_mon: nodeEntry.data.ten_mon || nodeEntry.data.label || nodeId,
+      so_sv: Number(nodeEntry.data.so_sv || 0),
+      rooms: Array.isArray(nodeEntry.data.rooms) ? nodeEntry.data.rooms : [],
+    };
+  const adjEdges = getAdjacentEdgesForNode(nodeId);
+  const degree = adjEdges.length || Number(nodeEntry.data.degree || 0);
+
+  const titleEl = document.getElementById("node-modal-title");
+  const badgeEl = document.getElementById("node-modal-shift-badge");
+  const codeEl = document.getElementById("node-modal-code");
+  const studentsEl = document.getElementById("node-modal-students");
+  const degreeEl = document.getElementById("node-modal-degree");
+  const shiftTimeEl = document.getElementById("node-modal-shift-time");
+  const roomsEl = document.getElementById("node-modal-rooms");
+  const neighborsEl = document.getElementById("node-modal-neighbors");
+
+  if (titleEl) titleEl.textContent = meta.ten_mon;
+  if (badgeEl) {
+    badgeEl.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${shiftInfo.badgeClass}`;
+    badgeEl.textContent = shiftInfo.label;
+  }
+  if (codeEl) codeEl.textContent = nodeId;
+  if (studentsEl) studentsEl.textContent = `${meta.so_sv} SV`;
+  if (degreeEl) degreeEl.textContent = String(degree);
+  if (shiftTimeEl) {
+    shiftTimeEl.textContent = shiftInfo.timeRange
+      ? `${shiftInfo.label} (${shiftInfo.timeRange})`
+      : shiftInfo.label;
+  }
+  if (roomsEl) {
+    roomsEl.textContent =
+      meta.rooms && meta.rooms.length ? meta.rooms.join(", ") : "Chưa phân phòng";
+  }
+
+  if (neighborsEl && typeof neighborsEl.replaceChildren === "function") {
+    neighborsEl.replaceChildren();
+    if (adjEdges.length === 0) {
+      const emptyLi = document.createElement("li");
+      emptyLi.className = "px-3 py-2.5 text-slate-500 text-center";
+      emptyLi.textContent = "Không có môn thi xung đột (đỉnh cô lập, deg = 0)";
+      neighborsEl.appendChild(emptyLi);
+    } else {
+      adjEdges.forEach((edge) => {
+        const neighborId = edge.data.source === nodeId ? edge.data.target : edge.data.source;
+        const nbMeta = currentCourseMetadata[neighborId] || SAMPLE_COURSE_METADATA[neighborId];
+        const nbShift = getNodeShift(neighborId);
+        const nbShiftInfo = getShiftColorInfo(nbShift);
+
+        const li = document.createElement("li");
+        li.className = "flex items-center justify-between gap-2 px-3 py-2 hover:bg-white transition";
+
+        const leftBtn = document.createElement("button");
+        leftBtn.type = "button";
+        leftBtn.className = "text-left min-w-0 flex-1 cursor-pointer";
+        leftBtn.onclick = () => {
+          focusGraphNode(neighborId);
+          openGraphNodeModal(neighborId);
+        };
+
+        const codeSpan = document.createElement("span");
+        codeSpan.className = "font-mono font-bold text-slate-900 mr-1.5";
+        codeSpan.textContent = neighborId;
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "text-slate-600";
+        nameSpan.textContent = nbMeta ? nbMeta.ten_mon : "";
+
+        leftBtn.append(codeSpan, nameSpan);
+
+        const rightWrap = document.createElement("div");
+        rightWrap.className = "flex items-center gap-1.5 shrink-0";
+
+        const weightSpan = document.createElement("span");
+        weightSpan.className = "text-[11px] font-medium text-slate-500 tabular-nums";
+        weightSpan.textContent = `${edge.data.weight || 0} SV chung`;
+
+        const shiftBadge = document.createElement("span");
+        shiftBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-semibold ${nbShiftInfo.badgeClass}`;
+        shiftBadge.textContent = nbShiftInfo.label;
+
+        rightWrap.append(weightSpan, shiftBadge);
+        li.append(leftBtn, rightWrap);
+        neighborsEl.appendChild(li);
+      });
+    }
+  }
+
+  modal.classList.remove("hidden");
+  if (document.body && document.body.classList) {
+    document.body.classList.add("overflow-hidden");
+  }
+  return { nodeId, degree, so_sv: meta.so_sv, shift };
+}
+
+function closeGraphNodeModal() {
+  const modal = document.getElementById("graph-node-modal");
+  if (!modal) return;
+  modal.classList.add("hidden");
+  const scheduleModal = document.getElementById("schedule-run-modal");
+  const isScheduleOpen =
+    scheduleModal && scheduleModal.classList && !scheduleModal.classList.contains("hidden");
+  if (!isScheduleOpen && document.body && document.body.classList) {
+    document.body.classList.remove("overflow-hidden");
+  }
+}
+
+function handleGraphNodeModalBackdropClick(event) {
+  if (event && event.target && event.target.id === "graph-node-modal") {
+    closeGraphNodeModal();
+  }
+}
+
 document.addEventListener("keydown", (event) => {
   if (event && event.key === "Escape") {
+    closeGraphNodeModal();
     closeScheduleModal();
   }
 });
