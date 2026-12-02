@@ -356,10 +356,12 @@ function applyColoringToCytoscape(shiftByNode) {
 
 function renderGraphLegend() {
   const container = document.getElementById("graph-legend-buttons");
+  const summaryEl = document.getElementById("graph-legend-summary");
   if (!container || typeof container.replaceChildren !== "function") return;
 
   const grouped = {};
-  getGraphNodesList().forEach((n) => {
+  const nodes = getGraphNodesList();
+  nodes.forEach((n) => {
     const shift = getNodeShift(n.data.id);
     if (!grouped[shift]) grouped[shift] = [];
     grouped[shift].push(n.data.id);
@@ -372,6 +374,7 @@ function renderGraphLegend() {
   container.replaceChildren();
   shifts.forEach((shift) => {
     const info = getShiftColorInfo(shift);
+    const count = grouped[shift].length;
     const isActive = activeShiftFilter === shift;
     const btn = document.createElement("button");
     btn.type = "button";
@@ -384,14 +387,42 @@ function renderGraphLegend() {
 
     const dot = document.createElement("span");
     dot.className = `w-2.5 h-2.5 rounded-full shrink-0 ${info.dotClass}`;
+    if (info.bg && dot.style) {
+      dot.style.backgroundColor = info.bg;
+    }
     dot.setAttribute("aria-hidden", "true");
 
     const text = document.createElement("span");
     text.textContent = info.timeRange ? `${info.label}: ${info.timeRange}` : info.label;
 
-    btn.append(dot, text);
+    const countBadge = document.createElement("span");
+    countBadge.className = isActive
+      ? "ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white tabular-nums"
+      : "ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-slate-600 border border-slate-200 tabular-nums";
+    countBadge.textContent = `${count} môn`;
+
+    btn.append(dot, text, countBadge);
     container.appendChild(btn);
   });
+
+  if (activeShiftFilter !== null) {
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.id = "btn-legend-reset-filter";
+    resetBtn.className =
+      "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition cursor-pointer";
+    resetBtn.textContent = "Tất cả";
+    resetBtn.onclick = () => clearGraphHighlight();
+    container.appendChild(resetBtn);
+  }
+
+  if (summaryEl) {
+    const coloredShifts = shifts.filter((s) => s > 0).length;
+    summaryEl.textContent =
+      nodes.length > 0
+        ? `Tổng: ${nodes.length} môn · ${coloredShifts} ca thi (click ca để lọc)`
+        : "Chưa có dữ liệu ca thi";
+  }
 }
 
 function appendInspectorRow(listEl, label, valueNodeOrText) {
@@ -1042,6 +1073,15 @@ function initInspectorCornerDrag() {
   });
 }
 
+let activeGraphLayout = "concentric";
+
+const GRAPH_LAYOUT_LABELS = {
+  concentric: "Concentric",
+  cose: "CoSE",
+  circle: "Circle",
+  grid: "Grid",
+};
+
 function getConcentricLayoutOptions() {
   return {
     name: "concentric",
@@ -1058,6 +1098,80 @@ function getConcentricLayoutOptions() {
     },
     levelWidth: () => 1,
   };
+}
+
+function getGraphLayoutOptions(layoutName = activeGraphLayout) {
+  const normalized = String(layoutName || "concentric").toLowerCase();
+  if (normalized === "cose") {
+    return {
+      name: "cose",
+      animate: true,
+      animationDuration: 350,
+      padding: 36,
+      nodeRepulsion: 8000,
+      idealEdgeLength: 110,
+      gravity: 0.35,
+    };
+  }
+  if (normalized === "circle") {
+    return {
+      name: "circle",
+      animate: false,
+      padding: 32,
+      avoidOverlap: true,
+      spacingFactor: 1.1,
+    };
+  }
+  if (normalized === "grid") {
+    return {
+      name: "grid",
+      animate: false,
+      padding: 32,
+      avoidOverlap: true,
+      condense: false,
+    };
+  }
+  return getConcentricLayoutOptions();
+}
+
+function updateLayoutFilterButtons() {
+  const layoutKeys = ["concentric", "cose", "circle", "grid"];
+  const activeClass =
+    "px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white transition cursor-pointer";
+  const inactiveClass =
+    "px-2.5 py-1 rounded-md text-xs font-medium text-slate-700 hover:bg-white transition cursor-pointer";
+
+  layoutKeys.forEach((key) => {
+    const btn = document.getElementById(`btn-layout-${key}`);
+    if (!btn) return;
+    const isActive = activeGraphLayout === key;
+    btn.className = isActive ? activeClass : inactiveClass;
+    btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+  });
+}
+
+/**
+ * Chuyển đổi bộ lọc bố cục đồ thị Cytoscape.js (Concentric, CoSE, Circle, Grid).
+ * @param {"concentric"|"cose"|"circle"|"grid"} layoutName
+ */
+function setGraphLayout(layoutName) {
+  const normalized = GRAPH_LAYOUT_LABELS[String(layoutName || "").toLowerCase()]
+    ? String(layoutName).toLowerCase()
+    : "concentric";
+  activeGraphLayout = normalized;
+  updateLayoutFilterButtons();
+
+  const options = getGraphLayoutOptions(normalized);
+  if (cyInstance && typeof cyInstance.layout === "function") {
+    const layout = cyInstance.layout(options);
+    if (layout && typeof layout.run === "function") {
+      layout.run();
+    }
+    updateZoomStatusLabel();
+  }
+
+  setStatusBannerText(`Đã chuyển bố cục đồ thị: ${GRAPH_LAYOUT_LABELS[normalized]}`);
+  return options;
 }
 
 /**
@@ -1239,7 +1353,7 @@ function applyGraphElementsToCytoscape(elements) {
     if (elements.length) {
       cyInstance.add(elements);
       if (typeof cyInstance.layout === "function") {
-        const layout = cyInstance.layout(getConcentricLayoutOptions());
+        const layout = cyInstance.layout(getGraphLayoutOptions(activeGraphLayout));
         if (layout && typeof layout.run === "function") {
           layout.run();
         }
@@ -1256,7 +1370,7 @@ function applyGraphElementsToCytoscape(elements) {
     container,
     elements,
     style: CYTOSCAPE_STYLE,
-    layout: getConcentricLayoutOptions(),
+    layout: getGraphLayoutOptions(activeGraphLayout),
     minZoom: 0.4,
     maxZoom: 2.5,
     userZoomingEnabled: true,
@@ -1420,7 +1534,7 @@ function initConflictGraph() {
     container,
     elements: currentGraphElements,
     style: CYTOSCAPE_STYLE,
-    layout: getConcentricLayoutOptions(),
+    layout: getGraphLayoutOptions(activeGraphLayout),
     minZoom: 0.4,
     maxZoom: 2.5,
     userZoomingEnabled: true,
@@ -1431,6 +1545,7 @@ function initConflictGraph() {
   attachCytoscapeEventHandlers(cyInstance);
 
   updateAlgorithmButtons();
+  updateLayoutFilterButtons();
   renderGraphLegend();
   updateClearFocusButtonVisibility();
   if (typeof initInspectorCornerDrag === "function") {
