@@ -21,12 +21,14 @@ from backend.schemas.schedule import (
     ExamGraphResponse,
     ExamScheduleItemOut,
     ExamScheduleListResponse,
+    ScheduleBenchmarkResponse,
     ScheduleRunRequest,
     ScheduleRunResponse,
 )
 from backend.services.scheduler_service import (
     ExamNotFoundError,
     SchedulingBusinessError,
+    benchmark_exam_algorithms,
     get_exam_conflict_graph_payload,
     run_exam_schedule,
 )
@@ -228,6 +230,32 @@ def get_exam_conflict_graph(
             detail=str(exc),
         ) from exc
     except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post("/{exam_id}/schedule/compare", response_model=ScheduleBenchmarkResponse)
+def compare_exam_schedule_algorithms(
+    exam_id: int = Path(
+        ...,
+        ge=1,
+        le=MAX_PG_BIGINT,
+        description="ID kỳ thi cần chạy đối chứng thuật toán DSatur vs Welsh-Powell.",
+    ),
+    db: Session = Depends(get_db),
+    _admin: NguoiDung = Depends(require_admin),
+):
+    """Chạy đối chứng đồng thời DSatur và Welsh-Powell ở chế độ Dry-Run, đo thời gian & so sánh số ca chi(G) (UC08, UC14)."""
+    try:
+        return benchmark_exam_algorithms(db, exam_id)
+    except ExamNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except (SchedulingBusinessError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
