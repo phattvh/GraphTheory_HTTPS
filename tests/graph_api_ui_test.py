@@ -14,9 +14,9 @@ GRAPH_JS = WEB_DIR / "js" / "admin" / "graph.js"
 
 
 def test_graph_api_html_and_js_symbols():
-    """Kiểm tra phần tử trạng thái trong graph.html và các hàm API đồ thị trong graph.js."""
+    """Kiểm tra graph.html đã bỏ thanh tiêu đề/banner thừa và giữ đủ các hàm API đồ thị trong graph.js."""
     html = GRAPH_HTML.read_text(encoding="utf-8")
-    assert 'id="graph-status-banner"' in html, "Thiếu #graph-status-banner trong graph.html"
+    assert 'id="graph-status-banner"' not in html, "Đã bỏ ô #graph-status-banner khỏi graph.html"
 
     js = GRAPH_JS.read_text(encoding="utf-8")
     assert "innerHTML" not in js, "web/js/admin/graph.js không được dùng innerHTML"
