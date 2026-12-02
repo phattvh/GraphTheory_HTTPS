@@ -288,3 +288,9 @@ vm.runInContext(code, context);
         encoding="utf-8",
     )
     assert proc.returncode == 0, f"Node test thất bại:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+
+
+if __name__ == "__main__":
+    test_graph_api_html_and_js_symbols()
+    test_graph_api_cytoscape_rendering_runtime()
+    print("ALL GRAPH API UI TESTS PASSED!")

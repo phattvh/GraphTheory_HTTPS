@@ -235,3 +235,9 @@ assert.strictEqual(elementsById["graph-node-modal"].classList.contains("hidden")
         encoding="utf-8",
     )
     assert proc.returncode == 0, f"Node test thất bại:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+
+
+if __name__ == "__main__":
+    test_graph_node_modal_html_and_js_symbols()
+    test_graph_node_modal_runtime_click_and_close()
+    print("ALL GRAPH NODE MODAL UI TESTS PASSED!")
