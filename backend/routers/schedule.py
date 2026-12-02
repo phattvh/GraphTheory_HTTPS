@@ -31,6 +31,7 @@ from backend.schemas.schedule import (
     ExamGraphResponse,
     ExamScheduleItemOut,
     ExamScheduleListResponse,
+    ExamStatsResponse,
     ScheduleBenchmarkResponse,
     ScheduleRunRequest,
     ScheduleRunResponse,
@@ -40,6 +41,7 @@ from backend.services.scheduler_service import (
     SchedulingBusinessError,
     benchmark_exam_algorithms,
     get_exam_conflict_graph_payload,
+    get_exam_stats_payload,
     run_exam_schedule,
 )
 
@@ -299,6 +301,38 @@ def compare_exam_schedule_algorithms(
             detail=str(exc),
         ) from exc
     except (SchedulingBusinessError, ValueError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc),
+        ) from exc
+
+
+@router.get("/{exam_id}/stats", response_model=ExamStatsResponse)
+def get_exam_stats(
+    exam_id: int = Path(
+        ...,
+        ge=1,
+        le=MAX_PG_BIGINT,
+        description="ID kỳ thi cần lấy thống kê KPI & dữ liệu biểu đồ phân tích.",
+    ),
+    top_n: int = Query(
+        default=5,
+        ge=1,
+        le=20,
+        description="Số lượng môn có bậc đỉnh deg(v) cao nhất cần trả về (mặc định Top 5).",
+    ),
+    db: Session = Depends(get_db),
+    _admin: NguoiDung = Depends(require_admin),
+):
+    """Trả về số liệu tổng hợp KPI & dữ liệu cho các biểu đồ phân tích Chart.js (UC13, UC14 - TV3 Ngày 12)."""
+    try:
+        return get_exam_stats_payload(db, exam_id, top_n=top_n)
+    except ExamNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
         raise HTTPException(
             status_code=422,
             detail=str(exc),
