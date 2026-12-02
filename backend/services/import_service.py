@@ -1053,6 +1053,126 @@ def persist_import_result(
     )
 
 
+def fetch_export_rows(
+    db: Session,
+    entity: str,
+    *,
+    ky_thi_id: Optional[int] = None,
+) -> tuple[list[str], list[list[str]]]:
+    """Truy vấn dữ liệu danh mục / đăng ký thi theo đúng thứ tự cột chuẩn và chống Formula Injection."""
+    from backend.models.models import DangKyThi, KyThi, MonHoc, PhongThi, SinhVien
+
+    spec = get_entity_spec(entity)
+    headers = list(spec.allowed_headers)
+
+    if spec.entity == "ky_thi":
+        items = db.query(KyThi).order_by(KyThi.id.asc()).all()
+        raw_rows = [
+            [
+                item.ma_ky_thi,
+                item.ten_ky_thi,
+                item.ngay_bat_dau,
+                item.ngay_ket_thuc,
+                item.so_ca_moi_ngay,
+                item.trang_thai,
+            ]
+            for item in items
+        ]
+    elif spec.entity == "mon_hoc":
+        items = db.query(MonHoc).order_by(MonHoc.ma_mon.asc(), MonHoc.id.asc()).all()
+        raw_rows = [
+            [item.ma_mon, item.ten_mon, item.thoi_luong_phut, item.so_tin_chi]
+            for item in items
+        ]
+    elif spec.entity == "sinh_vien":
+        items = db.query(SinhVien).order_by(SinhVien.mssv.asc(), SinhVien.id.asc()).all()
+        raw_rows = [
+            [item.mssv, item.ho_ten, item.email, item.lop_sinh_hoat]
+            for item in items
+        ]
+    elif spec.entity == "phong_thi":
+        items = db.query(PhongThi).order_by(PhongThi.ma_phong.asc(), PhongThi.id.asc()).all()
+        raw_rows = [
+            [
+                item.ma_phong,
+                item.ten_phong,
+                item.suc_chua,
+                item.toa_nha,
+                "true" if item.dang_su_dung else "false",
+            ]
+            for item in items
+        ]
+    else:
+        query = (
+            db.query(KyThi.ma_ky_thi, MonHoc.ma_mon, SinhVien.mssv)
+            .join(DangKyThi, DangKyThi.ky_thi_id == KyThi.id)
+            .join(MonHoc, DangKyThi.mon_hoc_id == MonHoc.id)
+            .join(SinhVien, DangKyThi.sinh_vien_id == SinhVien.id)
+        )
+        if ky_thi_id is not None:
+            exam_exists = db.query(KyThi.id).filter(KyThi.id == ky_thi_id).first()
+            if exam_exists is None:
+                raise ImportValidationError(
+                    "Không tìm thấy kỳ thi cần xuất dữ liệu đăng ký.",
+                    status_code=404,
+                )
+            query = query.filter(DangKyThi.ky_thi_id == ky_thi_id)
+        rows_tuple = query.order_by(
+            KyThi.ma_ky_thi.asc(),
+            MonHoc.ma_mon.asc(),
+            SinhVien.mssv.asc(),
+        ).all()
+        raw_rows = [list(r) for r in rows_tuple]
+
+    sanitized_rows = [sanitize_export_row(row) for row in raw_rows]
+    return headers, sanitized_rows
+
+
+def export_entity_bytes(
+    db: Session,
+    entity: str,
+    *,
+    file_format: str = "xlsx",
+    ky_thi_id: Optional[int] = None,
+) -> tuple[bytes, str, str]:
+    """Kết xuất dữ liệu sao lưu định dạng .csv (UTF-8 BOM) hoặc .xlsx (openpyxl)."""
+    spec = get_entity_spec(entity)
+    fmt = (file_format or "").strip().lower()
+    if fmt not in ("csv", "xlsx"):
+        raise ImportValidationError(
+            "Định dạng xuất chỉ hỗ trợ 'csv' hoặc 'xlsx'.",
+            status_code=400,
+        )
+
+    headers, rows = fetch_export_rows(db, spec.entity, ky_thi_id=ky_thi_id)
+
+    if fmt == "csv":
+        text_buf = io.StringIO(newline="")
+        writer = csv.writer(text_buf, lineterminator="\r\n")
+        writer.writerow(headers)
+        writer.writerows(rows)
+        # UTF-8 BOM (\ufeff) giúp Microsoft Excel nhận diện đúng dấu tiếng Việt
+        content_bytes = ("\ufeff" + text_buf.getvalue()).encode("utf-8")
+        return content_bytes, "text/csv; charset=utf-8", f"{spec.entity}_backup.csv"
+
+    workbook = openpyxl.Workbook()
+    try:
+        sheet = workbook.active
+        sheet.title = spec.label[:31]
+        sheet.append(headers)
+        for row in rows:
+            sheet.append(row)
+        out_buf = io.BytesIO()
+        workbook.save(out_buf)
+        return (
+            out_buf.getvalue(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            f"{spec.entity}_backup.xlsx",
+        )
+    finally:
+        workbook.close()
+
+
 __all__ = [
     "ALLOWED_IMPORT_EXTENSIONS",
     "DangKyThiImportRow",
@@ -1070,6 +1190,8 @@ __all__ = [
     "MAX_IMPORT_ROWS",
     "MAX_XLSX_UNCOMPRESSED_BYTES",
     "detect_import_format",
+    "export_entity_bytes",
+    "fetch_export_rows",
     "get_entity_spec",
     "neutralize_formula_cell",
     "parse_import_bytes",
