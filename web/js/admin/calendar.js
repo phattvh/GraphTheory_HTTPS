@@ -1392,6 +1392,84 @@ function initExamFullCalendar() {
   return adminCalendarInstance;
 }
 
+/**
+ * Định dạng thời điểm in lịch theo chuẩn dd/mm/yyyy HH:MM.
+ */
+function formatCalendarPrintTimestamp(dateObj = new Date()) {
+  const dt = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
+  const dd = String(dt.getDate()).padStart(2, "0");
+  const mm = String(dt.getMonth() + 1).padStart(2, "0");
+  const yyyy = dt.getFullYear();
+  const hh = String(dt.getHours()).padStart(2, "0");
+  const min = String(dt.getMinutes()).padStart(2, "0");
+  return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+}
+
+/**
+ * Cập nhật tiêu đề bản in (.print-only) cho trang Lịch thi Toàn trường (Admin)
+ * trước khi gọi window.print() hoặc khi người dùng bấm Ctrl+P (beforeprint).
+ */
+function prepareAdminCalendarPrintHeader() {
+  const examMetaEl = document.getElementById("calendar-print-exam-meta");
+  const timestampEl = document.getElementById("calendar-print-timestamp");
+
+  let examLabel = "Tất cả kỳ thi";
+  const chosenExam = Array.isArray(calendarExamsCache)
+    ? calendarExamsCache.find((ex) => ex && String(ex.id) === String(activeCalendarExamId))
+    : null;
+  if (chosenExam) {
+    const statusLabel = EXAM_STATUS_LABELS_VI[chosenExam.trang_thai] || chosenExam.trang_thai || "";
+    const baseName = chosenExam.ten_ky_thi || chosenExam.ma_ky_thi || `Kỳ thi #${chosenExam.id}`;
+    examLabel = statusLabel ? `${baseName} (${statusLabel})` : baseName;
+  } else {
+    const examSelect = document.getElementById("calendar-select-exam");
+    if (examSelect && examSelect.options && examSelect.selectedIndex >= 0) {
+      const selectedOpt = examSelect.options[examSelect.selectedIndex];
+      if (selectedOpt && selectedOpt.textContent && selectedOpt.textContent.trim()) {
+        examLabel = selectedOpt.textContent.trim();
+      }
+    }
+  }
+
+  const viewLabelMap = {
+    timeGridWeek: "Chế độ Tuần",
+    timeGridDay: "Chế độ Ngày",
+    dayGridMonth: "Chế độ Tháng",
+  };
+  const viewLabel = viewLabelMap[currentCalendarView] || "Chế độ Tuần";
+  const count = Array.isArray(activeFilteredEvents) ? activeFilteredEvents.length : 0;
+
+  if (examMetaEl) {
+    examMetaEl.textContent = `Kỳ thi: ${examLabel} | ${viewLabel} | ${count} ca thi đang hiển thị`;
+  }
+  if (timestampEl) {
+    timestampEl.textContent = `Thời gian in: ${formatCalendarPrintTimestamp()}`;
+  }
+}
+
+/**
+ * Mở hộp thoại In lịch thi / Lưu PDF của trình duyệt (UC12 UI — TV4 Ngày 13).
+ * Tự động đóng modal chi tiết ca thi nếu đang mở và cập nhật tiêu đề bản in.
+ */
+function printAdminCalendarSchedule() {
+  if (typeof closeCalendarEventModal === "function") {
+    closeCalendarEventModal();
+  }
+  prepareAdminCalendarPrintHeader();
+  if (adminCalendarInstance && typeof adminCalendarInstance.updateSize === "function") {
+    adminCalendarInstance.updateSize();
+  }
+  if (typeof window !== "undefined" && typeof window.print === "function") {
+    window.print();
+    return true;
+  }
+  return false;
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("beforeprint", prepareAdminCalendarPrintHeader);
+}
+
 document.addEventListener("keydown", (evt) => {
   if (evt && evt.key === "Escape") {
     closeCalendarEventModal();
