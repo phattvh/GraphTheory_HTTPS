@@ -30,8 +30,11 @@
       display: none !important;
       -webkit-appearance: none;
     }
+    :root {
+      --graph-drag-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+    }
     #graph-inspector-panel.is-dragging {
-      box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+      box-shadow: var(--graph-drag-shadow);
       cursor: grabbing;
     }
     button:disabled, select:disabled, input:disabled {
@@ -486,7 +489,7 @@
             <div class="grid grid-cols-3 gap-3">
               <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div class="text-[11px] font-medium text-slate-500">Mã môn thi</div>
-                <div id="node-modal-code" class="text-sm font-bold text-slate-900 mt-0.5 font-mono">—</div>
+                <div id="node-modal-code" class="text-sm font-bold text-slate-900 mt-0.5 font-mono">--</div>
               </div>
               <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div class="text-[11px] font-medium text-slate-500">Số sinh viên</div>
@@ -501,7 +504,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div class="p-3 rounded-xl bg-white border border-slate-200">
                 <div class="text-[11px] font-medium text-slate-500">Khung giờ ca thi</div>
-                <div id="node-modal-shift-time" class="font-semibold text-slate-900 mt-0.5">—</div>
+                <div id="node-modal-shift-time" class="font-semibold text-slate-900 mt-0.5">--</div>
               </div>
               <div class="p-3 rounded-xl bg-white border border-slate-200">
                 <div class="text-[11px] font-medium text-slate-500">Phòng thi phân bổ</div>
