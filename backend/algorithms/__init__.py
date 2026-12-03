@@ -22,6 +22,12 @@ from .verifier import (
     verify_student_completeness,
     verify_schedule,
 )
+from .graph_analytics import (
+    get_top_degree_courses,
+    compute_degree_distribution,
+    compute_student_daily_exam_distribution,
+    summarize_graph_analytics,
+)
 
 __all__ = [
     "build_conflict_graph",
@@ -41,4 +47,8 @@ __all__ = [
     "verify_room_capacities",
     "verify_student_completeness",
     "verify_schedule",
+    "get_top_degree_courses",
+    "compute_degree_distribution",
+    "compute_student_daily_exam_distribution",
+    "summarize_graph_analytics",
 ]
