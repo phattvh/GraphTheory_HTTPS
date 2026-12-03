@@ -68,6 +68,7 @@ test-backend:
 	$(COMPOSE) exec -T fastapi python tests/room_allocator_test.py
 	$(COMPOSE) exec -T fastapi python tests/overflow_allocator_test.py
 	$(COMPOSE) exec -T fastapi python tests/verifier_test.py
+	$(COMPOSE) exec -T fastapi python tests/graph_analytics_test.py
 	$(COMPOSE) exec -T fastapi python tests/graph_sql_test.py
 	$(COMPOSE) exec -T fastapi python tests/scheduler_pipeline_test.py
 	$(COMPOSE) exec -T fastapi python tests/shift_time_mapping_test.py
