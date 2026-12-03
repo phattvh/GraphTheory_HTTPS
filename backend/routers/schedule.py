@@ -1,16 +1,21 @@
 """Schedule router:
 - POST /api/v1/exams/{exam_id}/schedule         (UC08 - Ngày 8, TV3)
 - GET  /api/v1/exams/{exam_id}/schedule         (UC10 - Ngày 9, TV4; UC11 - Ngày 11, TV3)
+- GET  /api/v1/exams/{exam_id}/export/lich_thi  (UC12 - Ngày 13, TV3)
 - GET  /api/v1/exams/{exam_id}/graph            (UC09 - Ngày 10, TV3)
 - POST /api/v1/exams/{exam_id}/schedule/compare (UC08, UC14 - Ngày 11, TV1)
+- GET  /api/v1/exams/{exam_id}/stats            (UC13, UC14 - Ngày 12, TV3)
 
 Tham chiếu: docs/03. Architecture and algorithms.md, docs/05. Flow diagrams.md, docs/06. Security and authorization.md
 """
 
+import csv
 from datetime import date
+import io
+import re
 from typing import Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, Response, status
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
@@ -36,6 +41,7 @@ from backend.schemas.schedule import (
     ScheduleRunRequest,
     ScheduleRunResponse,
 )
+from backend.services.import_service import sanitize_export_row
 from backend.services.scheduler_service import (
     ExamNotFoundError,
     SchedulingBusinessError,
@@ -337,4 +343,165 @@ def get_exam_stats(
             status_code=422,
             detail=str(exc),
         ) from exc
+
+
+def _safe_csv_filename_part(value: str, fallback: str = "all") -> str:
+    """Chuẩn hóa thành phần tên tệp CSV chỉ gồm ký tự ASCII an toàn cho header Content-Disposition."""
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", (value or "").strip()).strip("_")
+    return cleaned[:50] or fallback
+
+
+@router.get("/{exam_id}/export/lich_thi")
+def export_exam_schedule_csv(
+    exam_id: int = Path(
+        ...,
+        ge=1,
+        le=MAX_PG_BIGINT,
+        description="ID kỳ thi cần xuất file CSV lịch thi (UTF-8 BOM).",
+    ),
+    mon_hoc_id: Optional[int] = Query(default=None, ge=1, le=MAX_PG_BIGINT),
+    ma_mon: Optional[str] = Query(default=None, max_length=20),
+    phong_thi_id: Optional[int] = Query(default=None, ge=1, le=MAX_PG_BIGINT),
+    ma_phong: Optional[str] = Query(default=None, max_length=50),
+    stt_ca: Optional[int] = Query(default=None, ge=1, le=1000),
+    ngay_thi: Optional[date] = Query(default=None),
+    q: Optional[str] = Query(default=None, max_length=100),
+    db: Session = Depends(get_db),
+    current_user: NguoiDung = Depends(get_current_user),
+):
+    """Xuất file CSV lịch thi hỗ trợ UTF-8 BOM (UC12 - TV3 Ngày 13).
+
+    - `sinh_vien`: bắt buộc `ky_thi.trang_thai == 'cong_bo'`, lấy `mssv` trực tiếp từ JWT
+      (chống IDOR) và chỉ xuất các môn sinh viên đó đã đăng ký.
+    - `admin`: xuất toàn bộ lịch thi của kỳ thi (hỗ trợ bộ lọc tùy chọn).
+    - Toàn bộ ô dữ liệu được vô hiệu hóa Formula Injection (`=`, `+`, `-`, `@`).
+    """
+    exam = db.query(KyThi).filter(KyThi.id == exam_id).first()
+    if exam is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Không tìm thấy kỳ thi với id={exam_id}.",
+        )
+
+    is_student = current_user.vai_tro != "admin"
+    student_mssv: Optional[str] = None
+    if is_student:
+        if exam.trang_thai != "cong_bo":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Kỳ thi chưa được công bố.",
+            )
+        student_mssv = (current_user.mssv or "").strip()
+        if not student_mssv:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản sinh viên chưa được liên kết MSSV.",
+            )
+
+    query = (
+        db.query(LichThi, CaThi, MonHoc, PhongThi)
+        .join(CaThi, LichThi.ca_thi_id == CaThi.id)
+        .join(MonHoc, LichThi.mon_hoc_id == MonHoc.id)
+        .join(PhongThi, LichThi.phong_thi_id == PhongThi.id)
+        .filter(CaThi.ky_thi_id == exam_id)
+    )
+
+    if is_student:
+        query = (
+            query.join(
+                DangKyThi,
+                and_(
+                    DangKyThi.ky_thi_id == exam_id,
+                    DangKyThi.mon_hoc_id == LichThi.mon_hoc_id,
+                ),
+            )
+            .join(SinhVien, DangKyThi.sinh_vien_id == SinhVien.id)
+            .filter(SinhVien.mssv == student_mssv)
+        )
+
+    if mon_hoc_id is not None:
+        query = query.filter(LichThi.mon_hoc_id == mon_hoc_id)
+    if ma_mon is not None and ma_mon.strip():
+        query = query.filter(func.lower(MonHoc.ma_mon) == ma_mon.strip().lower())
+    if phong_thi_id is not None:
+        query = query.filter(LichThi.phong_thi_id == phong_thi_id)
+    if ma_phong is not None and ma_phong.strip():
+        query = query.filter(func.lower(PhongThi.ma_phong) == ma_phong.strip().lower())
+    if stt_ca is not None:
+        query = query.filter(CaThi.stt_ca == stt_ca)
+    if ngay_thi is not None:
+        query = query.filter(CaThi.ngay_thi == ngay_thi)
+    if q is not None and q.strip():
+        pattern = f"%{_escape_like(q.strip())}%"
+        query = query.filter(
+            or_(
+                MonHoc.ma_mon.ilike(pattern, escape="\\"),
+                MonHoc.ten_mon.ilike(pattern, escape="\\"),
+                PhongThi.ma_phong.ilike(pattern, escape="\\"),
+                PhongThi.ten_phong.ilike(pattern, escape="\\"),
+                PhongThi.toa_nha.ilike(pattern, escape="\\"),
+            )
+        )
+
+    rows = query.order_by(
+        CaThi.ngay_thi.asc(),
+        CaThi.gio_bat_dau.asc(),
+        CaThi.stt_ca.asc(),
+        PhongThi.ma_phong.asc(),
+        MonHoc.ma_mon.asc(),
+        LichThi.id.asc(),
+    ).all()
+
+    buf = io.StringIO(newline="")
+    writer = csv.writer(buf, lineterminator="\r\n")
+    writer.writerow(
+        [
+            "STT",
+            "Mã kỳ thi",
+            "Mã môn",
+            "Tên môn",
+            "Ca thi",
+            "Ngày thi",
+            "Giờ bắt đầu",
+            "Giờ kết thúc",
+            "Mã phòng",
+            "Tên phòng",
+            "Tòa nhà",
+            "Sĩ số phòng",
+            "Ghi chú",
+        ]
+    )
+    for idx, (lich, ca, mon, phong) in enumerate(rows, start=1):
+        raw_row = [
+            idx,
+            exam.ma_ky_thi,
+            mon.ma_mon,
+            mon.ten_mon,
+            f"Ca {ca.stt_ca}",
+            ca.ngay_thi.isoformat() if ca.ngay_thi else "",
+            ca.gio_bat_dau.strftime("%H:%M") if ca.gio_bat_dau else "",
+            ca.gio_ket_thuc.strftime("%H:%M") if ca.gio_ket_thuc else "",
+            phong.ma_phong,
+            phong.ten_phong,
+            phong.toa_nha or "",
+            lich.so_luong_sv,
+            lich.ghi_chu or "",
+        ]
+        writer.writerow(sanitize_export_row(raw_row))
+
+    csv_bytes = buf.getvalue().encode("utf-8-sig")
+    safe_exam = _safe_csv_filename_part(exam.ma_ky_thi, fallback=f"exam_{exam.id}")
+    safe_scope = _safe_csv_filename_part(student_mssv, fallback="sv") if is_student else "all"
+    filename = f"lich_thi_{safe_exam}_{safe_scope}.csv"
+
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
 
