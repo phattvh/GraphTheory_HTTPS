@@ -4,9 +4,23 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ---
 
-## [Chưa phát hành] — Tuần 1 / Ngày 6 & Gia cố Kiến trúc (2026-11-27)
+## [Chưa phát hành]
 
-### Đã thêm (Added)
+### Thêm (Added) — Tuần 2 / Ngày 8–12 (2026-11-28 → 2026-12-03)
+- **Tích hợp Lõi Xếp lịch, Lưu ACID & Đối chứng Thuật toán (`UC08`, TV1 & TV3):**
+  - Trích xuất đồ thị $G=(V,E,W)$ bằng SQL Self-Join (`build_conflict_graph_from_db`), quy đổi `stt_ca` sang `ngay_thi`/`gio_bat_dau`/`gio_ket_thuc`, lưu nguyên tử `ca_thi`/`lich_thi` trong `transactional_scope(db)` (`POST /api/v1/exams/{id}/schedule`) và API chạy đối chứng Dry-Run DSatur vs Welsh–Powell (`POST /api/v1/exams/{id}/schedule/compare`).
+- **Import/Export CSV/Excel ACID, Chống Formula Injection & Vòng đời Kỳ thi (`UC02`, `UC07`, TV2):**
+  - Hoàn thiện `POST /api/v1/import/{entity}` (rollback toàn lô khi lỗi, vô hiệu hóa ký tự công thức `=`, `+`, `-`, `@`), `GET /api/v1/export/{entity}` (CSV UTF-8 BOM & XLSX) và máy trạng thái vòng đời kỳ thi (`khoi_tao` → `da_xep_lich` → `cong_bo`).
+- **Đồ thị Xung đột Thực tế & Tương tác Cytoscape.js (`UC09`, TV3 & TV5):**
+  - Thêm `GET /api/v1/exams/{id}/graph` trả về cấu trúc Cytoscape (`nodes` kèm ca/màu/phòng & `edges`), nối đồ thị thực tế lên `web/graph.html`, bổ sung modal chi tiết đỉnh (`deg(v)` & môn kề), bộ lọc bố cục (`Concentric`, `CoSE`, `Circle`, `Grid`) và chú giải màu theo ca.
+- **Lịch thi Toàn trường & Lịch cá nhân Sinh viên Chống IDOR (`UC10`, `UC11`, TV3 & TV4):**
+  - Hoàn thiện `GET /api/v1/exams/{id}/schedule` theo vai trò (`admin` xem toàn trường với bộ lọc/phân trang; `sinh_vien` bắt buộc `trang_thai == 'cong_bo'` và chỉ lọc theo `mssv` từ JWT, chặn hoàn toàn IDOR), nối vào `FullCalendar` trên trang Admin (`web/calendar.html`) và Cổng Sinh viên (`web/student.html`).
+- **Thống kê KPI & Biểu đồ Phân tích Chart.js (`UC13`, `UC14`, TV3 & TV4):**
+  - Thêm `GET /api/v1/exams/{id}/stats` (KPI, Top môn bậc đỉnh cao nhất, phân bố số môn/ngày của SV, tải phòng từng ca, đối chứng thuật toán) và nối dữ liệu thật vào `web/stats.html` (`web/js/admin/stats.js`).
+- **Tài liệu & Kiểm thử Tự động (**42/42 bộ test**):**
+  - Cập nhật lộ trình lập trình 14 ngày + tách kiểm thử bảo mật riêng trên Google Sheet (`docs/08. Implementation plan.md`), viết lại `CONTRIBUTING.md` theo chuẩn OSS và đồng bộ toàn bộ 42 bộ kiểm thử (`19 test-host` + `23 test-backend`) trong `Makefile`.
+
+### Đã thêm (Added) — Tuần 1 / Ngày 4–6 (2026-11-27)
 - **Gia cố Kiến trúc, Bảo mật & Nền móng Tích hợp Tuần 2 (TV3):**
   - Bổ sung `openpyxl>=3.1.5` và `python-multipart>=0.0.18` vào `backend/requirements.txt` chuẩn bị cho API Upload CSV/Excel (`UC07`).
   - Khởi tạo tầng điều phối giao dịch ACID `backend/services/__init__.py` (`transactional_scope`) và đồng bộ đủ 12 `CheckConstraint` trong `backend/models/models.py` khớp 1:1 với `db/init/init.sql`.
