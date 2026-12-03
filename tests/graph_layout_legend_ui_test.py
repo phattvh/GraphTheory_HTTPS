@@ -17,22 +17,15 @@ def test_graph_layout_and_legend_html_and_js_symbols():
     """Kiểm tra đầy đủ phần tử HTML bộ lọc layout + bảng chú giải màu và hàm JS tương ứng."""
     html = GRAPH_HTML.read_text(encoding="utf-8")
 
+    assert 'id="graph-layout-filter"' not in html, "Đã bỏ thanh bộ lọc layout phía trên khỏi graph.html"
+
     for marker in [
-        'id="graph-layout-filter"',
-        'id="btn-layout-concentric"',
-        'id="btn-layout-cose"',
-        'id="btn-layout-circle"',
-        'id="btn-layout-grid"',
-        "onclick=\"setGraphLayout('concentric')\"",
-        "onclick=\"setGraphLayout('cose')\"",
-        "onclick=\"setGraphLayout('circle')\"",
-        "onclick=\"setGraphLayout('grid')\"",
         'id="graph-legend"',
         'id="graph-legend-buttons"',
         'id="graph-legend-summary"',
         "Chú giải màu ca thi:",
     ]:
-        assert marker in html, f"Thiếu phần tử UI Ngày 12 trong graph.html: {marker}"
+        assert marker in html, f"Thiếu phần tử UI chú giải màu trong graph.html: {marker}"
 
     js = GRAPH_JS.read_text(encoding="utf-8")
     assert "innerHTML" not in js, "web/js/admin/graph.js không được dùng innerHTML"
