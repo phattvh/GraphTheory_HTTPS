@@ -300,3 +300,38 @@ class DangKyThiDetailOut(DangKyThiOut):
     lop_sinh_hoat: Optional[str] = None
     ma_mon: Optional[str] = None
     ten_mon: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# 6. XÓA HÀNG LOẠT (BULK DELETE)
+# ---------------------------------------------------------------------------
+PositiveBigInt = Annotated[NonBoolInt, Field(gt=0, le=MAX_PG_BIGINT)]
+
+
+class BulkDeleteRequest(BaseModel):
+    """Payload xóa hàng loạt bản ghi theo danh sách ID."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[PositiveBigInt] = Field(..., min_length=1, max_length=500)
+
+    @field_validator("ids", mode="after")
+    @classmethod
+    def deduplicate_ids(cls, value: list[int]) -> list[int]:
+        return list(dict.fromkeys(value))
+
+
+class BulkDeleteFailedItem(BaseModel):
+    """Chi tiết một bản ghi không thể xóa trong thao tác xóa hàng loạt."""
+
+    id: int
+    label: str
+    reason: str
+
+
+class BulkDeleteOut(BaseModel):
+    """Kết quả xóa từng phần (best-effort) cho thao tác xóa hàng loạt."""
+
+    deleted_count: int
+    deleted_ids: list[int]
+    failed: list[BulkDeleteFailedItem]

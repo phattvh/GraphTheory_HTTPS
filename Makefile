@@ -43,6 +43,7 @@ test-host:
 	$(PYTHON) tests/login_test.py
 	$(PYTHON) tests/api_client_test.py
 	$(PYTHON) tests/student_room_ui_test.py
+	$(PYTHON) tests/bulk_delete_ui_test.py
 	$(PYTHON) tests/import_ui_test.py
 	$(PYTHON) tests/graph_ui_test.py
 	$(PYTHON) tests/graph_api_ui_test.py

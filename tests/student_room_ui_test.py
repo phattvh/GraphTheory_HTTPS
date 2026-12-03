@@ -670,7 +670,7 @@ vm.runInContext(fs.readFileSync("web/js/admin/crud.js", "utf8"), sandbox);
   sandbox.renderRegistrationTable();
   assert.strictEqual(elements["registration-table-body"].children.length, 1);
   const emptyTd = elements["registration-table-body"].children[0].children[0];
-  assert.strictEqual(emptyTd.colSpan, 7);
+  assert.strictEqual(emptyTd.colSpan, 8);
   assert.ok(emptyTd.textContent.includes("Không có lượt đăng ký"));
   elements["registration-search-input"].value = "";
   sandbox.renderRegistrationTable();

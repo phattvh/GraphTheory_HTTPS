@@ -94,14 +94,19 @@ def test_openapi_exposes_master_data_endpoints():
     expected = {
         "/api/v1/ky-thi": {"get", "post"},
         "/api/v1/ky-thi/{ky_thi_id}": {"get", "put", "delete"},
+        "/api/v1/ky-thi/bulk-delete": {"post"},
         "/api/v1/mon-hoc": {"get", "post"},
         "/api/v1/mon-hoc/{mon_hoc_id}": {"get", "put", "delete"},
+        "/api/v1/mon-hoc/bulk-delete": {"post"},
         "/api/v1/sinh-vien": {"get", "post"},
         "/api/v1/sinh-vien/{sinh_vien_id}": {"get", "put", "delete"},
+        "/api/v1/sinh-vien/bulk-delete": {"post"},
         "/api/v1/phong-thi": {"get", "post"},
         "/api/v1/phong-thi/{phong_thi_id}": {"get", "put", "delete"},
+        "/api/v1/phong-thi/bulk-delete": {"post"},
         "/api/v1/dang-ky-thi": {"get", "post"},
         "/api/v1/dang-ky-thi/{dang_ky_id}": {"get", "delete"},
+        "/api/v1/dang-ky-thi/bulk-delete": {"post"},
         "/api/v1/ky-thi/{ky_thi_id}/dang-ky-thi": {"get"},
     }
     for path, methods in expected.items():
@@ -641,6 +646,39 @@ def test_dang_ky_thi_crud_and_exam_listing():
             request_json("DELETE", f"/api/v1/mon-hoc/{course_id}")
 
 
+def test_bulk_delete_best_effort():
+    """Kiểm thử xóa hàng loạt (best-effort) cho danh mục môn học, bao gồm ID không tồn tại."""
+    created_ids: list[int] = []
+    try:
+        for code in ("BULK_MH_1", "BULK_MH_2"):
+            status_c, item = request_json(
+                "POST",
+                "/api/v1/mon-hoc",
+                {"ma_mon": code, "ten_mon": f"Môn test {code}", "thoi_luong_phut": 90, "so_tin_chi": 3},
+            )
+            assert status_c == 201, f"Tạo {code} thất bại: {status_c} {item}"
+            created_ids.append(item["id"])
+
+        # Gửi kèm 1 ID không tồn tại và 1 ID trùng để kiểm tra deduplicate + partial success
+        s_bulk, res = request_json(
+            "POST",
+            "/api/v1/mon-hoc/bulk-delete",
+            {"ids": [created_ids[0], created_ids[1], created_ids[0], 999999999]},
+        )
+        assert s_bulk == 200, f"Bulk delete thất bại: {s_bulk} {res}"
+        assert res["deleted_count"] == 2
+        assert set(res["deleted_ids"]) == set(created_ids)
+        assert len(res["failed"]) == 1 and res["failed"][0]["id"] == 999999999
+        created_ids.clear()
+
+        # Payload rỗng phải trả 422
+        assert request_json("POST", "/api/v1/mon-hoc/bulk-delete", {"ids": []})[0] == 422
+        print("✓ Test 7: API Bulk Delete (xóa từng phần, deduplicate, validation 422) đạt 100%.")
+    finally:
+        for cid in created_ids:
+            request_json("DELETE", f"/api/v1/mon-hoc/{cid}")
+
+
 if __name__ == "__main__":
     print(f"=== BẮT ĐẦU KIỂM THỬ NGÀY 4-6 (TV2 CRUD Danh mục & Đăng ký thi qua {BASE_URL}) ===")
     test_openapi_exposes_master_data_endpoints()
@@ -649,4 +687,5 @@ if __name__ == "__main__":
     test_sinh_vien_crud_lifecycle_and_edge_cases()
     test_phong_thi_crud_lifecycle_and_edge_cases()
     test_dang_ky_thi_crud_and_exam_listing()
+    test_bulk_delete_best_effort()
     print("=== TẤT CẢ CÁC BƯỚC KIỂM THỬ NGÀY 4-6 ĐÃ ĐẠT 100% ===")

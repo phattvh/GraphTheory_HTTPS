@@ -406,6 +406,10 @@ function handleCrudModalBackdropClick(event, modalId) {
 
 function switchCrudEntity(entity) {
   const validEntity = CRUD_HEADINGS[entity] ? entity : "mon_hoc";
+  if (activeCrudEntity && activeCrudEntity !== validEntity && selectedRowKeys[activeCrudEntity]) {
+    selectedRowKeys[activeCrudEntity].clear();
+    syncBulkSelectionUI(activeCrudEntity, []);
+  }
   activeCrudEntity = validEntity;
   let activePanel = null;
   Object.keys(CRUD_HEADINGS).forEach((key) => {
@@ -443,6 +447,269 @@ function switchCrudEntity(entity) {
   ) {
     window.httpsMotion.animatePanelSwitch(activePanel);
   }
+}
+
+const selectedRowKeys = {
+  ky_thi: new Set(),
+  mon_hoc: new Set(),
+  sinh_vien: new Set(),
+  phong_thi: new Set(),
+  dang_ky_thi: new Set(),
+};
+
+const visibleRowKeys = {
+  ky_thi: [],
+  mon_hoc: [],
+  sinh_vien: [],
+  phong_thi: [],
+  dang_ky_thi: [],
+};
+
+const BULK_DELETE_CONFIG = {
+  ky_thi: {
+    noun: "kỳ thi",
+    getRecords: () => examRecords,
+    setRecords: (rows) => {
+      examRecords = rows;
+    },
+    getKey: (r) => (r.id != null ? String(r.id) : `code:${r.ma_ky_thi}`),
+    getLabel: (r) => r.ma_ky_thi || String(r.id),
+    cascadeWarning:
+      "Lưu ý: Toàn bộ đăng ký thi, ca thi và lịch thi thuộc các kỳ thi này cũng sẽ bị xóa theo.",
+    afterDelete: (deletedSet) => {
+      registrationRecords = registrationRecords.filter(
+        (r) => !deletedSet.has(String(r.ky_thi_id))
+      );
+      if (typeof renderSidebarRecentExams === "function") {
+        renderSidebarRecentExams(examRecords);
+      }
+      renderRegistrationTable();
+    },
+  },
+  mon_hoc: {
+    noun: "môn học",
+    getRecords: () => courseRecords,
+    setRecords: (rows) => {
+      courseRecords = rows;
+    },
+    getKey: (r) => (r.id != null ? String(r.id) : `code:${r.ma_mon}`),
+    getLabel: (r) => r.ma_mon || String(r.id),
+    cascadeWarning:
+      "Lưu ý: Toàn bộ đăng ký thi và lịch thi liên quan đến các môn học này cũng sẽ bị xóa theo.",
+    afterDelete: (deletedSet) => {
+      registrationRecords = registrationRecords.filter(
+        (r) => !deletedSet.has(String(r.mon_hoc_id))
+      );
+      renderRegistrationTable();
+    },
+  },
+  sinh_vien: {
+    noun: "sinh viên",
+    getRecords: () => studentRecords,
+    setRecords: (rows) => {
+      studentRecords = rows;
+    },
+    getKey: (r) => (r.id != null ? String(r.id) : `code:${r.mssv}`),
+    getLabel: (r) => r.mssv || String(r.id),
+    cascadeWarning:
+      "Lưu ý: Toàn bộ lượt đăng ký thi của các sinh viên này cũng sẽ bị xóa theo.",
+    afterDelete: (deletedSet) => {
+      registrationRecords = registrationRecords.filter(
+        (r) => !deletedSet.has(String(r.sinh_vien_id))
+      );
+      renderRegistrationTable();
+    },
+  },
+  phong_thi: {
+    noun: "phòng thi",
+    getRecords: () => roomRecords,
+    setRecords: (rows) => {
+      roomRecords = rows;
+    },
+    getKey: (r) => (r.id != null ? String(r.id) : `code:${r.ma_phong}`),
+    getLabel: (r) => r.ma_phong || String(r.id),
+    cascadeWarning: "",
+    afterDelete: null,
+  },
+  dang_ky_thi: {
+    noun: "lượt đăng ký thi",
+    getRecords: () => registrationRecords,
+    setRecords: (rows) => {
+      registrationRecords = rows;
+    },
+    getKey: (r) => String(r.id),
+    getLabel: (r) => {
+      const e = enrichRegistrationRecord(r);
+      return `${e.ma_mon || "?"}-${e.mssv || "?"}`;
+    },
+    cascadeWarning: "",
+    afterDelete: null,
+  },
+};
+
+function syncBulkSelectionUI(entity, currentVisibleKeys) {
+  const sel = selectedRowKeys[entity];
+  const cfg = BULK_DELETE_CONFIG[entity];
+  if (!sel || !cfg) return;
+
+  const visible = Array.isArray(currentVisibleKeys) ? currentVisibleKeys : [];
+  visibleRowKeys[entity] = visible;
+
+  const visibleSet = new Set(visible);
+  Array.from(sel).forEach((key) => {
+    if (!visibleSet.has(key)) sel.delete(key);
+  });
+
+  const selectedCount = sel.size;
+  const selectAllEl = document.getElementById(`select-all-${entity}`);
+  if (selectAllEl) {
+    selectAllEl.disabled = visible.length === 0;
+    selectAllEl.checked = visible.length > 0 && selectedCount === visible.length;
+    selectAllEl.indeterminate = selectedCount > 0 && selectedCount < visible.length;
+  }
+
+  const barEl = document.getElementById(`bulk-bar-${entity}`);
+  const countEl = document.getElementById(`bulk-count-${entity}`);
+  const delBtnEl = document.getElementById(`btn-bulk-delete-${entity}`);
+  if (barEl) {
+    barEl.classList.toggle("hidden", selectedCount === 0);
+  }
+  if (countEl) {
+    countEl.textContent = `Đã chọn ${selectedCount} ${cfg.noun}`;
+  }
+  if (delBtnEl) {
+    delBtnEl.textContent = `Xóa đã chọn (${selectedCount})`;
+  }
+}
+
+function createSelectCheckboxCell(entity, rowKey, ariaLabel, trEl) {
+  const td = document.createElement("td");
+  td.className = "py-2.5 px-3 text-center w-10";
+
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.className =
+    "w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600 cursor-pointer align-middle";
+  cb.setAttribute("aria-label", ariaLabel);
+  cb.setAttribute("data-row-key", rowKey);
+  const isSelected = Boolean(selectedRowKeys[entity] && selectedRowKeys[entity].has(rowKey));
+  cb.checked = isSelected;
+  if (trEl && isSelected) {
+    trEl.classList.add("bg-blue-50/60");
+  }
+  cb.onchange = () => toggleRowSelection(entity, rowKey, cb.checked, trEl);
+
+  td.appendChild(cb);
+  return td;
+}
+
+function toggleRowSelection(entity, rowKey, checked, trEl) {
+  const sel = selectedRowKeys[entity];
+  if (!sel) return;
+  if (checked) sel.add(rowKey);
+  else sel.delete(rowKey);
+  if (trEl && trEl.classList) {
+    trEl.classList.toggle("bg-blue-50/60", Boolean(checked));
+  }
+  syncBulkSelectionUI(entity, visibleRowKeys[entity]);
+}
+
+function toggleSelectAllEntity(entity, checked) {
+  const sel = selectedRowKeys[entity];
+  if (!sel) return;
+  sel.clear();
+  if (checked) {
+    (visibleRowKeys[entity] || []).forEach((key) => sel.add(key));
+  }
+  renderEntityByKey(entity);
+}
+
+function clearBulkSelection(entity) {
+  const sel = selectedRowKeys[entity];
+  if (!sel) return;
+  sel.clear();
+  renderEntityByKey(entity);
+}
+
+function formatBulkPreviewLabels(items, getLabel) {
+  const labels = items.map(getLabel);
+  if (labels.length <= 3) return labels.join(", ");
+  return `${labels.slice(0, 3).join(", ")} và ${labels.length - 3} mục khác`;
+}
+
+function formatBulkFailureSummary(failed) {
+  const preview = failed
+    .slice(0, 3)
+    .map((item) => `${item.label} (${item.reason})`)
+    .join("; ");
+  return failed.length > 3 ? `${preview}; và ${failed.length - 3} mục khác` : preview;
+}
+
+function bulkDeleteEntity(entity) {
+  const cfg = BULK_DELETE_CONFIG[entity];
+  const sel = selectedRowKeys[entity];
+  if (!cfg || !sel || sel.size === 0) return;
+
+  const selectedItems = cfg.getRecords().filter((rec) => sel.has(cfg.getKey(rec)));
+  if (selectedItems.length === 0) {
+    clearBulkSelection(entity);
+    return;
+  }
+
+  const preview = formatBulkPreviewLabels(selectedItems, cfg.getLabel);
+  const cascadePart = cfg.cascadeWarning ? ` ${cfg.cascadeWarning}` : "";
+  const message = `Bạn có chắc chắn muốn xóa ${selectedItems.length} ${cfg.noun} (${preview})?${cascadePart} Hành động này không thể hoàn tác.`;
+
+  openDeleteAlert(`Xác nhận xóa ${selectedItems.length} ${cfg.noun}`, message, async () => {
+    let deletedKeySet = new Set();
+
+    if (isCrudApiEnabled()) {
+      const ids = selectedItems.filter((r) => r.id != null).map((r) => r.id);
+      if (ids.length > 0) {
+        const res = await apiFetch(`${CRUD_API_ENDPOINTS[entity]}/bulk-delete`, {
+          method: "POST",
+          body: { ids },
+        });
+        const deletedIds = Array.isArray(res && res.deleted_ids) ? res.deleted_ids : [];
+        const failed = Array.isArray(res && res.failed) ? res.failed : [];
+        deletedKeySet = new Set(deletedIds.map((id) => String(id)));
+
+        if (deletedKeySet.size > 0) {
+          cfg.setRecords(cfg.getRecords().filter((r) => !deletedKeySet.has(cfg.getKey(r))));
+          if (typeof cfg.afterDelete === "function") {
+            cfg.afterDelete(deletedKeySet);
+          }
+        }
+
+        sel.clear();
+        renderEntityByKey(entity);
+
+        if (failed.length === 0) {
+          showCrudFeedback(`Đã xóa thành công ${deletedIds.length} ${cfg.noun}.`, "success");
+        } else if (deletedIds.length > 0) {
+          showCrudFeedback(
+            `Đã xóa ${deletedIds.length} ${cfg.noun}. Không thể xóa ${failed.length} mục: ${formatBulkFailureSummary(failed)}.`,
+            "error"
+          );
+        } else {
+          showCrudFeedback(
+            `Không thể xóa ${failed.length} ${cfg.noun}: ${formatBulkFailureSummary(failed)}.`,
+            "error"
+          );
+        }
+        return;
+      }
+    }
+
+    deletedKeySet = new Set(selectedItems.map(cfg.getKey));
+    cfg.setRecords(cfg.getRecords().filter((r) => !deletedKeySet.has(cfg.getKey(r))));
+    if (typeof cfg.afterDelete === "function") {
+      cfg.afterDelete(deletedKeySet);
+    }
+    sel.clear();
+    renderEntityByKey(entity);
+    showCrudFeedback(`Đã xóa thành công ${deletedKeySet.size} ${cfg.noun}.`, "success");
+  });
 }
 
 function createTableActionCell(onEdit, onDelete) {
@@ -497,11 +764,13 @@ function renderStudentTable() {
 
   tbody.replaceChildren();
   if (st.loading && studentRecords.length === 0) {
-    renderTableStateRow(tbody, 5, { type: "loading", message: "Đang tải danh sách sinh viên..." });
+    syncBulkSelectionUI("sinh_vien", []);
+    renderTableStateRow(tbody, 6, { type: "loading", message: "Đang tải danh sách sinh viên..." });
     return;
   }
   if (st.error && studentRecords.length === 0) {
-    renderTableStateRow(tbody, 5, {
+    syncBulkSelectionUI("sinh_vien", []);
+    renderTableStateRow(tbody, 6, {
       type: "error",
       message: st.error,
       onRetry: () => loadCrudEntity("sinh_vien", { force: true }),
@@ -509,7 +778,8 @@ function renderStudentTable() {
     return;
   }
   if (filtered.length === 0) {
-    renderTableStateRow(tbody, 5, {
+    syncBulkSelectionUI("sinh_vien", []);
+    renderTableStateRow(tbody, 6, {
       type: "empty",
       message: q
         ? "Không tìm thấy sinh viên phù hợp với từ khóa tìm kiếm."
@@ -518,9 +788,19 @@ function renderStudentTable() {
     return;
   }
 
+  const rowKeyFn = BULK_DELETE_CONFIG.sinh_vien.getKey;
+  syncBulkSelectionUI("sinh_vien", filtered.map(rowKeyFn));
+
   filtered.forEach((sv) => {
     const tr = document.createElement("tr");
     tr.className = "hover:bg-slate-50";
+
+    const tdSelect = createSelectCheckboxCell(
+      "sinh_vien",
+      rowKeyFn(sv),
+      `Chọn sinh viên ${sv.mssv || ""}`,
+      tr
+    );
 
     const tdMssv = document.createElement("td");
     tdMssv.className = "py-2.5 px-3 text-center font-semibold text-slate-900 font-mono tabular-nums";
@@ -542,7 +822,7 @@ function renderStudentTable() {
       () => startEditStudent(sv.mssv),
       () => deleteStudent(sv.mssv)
     );
-    tr.append(tdMssv, tdName, tdEmail, tdClass, tdAct);
+    tr.append(tdSelect, tdMssv, tdName, tdEmail, tdClass, tdAct);
     tbody.appendChild(tr);
   });
 }
@@ -729,11 +1009,13 @@ function renderExamTable() {
 
   tbody.replaceChildren();
   if (st.loading && examRecords.length === 0) {
-    renderTableStateRow(tbody, 6, { type: "loading", message: "Đang tải danh sách kỳ thi..." });
+    syncBulkSelectionUI("ky_thi", []);
+    renderTableStateRow(tbody, 7, { type: "loading", message: "Đang tải danh sách kỳ thi..." });
     return;
   }
   if (st.error && examRecords.length === 0) {
-    renderTableStateRow(tbody, 6, {
+    syncBulkSelectionUI("ky_thi", []);
+    renderTableStateRow(tbody, 7, {
       type: "error",
       message: st.error,
       onRetry: () => loadCrudEntity("ky_thi", { force: true }),
@@ -741,7 +1023,8 @@ function renderExamTable() {
     return;
   }
   if (filtered.length === 0) {
-    renderTableStateRow(tbody, 6, {
+    syncBulkSelectionUI("ky_thi", []);
+    renderTableStateRow(tbody, 7, {
       type: "empty",
       message: q
         ? "Không tìm thấy kỳ thi phù hợp với từ khóa tìm kiếm."
@@ -750,9 +1033,19 @@ function renderExamTable() {
     return;
   }
 
+  const rowKeyFn = BULK_DELETE_CONFIG.ky_thi.getKey;
+  syncBulkSelectionUI("ky_thi", filtered.map(rowKeyFn));
+
   filtered.forEach((kt) => {
     const tr = document.createElement("tr");
     tr.className = "hover:bg-slate-50";
+
+    const tdSelect = createSelectCheckboxCell(
+      "ky_thi",
+      rowKeyFn(kt),
+      `Chọn kỳ thi ${kt.ma_ky_thi || ""}`,
+      tr
+    );
 
     const tdCode = document.createElement("td");
     tdCode.className = "py-2.5 px-3 text-center font-semibold text-slate-900 font-mono tabular-nums";
@@ -792,7 +1085,7 @@ function renderExamTable() {
       pubBtn.onclick = () => publishExamFromCrud(kt);
       tdAct.prepend(pubBtn);
     }
-    tr.append(tdCode, tdName, tdRange, tdShifts, tdStatus, tdAct);
+    tr.append(tdSelect, tdCode, tdName, tdRange, tdShifts, tdStatus, tdAct);
     tbody.appendChild(tr);
   });
 }
@@ -1016,11 +1309,13 @@ function renderCourseTable() {
 
   tbody.replaceChildren();
   if (st.loading && courseRecords.length === 0) {
-    renderTableStateRow(tbody, 5, { type: "loading", message: "Đang tải danh sách môn học..." });
+    syncBulkSelectionUI("mon_hoc", []);
+    renderTableStateRow(tbody, 6, { type: "loading", message: "Đang tải danh sách môn học..." });
     return;
   }
   if (st.error && courseRecords.length === 0) {
-    renderTableStateRow(tbody, 5, {
+    syncBulkSelectionUI("mon_hoc", []);
+    renderTableStateRow(tbody, 6, {
       type: "error",
       message: st.error,
       onRetry: () => loadCrudEntity("mon_hoc", { force: true }),
@@ -1028,7 +1323,8 @@ function renderCourseTable() {
     return;
   }
   if (filtered.length === 0) {
-    renderTableStateRow(tbody, 5, {
+    syncBulkSelectionUI("mon_hoc", []);
+    renderTableStateRow(tbody, 6, {
       type: "empty",
       message: q
         ? "Không tìm thấy môn học phù hợp với từ khóa tìm kiếm."
@@ -1037,9 +1333,19 @@ function renderCourseTable() {
     return;
   }
 
+  const rowKeyFn = BULK_DELETE_CONFIG.mon_hoc.getKey;
+  syncBulkSelectionUI("mon_hoc", filtered.map(rowKeyFn));
+
   filtered.forEach((mh) => {
     const tr = document.createElement("tr");
     tr.className = "hover:bg-slate-50";
+
+    const tdSelect = createSelectCheckboxCell(
+      "mon_hoc",
+      rowKeyFn(mh),
+      `Chọn môn học ${mh.ma_mon || ""}`,
+      tr
+    );
 
     const tdCode = document.createElement("td");
     tdCode.className = "py-2.5 px-3 text-center font-semibold text-slate-900 font-mono tabular-nums";
@@ -1061,7 +1367,7 @@ function renderCourseTable() {
       () => startEditCourse(mh.ma_mon),
       () => deleteCourse(mh.ma_mon)
     );
-    tr.append(tdCode, tdName, tdDuration, tdCredits, tdAct);
+    tr.append(tdSelect, tdCode, tdName, tdDuration, tdCredits, tdAct);
     tbody.appendChild(tr);
   });
 }
@@ -1251,11 +1557,13 @@ function renderRoomTable() {
 
   tbody.replaceChildren();
   if (st.loading && roomRecords.length === 0) {
-    renderTableStateRow(tbody, 6, { type: "loading", message: "Đang tải danh sách phòng thi..." });
+    syncBulkSelectionUI("phong_thi", []);
+    renderTableStateRow(tbody, 7, { type: "loading", message: "Đang tải danh sách phòng thi..." });
     return;
   }
   if (st.error && roomRecords.length === 0) {
-    renderTableStateRow(tbody, 6, {
+    syncBulkSelectionUI("phong_thi", []);
+    renderTableStateRow(tbody, 7, {
       type: "error",
       message: st.error,
       onRetry: () => loadCrudEntity("phong_thi", { force: true }),
@@ -1263,7 +1571,8 @@ function renderRoomTable() {
     return;
   }
   if (filtered.length === 0) {
-    renderTableStateRow(tbody, 6, {
+    syncBulkSelectionUI("phong_thi", []);
+    renderTableStateRow(tbody, 7, {
       type: "empty",
       message: q
         ? "Không tìm thấy phòng thi phù hợp với từ khóa tìm kiếm."
@@ -1272,9 +1581,19 @@ function renderRoomTable() {
     return;
   }
 
+  const rowKeyFn = BULK_DELETE_CONFIG.phong_thi.getKey;
+  syncBulkSelectionUI("phong_thi", filtered.map(rowKeyFn));
+
   filtered.forEach((p) => {
     const tr = document.createElement("tr");
     tr.className = "hover:bg-slate-50";
+
+    const tdSelect = createSelectCheckboxCell(
+      "phong_thi",
+      rowKeyFn(p),
+      `Chọn phòng thi ${p.ma_phong || ""}`,
+      tr
+    );
 
     const tdCode = document.createElement("td");
     tdCode.className = "py-2.5 px-3 text-center font-semibold text-slate-900 font-mono tabular-nums";
@@ -1305,7 +1624,7 @@ function renderRoomTable() {
       () => startEditRoom(p.ma_phong),
       () => deleteRoom(p.ma_phong)
     );
-    tr.append(tdCode, tdName, tdCap, tdBuilding, tdStatus, tdAct);
+    tr.append(tdSelect, tdCode, tdName, tdCap, tdBuilding, tdStatus, tdAct);
     tbody.appendChild(tr);
   });
 }
@@ -1548,11 +1867,13 @@ function renderRegistrationTable() {
 
   tbody.replaceChildren();
   if (st.loading && registrationRecords.length === 0) {
-    renderTableStateRow(tbody, 7, { type: "loading", message: "Đang tải danh sách đăng ký dự thi..." });
+    syncBulkSelectionUI("dang_ky_thi", []);
+    renderTableStateRow(tbody, 8, { type: "loading", message: "Đang tải danh sách đăng ký dự thi..." });
     return;
   }
   if (st.error && registrationRecords.length === 0) {
-    renderTableStateRow(tbody, 7, {
+    syncBulkSelectionUI("dang_ky_thi", []);
+    renderTableStateRow(tbody, 8, {
       type: "error",
       message: st.error,
       onRetry: () => loadCrudEntity("dang_ky_thi", { force: true }),
@@ -1560,9 +1881,10 @@ function renderRegistrationTable() {
     return;
   }
   if (filtered.length === 0) {
+    syncBulkSelectionUI("dang_ky_thi", []);
     const emptyTr = document.createElement("tr");
     const emptyTd = document.createElement("td");
-    emptyTd.colSpan = 7;
+    emptyTd.colSpan = 8;
     emptyTd.className = "py-6 px-3 text-center text-xs text-slate-500";
     emptyTd.textContent = "Không có lượt đăng ký dự thi nào phù hợp.";
     emptyTr.appendChild(emptyTd);
@@ -1570,9 +1892,19 @@ function renderRegistrationTable() {
     return;
   }
 
+  const rowKeyFn = BULK_DELETE_CONFIG.dang_ky_thi.getKey;
+  syncBulkSelectionUI("dang_ky_thi", filtered.map(rowKeyFn));
+
   filtered.forEach((item) => {
     const tr = document.createElement("tr");
     tr.className = "hover:bg-slate-50";
+
+    const tdSelect = createSelectCheckboxCell(
+      "dang_ky_thi",
+      rowKeyFn(item),
+      `Chọn lượt đăng ký ${item.ma_mon || ""} - ${item.mssv || ""}`,
+      tr
+    );
 
     const tdExam = document.createElement("td");
     tdExam.className = "py-2.5 px-3 text-center font-mono text-slate-600 font-semibold tabular-nums";
@@ -1602,7 +1934,7 @@ function renderRegistrationTable() {
       () => startEditRegistration(item.id),
       () => deleteRegistration(item.id)
     );
-    tr.append(tdExam, tdCourseCode, tdCourseName, tdMssv, tdStudentName, tdClass, tdAct);
+    tr.append(tdSelect, tdExam, tdCourseCode, tdCourseName, tdMssv, tdStudentName, tdClass, tdAct);
     tbody.appendChild(tr);
   });
 }

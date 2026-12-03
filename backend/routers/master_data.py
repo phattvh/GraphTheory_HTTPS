@@ -20,6 +20,9 @@ from backend.core.database import get_db
 from backend.core.security import get_current_user, require_admin
 from backend.models.models import CaThi, DangKyThi, KyThi, MonHoc, NguoiDung, PhongThi, SinhVien
 from backend.schemas.master_data import (
+    BulkDeleteFailedItem,
+    BulkDeleteOut,
+    BulkDeleteRequest,
     DangKyThiCreate,
     DangKyThiDetailOut,
     EXAM_STATUS_TRANSITIONS,
@@ -145,6 +148,58 @@ def _delete_record(
     db.delete(record)
     _commit_or_409(db, conflict_detail)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _bulk_delete_records(
+    db: Session,
+    model: Type[Any],
+    ids: List[int],
+    label_fn: Any,
+    not_found_detail: str,
+    conflict_detail: str,
+) -> BulkDeleteOut:
+    """Xóa từng phần (best-effort) danh sách bản ghi theo ID bằng savepoint."""
+    records = db.query(model).filter(model.id.in_(ids)).all()
+    record_by_id = {rec.id: rec for rec in records}
+
+    deleted_ids: List[int] = []
+    failed: List[BulkDeleteFailedItem] = []
+
+    for rec_id in ids:
+        record = record_by_id.get(rec_id)
+        if record is None:
+            failed.append(
+                BulkDeleteFailedItem(
+                    id=rec_id,
+                    label=f"ID {rec_id}",
+                    reason=not_found_detail,
+                )
+            )
+            continue
+
+        label = str(label_fn(record))
+        try:
+            with db.begin_nested():
+                db.delete(record)
+                db.flush()
+            deleted_ids.append(rec_id)
+        except IntegrityError:
+            failed.append(
+                BulkDeleteFailedItem(
+                    id=rec_id,
+                    label=label,
+                    reason=conflict_detail,
+                )
+            )
+
+    if deleted_ids:
+        db.commit()
+
+    return BulkDeleteOut(
+        deleted_count=len(deleted_ids),
+        deleted_ids=deleted_ids,
+        failed=failed,
+    )
 
 
 def _serialize_registration(reg: DangKyThi) -> DangKyThiDetailOut:
@@ -385,6 +440,27 @@ def delete_ky_thi(
     )
 
 
+@router.post(
+    "/ky-thi/bulk-delete",
+    response_model=BulkDeleteOut,
+    tags=["Kỳ thi (UC02)"],
+)
+def bulk_delete_ky_thi(
+    payload: BulkDeleteRequest,
+    _admin: NguoiDung = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Xóa hàng loạt kỳ thi theo danh sách ID (chỉ admin; xóa từng phần)."""
+    return _bulk_delete_records(
+        db,
+        KyThi,
+        payload.ids,
+        lambda r: r.ma_ky_thi,
+        "Không tìm thấy kỳ thi.",
+        "Không thể xóa kỳ thi do ràng buộc dữ liệu liên quan.",
+    )
+
+
 # ===========================================================================
 # 2. QUẢN LÝ MÔN HỌC / HỌC PHẦN — /api/v1/mon-hoc (UC04)
 # ===========================================================================
@@ -473,6 +549,27 @@ def delete_mon_hoc(
         db,
         MonHoc,
         mon_hoc_id,
+        "Không tìm thấy môn học.",
+        "Không thể xóa môn học do ràng buộc dữ liệu liên quan.",
+    )
+
+
+@router.post(
+    "/mon-hoc/bulk-delete",
+    response_model=BulkDeleteOut,
+    tags=["Môn học (UC04)"],
+)
+def bulk_delete_mon_hoc(
+    payload: BulkDeleteRequest,
+    _admin: NguoiDung = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Xóa hàng loạt môn học theo danh sách ID (chỉ admin; xóa từng phần)."""
+    return _bulk_delete_records(
+        db,
+        MonHoc,
+        payload.ids,
+        lambda r: r.ma_mon,
         "Không tìm thấy môn học.",
         "Không thể xóa môn học do ràng buộc dữ liệu liên quan.",
     )
@@ -584,6 +681,27 @@ def delete_sinh_vien(
     )
 
 
+@router.post(
+    "/sinh-vien/bulk-delete",
+    response_model=BulkDeleteOut,
+    tags=["Sinh viên (UC03)"],
+)
+def bulk_delete_sinh_vien(
+    payload: BulkDeleteRequest,
+    _admin: NguoiDung = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Xóa hàng loạt sinh viên theo danh sách ID (chỉ admin; xóa từng phần)."""
+    return _bulk_delete_records(
+        db,
+        SinhVien,
+        payload.ids,
+        lambda r: r.mssv,
+        "Không tìm thấy sinh viên.",
+        "Không thể xóa sinh viên do còn tài khoản hoặc dữ liệu liên quan.",
+    )
+
+
 # ===========================================================================
 # 4. QUẢN LÝ PHÒNG THI — /api/v1/phong-thi (UC06 - Ngày 5)
 # ===========================================================================
@@ -684,6 +802,27 @@ def delete_phong_thi(
         db,
         PhongThi,
         phong_thi_id,
+        "Không tìm thấy phòng thi.",
+        "Không thể xóa phòng thi đang được sử dụng trong lịch thi.",
+    )
+
+
+@router.post(
+    "/phong-thi/bulk-delete",
+    response_model=BulkDeleteOut,
+    tags=["Phòng thi (UC06)"],
+)
+def bulk_delete_phong_thi(
+    payload: BulkDeleteRequest,
+    _admin: NguoiDung = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Xóa hàng loạt phòng thi theo danh sách ID (chỉ admin; xóa từng phần)."""
+    return _bulk_delete_records(
+        db,
+        PhongThi,
+        payload.ids,
+        lambda r: r.ma_phong,
         "Không tìm thấy phòng thi.",
         "Không thể xóa phòng thi đang được sử dụng trong lịch thi.",
     )
@@ -837,6 +976,27 @@ def delete_dang_ky_thi(
         db,
         DangKyThi,
         dang_ky_id,
+        "Không tìm thấy bản ghi đăng ký thi.",
+        "Không thể xóa bản ghi đăng ký thi.",
+    )
+
+
+@router.post(
+    "/dang-ky-thi/bulk-delete",
+    response_model=BulkDeleteOut,
+    tags=["Đăng ký thi (UC05)"],
+)
+def bulk_delete_dang_ky_thi(
+    payload: BulkDeleteRequest,
+    _admin: NguoiDung = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Xóa hàng loạt bản ghi đăng ký thi theo danh sách ID (chỉ admin; xóa từng phần)."""
+    return _bulk_delete_records(
+        db,
+        DangKyThi,
+        payload.ids,
+        lambda r: f"#{r.id}",
         "Không tìm thấy bản ghi đăng ký thi.",
         "Không thể xóa bản ghi đăng ký thi.",
     )
