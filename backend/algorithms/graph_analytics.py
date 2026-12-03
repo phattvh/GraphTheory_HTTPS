@@ -181,7 +181,11 @@ def compute_student_daily_exam_distribution(
             if not mssv or not ma_mon:
                 continue
             exam_date = course_dates.get(ma_mon)
-            if exam_date is None or (isinstance(exam_date, str) and not exam_date.strip()):
+            if isinstance(exam_date, str):
+                exam_date = exam_date.strip()
+                if not exam_date:
+                    continue
+            elif exam_date is None:
                 continue
             student_day_courses[mssv][exam_date].add(ma_mon)
 
@@ -235,9 +239,14 @@ def summarize_graph_analytics(
     course_dates: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Hàm tổng hợp toàn diện số liệu đồ thị và tải thi theo ngày của sinh viên (UC14)."""
-    graph_metrics = get_graph_metrics(G) if (G is not None and isinstance(G, nx.Graph)) else get_graph_metrics(nx.Graph())
-    top_courses = get_top_degree_courses(G, top_n=top_n, shift_by_course=shift_by_course)
-    degree_dist = compute_degree_distribution(G)
+    if G is not None and isinstance(G, nx.Graph):
+        graph = G.to_undirected() if G.is_directed() else G
+    else:
+        graph = nx.Graph()
+
+    graph_metrics = get_graph_metrics(graph)
+    top_courses = get_top_degree_courses(graph, top_n=top_n, shift_by_course=shift_by_course)
+    degree_dist = compute_degree_distribution(graph)
     daily_dist = compute_student_daily_exam_distribution(
         student_daily_peaks,
         registrations=registrations,
