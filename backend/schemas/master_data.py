@@ -19,6 +19,11 @@ from pydantic import (
 )
 
 ExamStatus = Literal["khoi_tao", "da_xep_lich", "cong_bo"]
+EXAM_STATUS_TRANSITIONS: dict[str, frozenset[str]] = {
+    "khoi_tao": frozenset({"khoi_tao", "da_xep_lich"}),
+    "da_xep_lich": frozenset({"da_xep_lich", "cong_bo", "khoi_tao"}),
+    "cong_bo": frozenset({"cong_bo", "da_xep_lich"}),
+}
 MAX_PG_BIGINT = 9_223_372_036_854_775_807
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -124,6 +129,14 @@ class KyThiOut(KyThiBase):
     created_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ExamStatusUpdate(BaseModel):
+    """Schema cập nhật riêng trạng thái vòng đời kỳ thi (khoi_tao -> da_xep_lich -> cong_bo)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    trang_thai: ExamStatus
 
 
 # ---------------------------------------------------------------------------

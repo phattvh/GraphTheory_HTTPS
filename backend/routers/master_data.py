@@ -18,11 +18,13 @@ from sqlalchemy.orm import Session, contains_eager
 
 from backend.core.database import get_db
 from backend.core.security import get_current_user, require_admin
-from backend.models.models import DangKyThi, KyThi, MonHoc, NguoiDung, PhongThi, SinhVien
+from backend.models.models import CaThi, DangKyThi, KyThi, MonHoc, NguoiDung, PhongThi, SinhVien
 from backend.schemas.master_data import (
     DangKyThiCreate,
     DangKyThiDetailOut,
+    EXAM_STATUS_TRANSITIONS,
     ExamStatus,
+    ExamStatusUpdate,
     KyThiCreate,
     KyThiOut,
     KyThiUpdate,
@@ -275,6 +277,44 @@ def create_ky_thi(
     )
 
 
+def _validate_exam_lifecycle_transition(current_status: str, next_status: str) -> None:
+    """Bảo đảm chuyển trạng thái kỳ thi tuân thủ vòng đời: khoi_tao -> da_xep_lich -> cong_bo."""
+    allowed_next = EXAM_STATUS_TRANSITIONS.get(current_status, frozenset())
+    if next_status not in allowed_next:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Không thể chuyển trạng thái kỳ thi từ '{current_status}' sang '{next_status}'. "
+                f"Vòng đời hợp lệ: khoi_tao -> da_xep_lich -> cong_bo."
+            ),
+        )
+
+
+def _validate_exam_schedule_dates(
+    db: Session,
+    ky_thi_id: int,
+    effective_start: Any,
+    effective_end: Any,
+) -> None:
+    """Chặn thu hẹp khoảng ngày kỳ thi nếu đã tồn tại ca thi nằm ngoài khung ngày mới."""
+    out_of_range = (
+        db.query(CaThi.stt_ca, CaThi.ngay_thi)
+        .filter(
+            CaThi.ky_thi_id == ky_thi_id,
+            or_(CaThi.ngay_thi < effective_start, CaThi.ngay_thi > effective_end),
+        )
+        .first()
+    )
+    if out_of_range is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Không thể cập nhật khoảng ngày mới ({effective_start}..{effective_end}) "
+                f"vì Ca {out_of_range.stt_ca} đã xếp vào ngày {out_of_range.ngay_thi}."
+            ),
+        )
+
+
 @router.put("/ky-thi/{ky_thi_id}", response_model=KyThiOut, tags=["Kỳ thi (UC02)"])
 def update_ky_thi(
     ky_thi_id: PositiveBigIntId,
@@ -282,7 +322,7 @@ def update_ky_thi(
     _admin: NguoiDung = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Cập nhật thông tin kỳ thi (chỉ admin)."""
+    """Cập nhật thông tin kỳ thi và kiểm tra vòng đời trạng thái / khung ngày (chỉ admin)."""
     exam = _get_or_404(db, KyThi, ky_thi_id, "Không tìm thấy kỳ thi.")
     update_data = payload.model_dump(exclude_unset=True)
 
@@ -295,10 +335,32 @@ def update_ky_thi(
             detail="Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.",
         )
 
+    if "ngay_bat_dau" in update_data or "ngay_ket_thuc" in update_data:
+        _validate_exam_schedule_dates(db, exam.id, effective_start, effective_end)
+
+    if "trang_thai" in update_data:
+        _validate_exam_lifecycle_transition(exam.trang_thai, update_data["trang_thai"])
+
     for key, value in update_data.items():
         setattr(exam, key, value)
 
     _commit_or_409(db, "Cập nhật kỳ thi thất bại do xung đột dữ liệu.")
+    db.refresh(exam)
+    return exam
+
+
+@router.patch("/ky-thi/{ky_thi_id}/trang-thai", response_model=KyThiOut, tags=["Kỳ thi (UC02)"])
+def update_ky_thi_lifecycle_status(
+    ky_thi_id: PositiveBigIntId,
+    payload: ExamStatusUpdate,
+    _admin: NguoiDung = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Chuyển trạng thái vòng đời kỳ thi: khoi_tao -> da_xep_lich -> cong_bo (chỉ admin)."""
+    exam = _get_or_404(db, KyThi, ky_thi_id, "Không tìm thấy kỳ thi.")
+    _validate_exam_lifecycle_transition(exam.trang_thai, payload.trang_thai)
+    exam.trang_thai = payload.trang_thai
+    _commit_or_409(db, "Cập nhật trạng thái kỳ thi thất bại.")
     db.refresh(exam)
     return exam
 
