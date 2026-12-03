@@ -145,7 +145,28 @@ def test_summarize_graph_analytics_and_edge_cases() -> None:
     assert empty_summary["degree_distribution"]["max_degree"] == 0
     assert sum(b["students"] for b in empty_summary["daily_exam_distribution"]) == 0
 
-    print("[PASS] Test 5: summarize_graph_analytics & validation biên đạt 100%.")
+    # DiGraph có cạnh 1 chiều B -> A vẫn phải tính đủ bậc & trọng số cho cả A và B
+    di_g = nx.DiGraph()
+    di_g.add_node("A", mon_hoc_id=1, ten_mon="Môn A", size=30)
+    di_g.add_node("B", mon_hoc_id=2, ten_mon="Môn B", size=20)
+    di_g.add_edge("B", "A", weight=7)
+    top_di = get_top_degree_courses(di_g, top_n=2)
+    assert [c["ma_mon"] for c in top_di] == ["A", "B"]
+    assert top_di[0]["degree"] == 1 and top_di[0]["total_conflict_weight"] == 7
+    assert compute_degree_distribution(di_g)["max_degree"] == 1
+
+    # Mode B hỗ trợ alias ma_sinh_vien / ma_mon_hoc và bỏ qua ngày thi rỗng ""
+    alias_res = compute_student_daily_exam_distribution(
+        registrations=[
+            {"ma_sinh_vien": "SV1", "ma_mon_hoc": "M1"},
+            {"ma_sinh_vien": "SV1", "ma_mon_hoc": "M_BLANK_DATE"},
+        ],
+        course_dates={"M1": date(2026, 6, 1), "M_BLANK_DATE": "   "},
+    )
+    assert alias_res["summary"]["total_students_scheduled"] == 1
+    assert alias_res["summary"]["max_exams_in_single_day"] == 1
+
+    print("[PASS] Test 5: summarize_graph_analytics, DiGraph, alias & validation biên đạt 100%.")
 
 
 def test_live_db_stats_matches_pure_analytics() -> None:
