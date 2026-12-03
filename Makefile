@@ -61,6 +61,7 @@ test-backend:
 	$(COMPOSE) exec -T fastapi python tests/models_schemas_test.py
 	$(COMPOSE) exec -T fastapi python tests/import_service_test.py
 	$(COMPOSE) exec -T fastapi python tests/import_api_test.py
+	$(COMPOSE) exec -T fastapi python tests/ky_thi_cascade_qa_test.py
 	$(COMPOSE) exec -T fastapi python tests/seed_test.py
 	$(COMPOSE) exec -T fastapi python tests/graph_builder_test.py
 	$(COMPOSE) exec -T fastapi python tests/dsatur_test.py
