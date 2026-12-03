@@ -6,7 +6,13 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ## [Chưa phát hành]
 
-### Thêm (Added) — Tuần 2 / Ngày 8–14 (2026-11-28 → 2026-12-03)
+---
+
+## [1.0.0] - 2026-12-04
+
+Phiên bản phát hành chính thức đầu tiên của **GraphTheory_HTTPS** — Hệ thống Xếp lịch Thi Đại học ứng dụng Lý thuyết Đồ thị (**DSatur**, **Welsh–Powell**, **First-Fit Decreasing** với Room Splitting & Shift Spilling), vận hành hoàn chỉnh trên Docker Compose + PostgreSQL 16 + FastAPI + Caddy HTTPS.
+
+### Thêm (Added) — Tuần 2 / Ngày 8–14 (2026-11-28 → 2026-12-04)
 - **Tích hợp Lõi Xếp lịch, Lưu ACID, Đối chứng & Kiểm thử Biên (`UC08`, TV1 & TV3):**
   - Trích xuất đồ thị $G=(V,E,W)$ bằng SQL Self-Join (`build_conflict_graph_from_db`), quy đổi `stt_ca` sang `ngay_thi`/`gio_bat_dau`/`gio_ket_thuc`, lưu nguyên tử `ca_thi`/`lich_thi` trong `transactional_scope(db)` (`POST /api/v1/exams/{id}/schedule`), API đối chứng Dry-Run DSatur vs Welsh–Powell (`POST /api/v1/exams/{id}/schedule/compare`), mô-đun phân tích `backend/algorithms/graph_analytics.py` và 10 kịch bản QA biên (`tests/scheduling_edge_cases_test.py`).
 - **Import/Export CSV/Excel ACID, Xóa hàng loạt, Vòng đời Kỳ thi & CASCADE QA (`UC02`–`UC07`, TV2 & TV5):**
@@ -15,12 +21,13 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
   - Thêm `GET /api/v1/exams/{id}/graph` cấu trúc Cytoscape (`nodes` kèm ca/màu/phòng & `edges`), nối dữ liệu thật lên `web/graph.html`, modal chi tiết đỉnh (`deg(v)` & môn kề), chú giải màu theo ca và nút **Công bố lịch thi**.
 - **Lịch thi Toàn trường, Cổng Sinh viên Chống IDOR & Xuất CSV UTF-8 BOM (`UC10`–`UC12`, TV3 & TV4):**
   - Hoàn thiện `GET /api/v1/exams/{id}/schedule` theo vai trò (`admin` toàn trường; `sinh_vien` bắt buộc `cong_bo` & lọc theo `mssv` từ JWT) và `GET /api/v1/exams/{id}/export/lich_thi` (CSV UTF-8 BOM + chống Formula Injection), nối vào FullCalendar trên `web/calendar.html` và `web/student.html`.
+  - Tinh gọn giao diện Cổng sinh viên: bố cục toàn chiều rộng, header `Họ tên | MSSV`, bộ chọn ngày/tuần tương tác giữa nút `Trước` – `Sau`.
 - **Thống kê KPI & 4 Biểu đồ Phân tích Chart.js (`UC13`, `UC14`, TV3 & TV4):**
   - Thêm `GET /api/v1/exams/{id}/stats` và nối dữ liệu thật 100% vào `web/stats.html` (`web/js/admin/stats.js`).
-- **Loại bỏ 100% dữ liệu hard-code, Nâng cấp `seed.py`, Tuyết rơi Tháng 12 & Hoàn thiện Bộ Tài liệu (`docs/`):**
+- **Loại bỏ 100% dữ liệu hard-code, Nâng cấp `seed.py`, Hiệu ứng Mùa lễ hội & Hoàn thiện Bộ Tài liệu (`docs/`):**
   - Gỡ sạch toàn bộ mảng dữ liệu mẫu hard-code khỏi `web/js/admin/graph.js` và `web/js/admin/stats.js`.
   - Mở rộng `scripts/seed.py` với cờ `--schedule`, `--publish`, `--demo` và lệnh `make seed-demo`.
-  - Bổ sung hiệu ứng tuyết rơi tự động trong Tháng 12 (`web/js/core/snowfall.js`, tôn trọng `prefers-reduced-motion` và ẩn khi in).
+  - Bổ sung hiệu ứng rơi theo mùa (`web/js/core/snowfall.js`: bông tuyết tinh thể 6 cánh trong Tháng 12, cánh hoa đào Tết trong Tháng 1–2, tôn trọng `prefers-reduced-motion` và ẩn khi in).
   - Hoàn thiện bộ tài liệu: `docs/10. Setup and deployment guide.md`, `docs/11. User guide.md`, cập nhật lộ trình 14 ngày + kiểm thử bảo mật riêng trên Google Sheet (`docs/08`), viết lại `CONTRIBUTING.md` theo chuẩn OSS và đồng bộ **48/48 bộ kiểm thử** (`21 test-host` + `27 test-backend`) trong `Makefile`.
 
 ### Đã thêm (Added) — Tuần 1 / Ngày 4–6 (2026-11-27)
