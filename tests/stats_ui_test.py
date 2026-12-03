@@ -42,11 +42,16 @@ def test_stats_html_chartjs_cdn_and_canvases():
         'onchange="handleStatsYearChange()"',
         'id="stats-exam-select"',
         'onchange="handleStatsExamChange()"',
+        'id="stats-loading-banner"',
+        'id="stats-error-banner"',
+        'id="btn-retry-stats"',
         'id="kpi-total-courses"',
         'id="kpi-total-students"',
         'id="kpi-min-shifts"',
         'id="kpi-room-utilization"',
         "<canvas",
+        'id="chart-algo-comparison"',
+        'id="chart-top-degree-courses"',
         'id="chart-shift-utilization"',
         'id="chart-daily-exam-distribution"',
         'id="stats-shift-summary-tbody"',
@@ -54,7 +59,7 @@ def test_stats_html_chartjs_cdn_and_canvases():
     ]:
         assert required_marker in html, f"web/stats.html thiếu thành phần bắt buộc: {required_marker}"
 
-    assert html.count("<canvas") >= 2, "web/stats.html phải có ít nhất 2 khung <canvas> biểu đồ Chart.js"
+    assert html.count("<canvas") >= 4, "web/stats.html phải có đủ 4 khung <canvas> biểu đồ Chart.js"
     assert "Thời gian chạy (ms)" not in js, "Không vẽ cột thời gian chạy (ms) không cần thiết trên biểu đồ"
     for removed_clutter in [
         "kpi-total-edges-sub",
@@ -76,8 +81,15 @@ def test_stats_html_chartjs_cdn_and_canvases():
         "function handleStatsYearChange",
         "function renderStatsKpiCards",
         "function renderStatsShiftSummaryTable",
+        "function buildAlgoComparisonChartConfig",
+        "function buildTopDegreeCoursesChartConfig",
         "function buildShiftUtilizationChartConfig",
         "function buildDailyExamDistributionChartConfig",
+        "function mapExamStatsApiToDataset",
+        "function loadExamStatsFromApi",
+        "function setStatsLoadingState",
+        "function setStatsErrorState",
+        "function retryLoadStats",
         "function initStatsCharts",
         "function handleStatsExamChange",
         "window.Chart",
@@ -97,12 +109,24 @@ const fs = require("fs");
 const vm = require("vm");
 const assert = require("assert");
 
-const makeEl = (tag = "div") => ({
+const makeClassList = (initial = []) => {
+  const set = new Set(initial);
+  return {
+    add: (...cls) => cls.forEach((c) => set.add(c)),
+    remove: (...cls) => cls.forEach((c) => set.delete(c)),
+    toggle: (c, force) => (force === undefined ? (set.has(c) ? set.delete(c) : set.add(c)) : (force ? set.add(c) : set.delete(c))),
+    contains: (c) => set.has(c),
+  };
+};
+
+const makeEl = (tag = "div", initialClasses = []) => ({
   tagName: tag.toUpperCase(),
   className: "",
   textContent: "",
   value: "",
   selected: false,
+  disabled: false,
+  classList: makeClassList(initialClasses),
   children: [],
   replaceChildren: function(...nodes) { this.children = nodes; },
   appendChild: function(node) { this.children.push(node); return node; },
@@ -113,11 +137,17 @@ const elements = {
   "stats-exam-heading": makeEl("h2"),
   "stats-year-select": makeEl("select"),
   "stats-exam-select": makeEl("select"),
+  "stats-loading-banner": makeEl("div", ["hidden"]),
+  "stats-loading-text": makeEl("span"),
+  "stats-error-banner": makeEl("div", ["hidden"]),
+  "stats-error-message": makeEl("span"),
   "kpi-total-courses": makeEl("div"),
   "kpi-total-students": makeEl("div"),
   "kpi-min-shifts": makeEl("div"),
   "kpi-room-utilization": makeEl("div"),
   "stats-shift-summary-tbody": makeEl("tbody"),
+  "chart-algo-comparison": makeEl("canvas"),
+  "chart-top-degree-courses": makeEl("canvas"),
   "chart-shift-utilization": makeEl("canvas"),
   "chart-daily-exam-distribution": makeEl("canvas"),
 };
@@ -150,14 +180,36 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync("web/js/admin/stats.js", "utf8"), sandbox);
 
-// 1. Khởi tạo mặc định kỳ thi KTHK1_2026: tiêu đề gọn, lọc 2 cấp đồng bộ, tạo 2 biểu đồ & bảng 4 ca thi
+// 1. Khởi tạo mặc định kỳ thi KTHK1_2026: tạo đủ 4 biểu đồ Chart.js & bảng 4 ca thi
 const res = sandbox.initStatsCharts("KTHK1_2026");
-assert.ok(res && res.shiftChart && res.dailyExamChart);
-assert.strictEqual(createdCharts.length, 2);
+assert.ok(res && res.algoComparisonChart && res.topDegreeChart && res.shiftChart && res.dailyExamChart);
+assert.strictEqual(createdCharts.length, 4);
 assert.strictEqual(elements["stats-exam-heading"].textContent, "Thống kê & phân tích kỳ thi");
 assert.strictEqual(elements["stats-year-select"].value, "2026 - 2027");
 assert.strictEqual(elements["stats-exam-select"].value, "KTHK1_2026");
 assert.strictEqual(elements["stats-exam-select"].children.length, 1);
+
+// Biểu đồ 1: Cột so sánh số ca DSatur vs Welsh-Powell
+assert.strictEqual(res.algoComparisonChart.config.type, "bar");
+assert.deepStrictEqual(Array.from(res.algoComparisonChart.config.data.labels), ["DSatur", "Welsh-Powell"]);
+assert.deepStrictEqual(Array.from(res.algoComparisonChart.config.data.datasets[0].data), [4, 5]);
+assert.ok(
+  res.algoComparisonChart.config.options.plugins.tooltip.callbacks
+    .label({ dataIndex: 0, label: "DSatur", parsed: { y: 4 } })
+    .includes("tối ưu hơn 1 ca")
+);
+
+// Biểu đồ 2: Top 5 môn có bậc xung đột deg(v) cao nhất (Horizontal Bar)
+assert.strictEqual(res.topDegreeChart.config.type, "bar");
+assert.strictEqual(res.topDegreeChart.config.options.indexAxis, "y");
+assert.strictEqual(res.topDegreeChart.config.data.labels.length, 5);
+assert.deepStrictEqual(Array.from(res.topDegreeChart.config.data.datasets[0].data), [11, 10, 9, 8, 7]);
+assert.ok(
+  res.topDegreeChart.config.options.plugins.tooltip.callbacks
+    .label({ dataIndex: 0, parsed: { x: 11 } })
+    .includes("deg(v) = 11")
+);
+
 assert.strictEqual(res.shiftChart.config.type, "bar");
 assert.deepStrictEqual(Array.from(res.shiftChart.config.data.labels), ["Ca 1", "Ca 2", "Ca 3", "Ca 4"]);
 assert.strictEqual(res.shiftChart.config.data.datasets.length, 1);
@@ -181,16 +233,20 @@ assert.strictEqual(elements["kpi-min-shifts"].textContent, "4 ca");
 assert.strictEqual(elements["kpi-room-utilization"].textContent, "75.0%");
 assert.strictEqual(elements["stats-shift-summary-tbody"].children.length, 4);
 
-// 2. Chuyển Năm học sang 2025 - 2026: tự lọc #stats-exam-select chỉ còn kỳ thi năm 2025 - 2026 & vẽ lại 2 chart
+// 2. Chuyển Năm học sang 2025 - 2026: tự lọc #stats-exam-select chỉ còn kỳ thi năm 2025 - 2026 & vẽ lại 4 chart
 elements["stats-year-select"].value = "2025 - 2026";
 const res2 = sandbox.handleStatsYearChange();
-assert.ok(res2 && res2.shiftChart && res2.dailyExamChart);
+assert.ok(res2 && res2.algoComparisonChart && res2.topDegreeChart && res2.shiftChart && res2.dailyExamChart);
+assert.strictEqual(res.algoComparisonChart.destroyed, true);
+assert.strictEqual(res.topDegreeChart.destroyed, true);
 assert.strictEqual(res.shiftChart.destroyed, true);
 assert.strictEqual(res.dailyExamChart.destroyed, true);
 assert.strictEqual(elements["stats-exam-select"].value, "KTHK2_2025");
 assert.strictEqual(elements["stats-exam-select"].children.length, 1);
 assert.strictEqual(elements["kpi-total-courses"].textContent, "12 môn");
 assert.strictEqual(elements["kpi-room-utilization"].textContent, "71.4%");
+assert.deepStrictEqual(Array.from(res2.algoComparisonChart.config.data.datasets[0].data), [4, 4]);
+assert.deepStrictEqual(Array.from(res2.topDegreeChart.config.data.datasets[0].data), [9, 8, 7, 6, 5]);
 assert.deepStrictEqual(
   Array.from(res2.dailyExamChart.config.data.datasets[0].data),
   [56, 24, 5]
@@ -199,6 +255,80 @@ assert.strictEqual(
   res2.dailyExamChart.config.data.datasets[0].data.reduce((a, b) => a + b, 0),
   85
 );
+
+// 3. Kiểm tra luồng nối API thật GET /ky-thi & GET /exams/{id}/stats?top_n=5 + xử lý lỗi & Thử lại
+(async () => {
+  let failNext = false;
+  sandbox.getAccessToken = () => "admin-jwt";
+  sandbox.getCurrentUser = () => ({ vai_tro: "admin" });
+  sandbox.apiFetch = async (path) => {
+    if (failNext) {
+      failNext = false;
+      throw new Error("Lỗi máy chủ 500");
+    }
+    if (path === "/ky-thi") {
+      return [
+        { id: 9, ma_ky_thi: "KT_API_2026", ten_ky_thi: "Kỳ thi API Thật", ngay_bat_dau: "2026-12-15", trang_thai: "da_xep_lich" },
+      ];
+    }
+    if (path.startsWith("/exams/9/stats")) {
+      return {
+        ky_thi_id: 9,
+        ma_ky_thi: "KT_API_2026",
+        ten_ky_thi: "Kỳ thi API Thật",
+        trang_thai: "da_xep_lich",
+        total_courses: 20,
+        total_edges: 64,
+        total_students: 250,
+        total_registrations: 700,
+        total_rooms: 12,
+        total_shifts: 5,
+        dsatur_shifts: 5,
+        welsh_powell_shifts: 7,
+        avg_room_utilization_percent: 81.2,
+        top_degree_courses: [
+          { mon_hoc_id: 1, ma_mon: "CS101", ten_mon: "Nhập môn CNTT", degree: 14, so_sv: 200, total_conflict_weight: 120, stt_ca: 1 },
+          { mon_hoc_id: 2, ma_mon: "CS102", ten_mon: "Cấu trúc Dữ liệu", degree: 12, so_sv: 190, total_conflict_weight: 105, stt_ca: 2 },
+          { mon_hoc_id: 3, ma_mon: "CS103", ten_mon: "Thuật toán", degree: 10, so_sv: 170, total_conflict_weight: 90, stt_ca: 3 },
+          { mon_hoc_id: 4, ma_mon: "CS104", ten_mon: "Mạng máy tính", degree: 9, so_sv: 150, total_conflict_weight: 78, stt_ca: 4 },
+          { mon_hoc_id: 5, ma_mon: "CS105", ten_mon: "Hệ điều hành", degree: 8, so_sv: 140, total_conflict_weight: 66, stt_ca: 5 },
+          { mon_hoc_id: 6, ma_mon: "CS106", ten_mon: "Môn thứ 6 (bị cắt)", degree: 4, so_sv: 80, total_conflict_weight: 20, stt_ca: 5 },
+        ],
+        daily_exam_distribution: [
+          { label: "1 môn / ngày", min_exams: 1, max_exams: 1, students: 180 },
+          { label: "2 môn / ngày", min_exams: 2, max_exams: 2, students: 60 },
+          { label: "3+ môn / ngày", min_exams: 3, max_exams: null, students: 10 },
+        ],
+        shifts_breakdown: [
+          { stt_ca: 1, label: "Ca 1", khung_gio: "07:30 - 09:00", course_count: 4, students: 150, rooms_used: 4, capacity_used: 180, utilization_percent: 83.3, status: "Tải cao" },
+        ],
+      };
+    }
+    return null;
+  };
+
+  const apiCharts = await sandbox.loadStatsExamsFromApi();
+  assert.ok(apiCharts && apiCharts.algoComparisonChart && apiCharts.topDegreeChart);
+  assert.deepStrictEqual(Array.from(apiCharts.algoComparisonChart.config.data.datasets[0].data), [5, 7]);
+  assert.strictEqual(apiCharts.topDegreeChart.config.data.labels.length, 5, "Phải cắt đúng Top 5 môn bậc cao nhất");
+  assert.deepStrictEqual(Array.from(apiCharts.topDegreeChart.config.data.labels), ["CS101", "CS102", "CS103", "CS104", "CS105"]);
+  assert.strictEqual(elements["kpi-total-courses"].textContent, "20 môn");
+  assert.strictEqual(elements["kpi-min-shifts"].textContent, "5 ca");
+  assert.strictEqual(elements["stats-error-banner"].classList.contains("hidden"), true);
+
+  // Mô phỏng lỗi API & bấm Thử lại
+  failNext = true;
+  await sandbox.loadExamStatsFromApi(9, { id: 9, ma_ky_thi: "KT_API_2026" });
+  assert.strictEqual(elements["stats-error-banner"].classList.contains("hidden"), false);
+  assert.ok(elements["stats-error-message"].textContent.includes("500"));
+
+  const recovered = await sandbox.retryLoadStats();
+  assert.ok(recovered && recovered.algoComparisonChart);
+  assert.strictEqual(elements["stats-error-banner"].classList.contains("hidden"), true);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
 """
 
     res = subprocess.run(

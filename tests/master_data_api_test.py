@@ -225,7 +225,51 @@ def test_ky_thi_crud_lifecycle_and_edge_cases():
 
         s_after_del, _ = request_json("GET", f"/api/v1/ky-thi/{exam_id}")
         assert s_after_del == 404
-        print("✓ Test 2: CRUD Kỳ thi (/api/v1/ky-thi) và kiểm tra biên đạt 100%.")
+
+        # 8. Vòng đời trạng thái kỳ thi (Ngày 12 - UC02): khoi_tao -> da_xep_lich -> cong_bo
+        s_lc, lc_exam = request_json(
+            "POST",
+            "/api/v1/ky-thi",
+            {
+                "ma_ky_thi": f"{unique_code}_LC",
+                "ten_ky_thi": "Kỳ thi Lifecycle Test",
+                "ngay_bat_dau": "2026-08-01",
+                "ngay_ket_thuc": "2026-08-10",
+            },
+        )
+        assert s_lc == 201
+        lc_id = lc_exam["id"]
+        created_ids.append(lc_id)
+
+        # Chặn nhảy cóc khoi_tao -> cong_bo (409)
+        s_skip, _ = request_json(
+            "PATCH", f"/api/v1/ky-thi/{lc_id}/trang-thai", {"trang_thai": "cong_bo"}
+        )
+        assert s_skip == 409, f"Expected 409 for skipping da_xep_lich, got {s_skip}"
+
+        # Hợp lệ: khoi_tao -> da_xep_lich -> cong_bo
+        s_step1, body1 = request_json(
+            "PATCH", f"/api/v1/ky-thi/{lc_id}/trang-thai", {"trang_thai": "da_xep_lich"}
+        )
+        assert s_step1 == 200 and body1["trang_thai"] == "da_xep_lich"
+        s_step2, body2 = request_json(
+            "PATCH", f"/api/v1/ky-thi/{lc_id}/trang-thai", {"trang_thai": "cong_bo"}
+        )
+        assert s_step2 == 200 and body2["trang_thai"] == "cong_bo"
+
+        # Chặn lùi trực tiếp cong_bo -> khoi_tao (409); cho phép thu hồi công bố -> da_xep_lich
+        s_rev, _ = request_json(
+            "PATCH", f"/api/v1/ky-thi/{lc_id}/trang-thai", {"trang_thai": "khoi_tao"}
+        )
+        assert s_rev == 409, f"Expected 409 for cong_bo -> khoi_tao, got {s_rev}"
+        s_unpub, body_unpub = request_json(
+            "PATCH", f"/api/v1/ky-thi/{lc_id}/trang-thai", {"trang_thai": "da_xep_lich"}
+        )
+        assert s_unpub == 200 and body_unpub["trang_thai"] == "da_xep_lich"
+
+        assert request_json("DELETE", f"/api/v1/ky-thi/{lc_id}")[0] == 204
+        created_ids.remove(lc_id)
+        print("✓ Test 2: CRUD Kỳ thi (/api/v1/ky-thi) & vòng đời trạng thái đạt 100%.")
     finally:
         for leftover_id in created_ids:
             request_json("DELETE", f"/api/v1/ky-thi/{leftover_id}")
