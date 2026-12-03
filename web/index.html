@@ -149,12 +149,45 @@
                 </div>
               </div>
 
+              <div
+                id="bulk-bar-mon_hoc"
+                class="hidden flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg border border-red-200 bg-red-50/80 text-xs"
+              >
+                <span id="bulk-count-mon_hoc" class="font-semibold text-red-800"></span>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onclick="clearBulkSelection('mon_hoc')"
+                    class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition"
+                  >
+                    Bỏ chọn
+                  </button>
+                  <button
+                    id="btn-bulk-delete-mon_hoc"
+                    type="button"
+                    onclick="bulkDeleteEntity('mon_hoc')"
+                    class="px-3 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white font-semibold shadow-sm transition"
+                  >
+                    Xóa đã chọn
+                  </button>
+                </div>
+              </div>
+
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr
                       class="bg-slate-100 text-slate-700 font-bold border border-slate-200 rounded-lg text-center"
                     >
+                      <th class="py-2.5 px-3 w-10">
+                        <input
+                          id="select-all-mon_hoc"
+                          type="checkbox"
+                          aria-label="Chọn tất cả học phần đang hiển thị"
+                          onchange="toggleSelectAllEntity('mon_hoc', this.checked)"
+                          class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600 cursor-pointer align-middle"
+                        />
+                      </th>
                       <th class="py-2.5 px-3">Mã môn</th>
                       <th class="py-2.5 px-3">Tên học phần / môn thi</th>
                       <th class="py-2.5 px-3">Thời lượng</th>
@@ -242,12 +275,45 @@
                 </div>
               </div>
 
+              <div
+                id="bulk-bar-sinh_vien"
+                class="hidden flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg border border-red-200 bg-red-50/80 text-xs"
+              >
+                <span id="bulk-count-sinh_vien" class="font-semibold text-red-800"></span>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onclick="clearBulkSelection('sinh_vien')"
+                    class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition"
+                  >
+                    Bỏ chọn
+                  </button>
+                  <button
+                    id="btn-bulk-delete-sinh_vien"
+                    type="button"
+                    onclick="bulkDeleteEntity('sinh_vien')"
+                    class="px-3 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white font-semibold shadow-sm transition"
+                  >
+                    Xóa đã chọn
+                  </button>
+                </div>
+              </div>
+
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr
                       class="bg-slate-100 text-slate-700 font-bold border border-slate-200 text-center"
                     >
+                      <th class="py-2.5 px-3 w-10">
+                        <input
+                          id="select-all-sinh_vien"
+                          type="checkbox"
+                          aria-label="Chọn tất cả sinh viên đang hiển thị"
+                          onchange="toggleSelectAllEntity('sinh_vien', this.checked)"
+                          class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600 cursor-pointer align-middle"
+                        />
+                      </th>
                       <th class="py-2.5 px-3">MSSV</th>
                       <th class="py-2.5 px-3">Họ và tên</th>
                       <th class="py-2.5 px-3">Email</th>
@@ -335,12 +401,45 @@
                 </div>
               </div>
 
+              <div
+                id="bulk-bar-ky_thi"
+                class="hidden flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg border border-red-200 bg-red-50/80 text-xs"
+              >
+                <span id="bulk-count-ky_thi" class="font-semibold text-red-800"></span>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onclick="clearBulkSelection('ky_thi')"
+                    class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition"
+                  >
+                    Bỏ chọn
+                  </button>
+                  <button
+                    id="btn-bulk-delete-ky_thi"
+                    type="button"
+                    onclick="bulkDeleteEntity('ky_thi')"
+                    class="px-3 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white font-semibold shadow-sm transition"
+                  >
+                    Xóa đã chọn
+                  </button>
+                </div>
+              </div>
+
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr
                       class="bg-slate-100 text-slate-700 font-bold border border-slate-200 text-center"
                     >
+                      <th class="py-2.5 px-3 w-10">
+                        <input
+                          id="select-all-ky_thi"
+                          type="checkbox"
+                          aria-label="Chọn tất cả kỳ thi đang hiển thị"
+                          onchange="toggleSelectAllEntity('ky_thi', this.checked)"
+                          class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600 cursor-pointer align-middle"
+                        />
+                      </th>
                       <th class="py-2.5 px-3">Mã kỳ thi</th>
                       <th class="py-2.5 px-3">Tên kỳ thi</th>
                       <th class="py-2.5 px-3">Thời gian</th>
@@ -428,12 +527,45 @@
                   </button>
                 </div>
               </div>
+              <div
+                id="bulk-bar-phong_thi"
+                class="hidden flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg border border-red-200 bg-red-50/80 text-xs"
+              >
+                <span id="bulk-count-phong_thi" class="font-semibold text-red-800"></span>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onclick="clearBulkSelection('phong_thi')"
+                    class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition"
+                  >
+                    Bỏ chọn
+                  </button>
+                  <button
+                    id="btn-bulk-delete-phong_thi"
+                    type="button"
+                    onclick="bulkDeleteEntity('phong_thi')"
+                    class="px-3 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white font-semibold shadow-sm transition"
+                  >
+                    Xóa đã chọn
+                  </button>
+                </div>
+              </div>
+
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr
                       class="bg-slate-100 text-slate-700 font-bold border border-slate-200 text-center"
                     >
+                      <th class="py-2.5 px-3 w-10">
+                        <input
+                          id="select-all-phong_thi"
+                          type="checkbox"
+                          aria-label="Chọn tất cả phòng thi đang hiển thị"
+                          onchange="toggleSelectAllEntity('phong_thi', this.checked)"
+                          class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600 cursor-pointer align-middle"
+                        />
+                      </th>
                       <th class="py-2.5 px-3">Mã phòng</th>
                       <th class="py-2.5 px-3">Tên phòng</th>
                       <th class="py-2.5 px-3">Sức chứa</th>
@@ -530,12 +662,45 @@
                 </div>
               </div>
 
+              <div
+                id="bulk-bar-dang_ky_thi"
+                class="hidden flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg border border-red-200 bg-red-50/80 text-xs"
+              >
+                <span id="bulk-count-dang_ky_thi" class="font-semibold text-red-800"></span>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onclick="clearBulkSelection('dang_ky_thi')"
+                    class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition"
+                  >
+                    Bỏ chọn
+                  </button>
+                  <button
+                    id="btn-bulk-delete-dang_ky_thi"
+                    type="button"
+                    onclick="bulkDeleteEntity('dang_ky_thi')"
+                    class="px-3 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white font-semibold shadow-sm transition"
+                  >
+                    Xóa đã chọn
+                  </button>
+                </div>
+              </div>
+
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr
                       class="bg-slate-100 text-slate-700 font-bold border border-slate-200 text-center"
                     >
+                      <th class="py-2.5 px-3 w-10">
+                        <input
+                          id="select-all-dang_ky_thi"
+                          type="checkbox"
+                          aria-label="Chọn tất cả lượt đăng ký đang hiển thị"
+                          onchange="toggleSelectAllEntity('dang_ky_thi', this.checked)"
+                          class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600 cursor-pointer align-middle"
+                        />
+                      </th>
                       <th class="py-2.5 px-3">Mã kỳ thi</th>
                       <th class="py-2.5 px-3">Mã môn</th>
                       <th class="py-2.5 px-3">Tên học phần</th>
