@@ -48,6 +48,7 @@ test-host:
 	$(PYTHON) tests/graph_api_ui_test.py
 	$(PYTHON) tests/graph_node_modal_ui_test.py
 	$(PYTHON) tests/graph_layout_legend_ui_test.py
+	$(PYTHON) tests/publish_exam_ui_test.py
 	$(PYTHON) tests/schedule_ui_test.py
 	$(PYTHON) tests/calendar_ui_test.py
 	$(PYTHON) tests/student_portal_test.py

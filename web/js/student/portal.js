@@ -882,6 +882,66 @@ function initStudentPortalCalendar() {
   return studentCalendarInstance;
 }
 
+function filterPublishedExams(exams) {
+  if (!Array.isArray(exams)) return [];
+  return exams.filter((ex) => ex && String(ex.trang_thai || "").trim() === "cong_bo");
+}
+
+function filterPublishedScheduleItems(scheduleItems, publishedExams) {
+  if (!Array.isArray(scheduleItems)) return [];
+  const publishedIds = new Set(
+    filterPublishedExams(publishedExams)
+      .map((ex) => Number(ex.id))
+      .filter((id) => Number.isFinite(id) && id > 0)
+  );
+  if (publishedIds.size === 0) return [];
+  return scheduleItems.filter((item) => item && publishedIds.has(Number(item.ky_thi_id)));
+}
+
+function renderStudentEmptyState(message = "Hiện chưa có kỳ thi nào được công bố lịch thi.") {
+  const badgeEl = document.getElementById("student-registered-count-badge");
+  const summaryEl = document.getElementById("student-schedule-summary");
+  const exportBtn = document.getElementById("btn-export-student-schedule");
+  const listEl = document.getElementById("student-exam-list");
+  if (badgeEl) badgeEl.textContent = "Chưa công bố lịch thi";
+  if (summaryEl) summaryEl.textContent = message;
+  if (exportBtn) exportBtn.disabled = true;
+  if (listEl && typeof listEl.replaceChildren === "function") listEl.replaceChildren();
+}
+
+function renderStudentScheduleState({ exams = [], scheduleItems = [] } = {}) {
+  const publishedExams = filterPublishedExams(exams);
+  if (publishedExams.length === 0) {
+    renderStudentEmptyState();
+    return { publishedCount: 0, renderedItems: 0 };
+  }
+  const visibleItems = filterPublishedScheduleItems(scheduleItems, publishedExams);
+  const badgeEl = document.getElementById("student-registered-count-badge");
+  const summaryEl = document.getElementById("student-schedule-summary");
+  const exportBtn = document.getElementById("btn-export-student-schedule");
+  const listEl = document.getElementById("student-exam-list");
+
+  if (badgeEl) {
+    badgeEl.textContent = `Đã công bố · ${visibleItems.length} môn thi`;
+  }
+  if (summaryEl) {
+    summaryEl.textContent =
+      visibleItems.length > 0
+        ? `Hiển thị ${visibleItems.length} môn thi từ ${publishedExams.length} kỳ thi đã công bố.`
+        : "Không có môn thi nào bạn đăng ký trong các kỳ thi đã công bố.";
+  }
+  if (exportBtn) exportBtn.disabled = visibleItems.length === 0;
+  if (listEl && typeof listEl.replaceChildren === "function") {
+    const nodes = visibleItems.map((it) => {
+      const li = document.createElement("li");
+      li.textContent = `${it.ma_mon || ""} - ${it.ten_mon || ""} (Ca ${it.stt_ca || ""}${it.ma_phong ? ", Phòng " + it.ma_phong : ""})`;
+      return li;
+    });
+    listEl.replaceChildren(...nodes);
+  }
+  return { publishedCount: publishedExams.length, renderedItems: visibleItems.length };
+}
+
 document.addEventListener("keydown", (evt) => {
   if (evt && evt.key === "Escape") {
     closeStudentEventModal();

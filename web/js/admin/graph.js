@@ -161,6 +161,8 @@ let activeFocusedEdgeId = null;
 let simulationTimerId = null;
 let activeExamCode = "KTHK1_2026";
 let activeExamId = null;
+let activeExamStatus = "khoi_tao";
+let isPublishingSchedule = false;
 let currentShiftByNode = {};
 let currentGraphElements = [...SAMPLE_GRAPH_ELEMENTS];
 let currentCourseMetadata = { ...SAMPLE_COURSE_METADATA };
@@ -866,6 +868,10 @@ function syncGraphExamSelectors(academicYear, preferredExamCode) {
 
   activeExamCode = matched.ma_ky_thi;
   activeExamId = matched.id !== undefined && matched.id !== null ? matched.id : null;
+  activeExamStatus = matched.trang_thai || "khoi_tao";
+  if (typeof updatePublishButtonState === "function") {
+    updatePublishButtonState();
+  }
   return activeExamCode;
 }
 
@@ -885,6 +891,10 @@ function handleGraphExamChange() {
     activeExamCode = examSelect.value;
     const matched = graphExamOptions.find((item) => item.ma_ky_thi === activeExamCode);
     activeExamId = matched && matched.id !== undefined && matched.id !== null ? matched.id : null;
+    activeExamStatus = matched && matched.trang_thai ? matched.trang_thai : "khoi_tao";
+    if (typeof updatePublishButtonState === "function") {
+      updatePublishButtonState();
+    }
   }
   if (activeExamId !== null && (typeof apiFetch === "function" || typeof fetch === "function")) {
     return fetchAndRenderExamGraph(activeExamId);
@@ -1490,6 +1500,7 @@ async function loadGraphExamsFromApi() {
         id,
         ma_ky_thi: code,
         nam_hoc: year,
+        trang_thai: exam.trang_thai || "khoi_tao",
         label: `${code} - ${name}`,
       };
     });
@@ -1933,6 +1944,93 @@ function closeGraphNodeModal() {
 function handleGraphNodeModalBackdropClick(event) {
   if (event && event.target && event.target.id === "graph-node-modal") {
     closeGraphNodeModal();
+  }
+}
+
+function updatePublishButtonState() {
+  const btn = document.getElementById("btn-publish-schedule");
+  const labelEl = document.getElementById("btn-publish-schedule-label");
+  if (!btn) return;
+
+  const isPublished = activeExamStatus === "cong_bo";
+  btn.disabled = isPublishingSchedule || isPublished;
+  btn.setAttribute("aria-pressed", isPublished ? "true" : "false");
+
+  if (labelEl) {
+    if (isPublishingSchedule) {
+      labelEl.textContent = "Đang công bố...";
+    } else if (isPublished) {
+      labelEl.textContent = "Đã công bố";
+    } else {
+      labelEl.textContent = "Công bố lịch thi";
+    }
+  }
+}
+
+/**
+ * Công bố lịch thi của kỳ thi đang chọn (chuyển trạng thái sang 'cong_bo' qua PUT /api/v1/ky-thi/{id})
+ * để sinh viên có thể xem lịch thi cá nhân trên cổng sinh viên (UC02 UI - Ngày 13).
+ */
+async function publishCurrentExamSchedule() {
+  if (isPublishingSchedule) return null;
+
+  let targetId = activeExamId;
+  if (targetId === null || targetId === undefined) {
+    const scheduleSelect = document.getElementById("schedule-exam-select");
+    if (scheduleSelect && scheduleSelect.value) {
+      targetId = scheduleSelect.value;
+    }
+  }
+  if (targetId === null || targetId === undefined || String(targetId).trim() === "") {
+    setStatusBannerText("Vui lòng chọn kỳ thi hợp lệ từ máy chủ để công bố lịch thi.");
+    return null;
+  }
+
+  isPublishingSchedule = true;
+  updatePublishButtonState();
+  setStatusBannerText("Đang công bố lịch thi cho sinh viên...");
+
+  try {
+    let updated = null;
+    if (typeof apiFetch === "function") {
+      updated = await apiFetch(`/ky-thi/${encodeURIComponent(targetId)}`, {
+        method: "PUT",
+        body: { trang_thai: "cong_bo" },
+      });
+    } else if (typeof fetch === "function") {
+      const token = typeof getAccessToken === "function" ? getAccessToken() : null;
+      const headers = {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+      const response = await fetch(`/api/v1/ky-thi/${encodeURIComponent(targetId)}`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ trang_thai: "cong_bo" }),
+      });
+      updated = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(
+          updated.detail || updated.message || `Không thể công bố lịch thi (HTTP ${response.status}).`
+        );
+      }
+    }
+
+    activeExamStatus = (updated && updated.trang_thai) || "cong_bo";
+    graphExamOptions = graphExamOptions.map((item) =>
+      String(item.id) === String(targetId) || item.ma_ky_thi === activeExamCode
+        ? { ...item, trang_thai: activeExamStatus }
+        : item
+    );
+    setStatusBannerText(`Đã công bố lịch thi ${activeExamCode} cho sinh viên tra cứu.`);
+    return updated;
+  } catch (err) {
+    const msg = err && err.message ? err.message : "Lỗi khi công bố lịch thi.";
+    setStatusBannerText(msg);
+    return null;
+  } finally {
+    isPublishingSchedule = false;
+    updatePublishButtonState();
   }
 }
 
