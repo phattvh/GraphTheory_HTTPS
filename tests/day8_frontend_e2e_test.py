@@ -728,10 +728,9 @@ def test_browser_e2e_auth_and_student_portal(cdp: CDPClient) -> None:
         """,
         await_promise=False,
     )
-    assert "Nguyễn Văn Bình" in sv_ui["display"] and "22110001" in sv_ui["display"], sv_ui
-    assert sv_ui["roleBadge"] == "Sinh viên (sinh_vien)", sv_ui
-    assert sv_ui["mssvBadge"] == "MSSV: 22110001", sv_ui
-    assert sv_ui["heading"] == "Danh sách môn thi cá nhân (MSSV 22110001)", sv_ui
+    assert sv_ui["display"] == "Nguyễn Văn Bình | 22110001", sv_ui
+    assert sv_ui.get("roleBadge") is None and sv_ui.get("mssvBadge") is None, sv_ui
+    assert sv_ui["heading"] == "Danh sách môn thi cá nhân", sv_ui
     assert sv_ui["h1Size"] > sv_ui["h2Size"] > sv_ui["h3Size"], (
         f"Sai phân cấp heading student.html: {sv_ui['h1Size']} > {sv_ui['h2Size']} > {sv_ui['h3Size']}"
     )
@@ -756,7 +755,7 @@ def test_browser_e2e_auth_and_student_portal(cdp: CDPClient) -> None:
     ]
     assert not forbidden_calls, f"Non-admin sv01 vẫn bắn API quản trị khi redirect từ index.html: {forbidden_calls}"
 
-    # Verify renderAuthenticatedUserUI(null) resets all student DOM badges, then Student logout
+    # Verify renderAuthenticatedUserUI(null) resets student DOM display, then Student logout
     student_reset = cdp.eval(
         """
         (() => {
@@ -772,8 +771,7 @@ def test_browser_e2e_auth_and_student_portal(cdp: CDPClient) -> None:
         await_promise=False,
     )
     assert student_reset["display"] == "Chưa đăng nhập", student_reset
-    assert student_reset["roleBadge"] == "Chưa xác thực", student_reset
-    assert student_reset["mssvBadge"] == "MSSV: --", student_reset
+    assert student_reset.get("roleBadge") is None and student_reset.get("mssvBadge") is None, student_reset
     assert student_reset["heading"] == "Danh sách môn thi cá nhân", student_reset
 
     cdp.eval("document.getElementById('btn-student-logout').click()", await_promise=False)
