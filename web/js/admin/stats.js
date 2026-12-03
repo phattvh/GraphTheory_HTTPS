@@ -1,11 +1,14 @@
 /**
- * Khởi tạo & Điều khiển Giao diện Thống kê KPI & Biểu đồ Chart.js (UC13, UC14 UI)
+ * Khởi tạo & Điều khiển Giao diện Thống kê KPI & Biểu đồ Chart.js (UC13, UC14 UI — TV4 Ngày 12)
  * File: web/js/admin/stats.js
  * Hỗ trợ:
- * - 4 thẻ KPI tổng quan đồng nhất (Tổng môn |V| & cạnh |E|, SV & lượt đăng ký, Số ca tối ưu χ(G), Tỷ lệ lấp đầy phòng TB)
- * - Biểu đồ 1 (Chart.js): Tỷ lệ lấp đầy phòng thi (%) theo từng Ca thi (bỏ biểu đồ so sánh ms không cần thiết)
- * - Biểu đồ 2 (Chart.js): Phân bố số môn thi trong 1 ngày của sinh viên (Doughnut Chart — UC14)
- * - Bảng chi tiết phân bổ từng Ca thi, 100% DOM API an toàn (textContent)
+ * - Nối API GET /api/v1/ky-thi và GET /api/v1/exams/{id}/stats?top_n=5
+ * - 4 thẻ KPI tổng quan đồng nhất (Tổng môn |V|, Tổng SV, Số ca tối ưu χ(G), Tỷ lệ lấp đầy phòng TB)
+ * - Biểu đồ 1 (Chart.js): Cột so sánh số ca thi DSatur vs Welsh-Powell (UC14)
+ * - Biểu đồ 2 (Chart.js): Top 5 môn có bậc xung đột deg(v) cao nhất (Horizontal Bar — UC14)
+ * - Biểu đồ 3 (Chart.js): Tỷ lệ lấp đầy phòng thi (%) theo từng Ca thi (UC13)
+ * - Biểu đồ 4 (Chart.js): Phân bố số môn thi trong 1 ngày của sinh viên (Doughnut Chart — UC14)
+ * - Bảng chi tiết phân bổ từng Ca thi, trạng thái Loading/Error, 100% DOM API an toàn (textContent)
  */
 
 const STATS_EXAM_DATASETS = {
@@ -73,6 +76,13 @@ const STATS_EXAM_DATASETS = {
       { label: "2 môn / ngày", students: 31 },
       { label: "3+ môn / ngày", students: 7 },
     ],
+    top_degree_courses: [
+      { ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", degree: 11, so_sv: 145, total_conflict_weight: 94, stt_ca: 1 },
+      { ma_mon: "IT002", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", degree: 10, so_sv: 180, total_conflict_weight: 88, stt_ca: 2 },
+      { ma_mon: "IT008", ten_mon: "Toán Rời rạc & Tổ hợp", degree: 9, so_sv: 175, total_conflict_weight: 76, stt_ca: 3 },
+      { ma_mon: "IT003", ten_mon: "Hệ Quản trị CSDL PostgreSQL", degree: 8, so_sv: 132, total_conflict_weight: 63, stt_ca: 4 },
+      { ma_mon: "IT005", ten_mon: "An toàn & Bảo mật Thông tin", degree: 7, so_sv: 95, total_conflict_weight: 51, stt_ca: 1 },
+    ],
   },
   KTHK2_2025: {
     ma_ky_thi: "KTHK2_2025",
@@ -138,6 +148,13 @@ const STATS_EXAM_DATASETS = {
       { label: "2 môn / ngày", students: 24 },
       { label: "3+ môn / ngày", students: 5 },
     ],
+    top_degree_courses: [
+      { ma_mon: "MA001", ten_mon: "Giải tích 2", degree: 9, so_sv: 112, total_conflict_weight: 68, stt_ca: 1 },
+      { ma_mon: "IT004", ten_mon: "Mạng Máy tính", degree: 8, so_sv: 98, total_conflict_weight: 59, stt_ca: 2 },
+      { ma_mon: "IT006", ten_mon: "Hệ điều hành", degree: 7, so_sv: 90, total_conflict_weight: 52, stt_ca: 3 },
+      { ma_mon: "IT007", ten_mon: "Lập trình Hướng đối tượng", degree: 6, so_sv: 86, total_conflict_weight: 44, stt_ca: 4 },
+      { ma_mon: "IT010", ten_mon: "Trí tuệ Nhân tạo", degree: 5, so_sv: 74, total_conflict_weight: 35, stt_ca: 1 },
+    ],
   },
 };
 
@@ -148,9 +165,13 @@ const SHIFT_BADGE_CLASSES = {
   4: "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-violet-100 text-violet-800",
 };
 
+let algoComparisonChartInstance = null;
+let topDegreeChartInstance = null;
 let shiftUtilizationChartInstance = null;
 let dailyExamChartInstance = null;
 let activeStatsExamCode = "KTHK1_2026";
+let statsExamMetaByCode = {};
+let isStatsLoading = false;
 
 function formatNumberVi(value) {
   const num = Number(value || 0);
@@ -267,7 +288,167 @@ function renderStatsShiftSummaryTable(dataset) {
 }
 
 /**
- * Xây dựng cấu hình Chart.js cho Biểu đồ 1: Tỷ lệ lấp đầy phòng theo từng Ca thi.
+ * Xây dựng cấu hình Chart.js cho Biểu đồ 1: Cột so sánh số ca thi DSatur vs Welsh-Powell (UC14 — TV4 Ngày 12).
+ * @param {Record<string, any>} dataset
+ */
+function buildAlgoComparisonChartConfig(dataset) {
+  const data = dataset || getStatsDataset();
+  const cmp = data.algorithm_comparison || {};
+  const dsaturVal = Number(
+    data.dsatur_shifts != null
+      ? data.dsatur_shifts
+      : cmp.dsatur_shifts != null
+        ? cmp.dsatur_shifts
+        : cmp.dsatur_colors || 0
+  );
+  const wpVal = Number(
+    data.welsh_powell_shifts != null
+      ? data.welsh_powell_shifts
+      : cmp.welsh_powell_shifts != null
+        ? cmp.welsh_powell_shifts
+        : cmp.welsh_powell_colors || 0
+  );
+  const maxVal = Math.max(dsaturVal, wpVal, 4);
+
+  return {
+    type: "bar",
+    data: {
+      labels: ["DSatur", "Welsh-Powell"],
+      datasets: [
+        {
+          label: "Số ca thi χ(G)",
+          data: [dsaturVal, wpVal],
+          backgroundColor: ["rgba(37, 99, 235, 0.88)", "rgba(99, 102, 241, 0.82)"],
+          borderColor: ["#1d4ed8", "#4338ca"],
+          borderWidth: 1.5,
+          borderRadius: 6,
+          maxBarThickness: 64,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false,
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const count = Number(ctx.parsed && ctx.parsed.y != null ? ctx.parsed.y : ctx.parsed || 0);
+              const algoName = ctx.label || (ctx.dataIndex === 0 ? "DSatur" : "Welsh-Powell");
+              const diff = wpVal - dsaturVal;
+              if (ctx.dataIndex === 0 && diff > 0) {
+                return `${algoName}: ${count} ca thi (tối ưu hơn ${diff} ca)`;
+              }
+              return `${algoName}: ${count} ca thi`;
+            },
+          },
+        },
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          suggestedMax: maxVal + 1,
+          ticks: {
+            stepSize: 1,
+            precision: 0,
+            callback: (val) => `${val} ca`,
+          },
+          title: {
+            display: true,
+            text: "Số ca thi χ(G)",
+            font: { size: 11, weight: "600" },
+          },
+        },
+      },
+    },
+  };
+}
+
+/**
+ * Xây dựng cấu hình Chart.js cho Biểu đồ 2: Top 5 môn học có bậc xung đột deg(v) cao nhất (UC14 — TV4 Ngày 12).
+ * @param {Record<string, any>} dataset
+ */
+function buildTopDegreeCoursesChartConfig(dataset) {
+  const data = dataset || getStatsDataset();
+  const rawList = Array.isArray(data.top_degree_courses) ? data.top_degree_courses : [];
+  const top5 = [...rawList]
+    .sort((a, b) => Number(b.degree || 0) - Number(a.degree || 0))
+    .slice(0, 5);
+
+  const barPalette = [
+    { bg: "rgba(220, 38, 38, 0.85)", border: "#b91c1c" },
+    { bg: "rgba(234, 88, 12, 0.85)", border: "#c2410c" },
+    { bg: "rgba(217, 119, 6, 0.85)", border: "#b45309" },
+    { bg: "rgba(37, 99, 235, 0.85)", border: "#1d4ed8" },
+    { bg: "rgba(79, 70, 229, 0.82)", border: "#4338ca" },
+  ];
+
+  return {
+    type: "bar",
+    data: {
+      labels: top5.map((c) => `${c.ma_mon}`),
+      datasets: [
+        {
+          label: "Bậc xung đột deg(v)",
+          data: top5.map((c) => Number(c.degree || 0)),
+          backgroundColor: top5.map((_, idx) => barPalette[idx % barPalette.length].bg),
+          borderColor: top5.map((_, idx) => barPalette[idx % barPalette.length].border),
+          borderWidth: 1.5,
+          borderRadius: 6,
+          maxBarThickness: 32,
+        },
+      ],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false,
+        },
+        tooltip: {
+          callbacks: {
+            title: (items) => {
+              const idx = items && items[0] ? items[0].dataIndex : -1;
+              const c = top5[idx];
+              return c ? `${c.ma_mon} - ${c.ten_mon || ""}` : "";
+            },
+            label: (ctx) => {
+              const c = top5[ctx.dataIndex];
+              if (!c) return `deg(v) = ${ctx.parsed.x}`;
+              const extra = [];
+              if (c.so_sv != null) extra.push(`${c.so_sv} SV`);
+              if (c.total_conflict_weight != null) extra.push(`trọng số ${c.total_conflict_weight}`);
+              const suffix = extra.length > 0 ? ` (${extra.join(", ")})` : "";
+              return `deg(v) = ${c.degree} môn xung đột${suffix}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: {
+            stepSize: 1,
+            precision: 0,
+          },
+          title: {
+            display: true,
+            text: "Số môn xung đột deg(v)",
+            font: { size: 11, weight: "600" },
+          },
+        },
+      },
+    },
+  };
+}
+
+/**
+ * Xây dựng cấu hình Chart.js cho Biểu đồ 3: Tỷ lệ lấp đầy phòng theo từng Ca thi.
  * @param {Record<string, any>} dataset
  */
 function buildShiftUtilizationChartConfig(dataset) {
@@ -461,7 +642,7 @@ function syncStatsSelectors(academicYear, preferredExamCode) {
 }
 
 /**
- * Khởi tạo hoặc vẽ lại cả 2 khung canvas biểu đồ Chart.js trên trang Thống kê.
+ * Khởi tạo hoặc vẽ lại cả 4 khung canvas biểu đồ Chart.js trên trang Thống kê.
  * @param {string} examCode
  */
 function initStatsCharts(examCode = activeStatsExamCode) {
@@ -472,6 +653,8 @@ function initStatsCharts(examCode = activeStatsExamCode) {
   renderStatsKpiCards(dataset);
   renderStatsShiftSummaryTable(dataset);
 
+  const algoCanvas = document.getElementById("chart-algo-comparison");
+  const topDegreeCanvas = document.getElementById("chart-top-degree-courses");
   const shiftCanvas = document.getElementById("chart-shift-utilization");
   const dailyExamCanvas = document.getElementById("chart-daily-exam-distribution");
 
@@ -479,11 +662,31 @@ function initStatsCharts(examCode = activeStatsExamCode) {
     return null;
   }
 
+  if (algoComparisonChartInstance && typeof algoComparisonChartInstance.destroy === "function") {
+    algoComparisonChartInstance.destroy();
+  }
+  if (topDegreeChartInstance && typeof topDegreeChartInstance.destroy === "function") {
+    topDegreeChartInstance.destroy();
+  }
   if (shiftUtilizationChartInstance && typeof shiftUtilizationChartInstance.destroy === "function") {
     shiftUtilizationChartInstance.destroy();
   }
   if (dailyExamChartInstance && typeof dailyExamChartInstance.destroy === "function") {
     dailyExamChartInstance.destroy();
+  }
+
+  if (algoCanvas) {
+    algoComparisonChartInstance = new window.Chart(
+      algoCanvas,
+      buildAlgoComparisonChartConfig(dataset)
+    );
+  }
+
+  if (topDegreeCanvas) {
+    topDegreeChartInstance = new window.Chart(
+      topDegreeCanvas,
+      buildTopDegreeCoursesChartConfig(dataset)
+    );
   }
 
   if (shiftCanvas) {
@@ -501,9 +704,110 @@ function initStatsCharts(examCode = activeStatsExamCode) {
   }
 
   return {
+    algoComparisonChart: algoComparisonChartInstance,
+    topDegreeChart: topDegreeChartInstance,
     shiftChart: shiftUtilizationChartInstance,
     dailyExamChart: dailyExamChartInstance,
   };
+}
+
+/**
+ * Chuẩn hóa payload JSON từ GET /api/v1/exams/{id}/stats?top_n=5 sang dataset chuẩn cho KPI & 4 Chart.js.
+ * @param {Record<string, any>} apiResp
+ * @param {Record<string, any>|null} examMeta
+ */
+function mapExamStatsApiToDataset(apiResp, examMeta = null) {
+  const code = String((apiResp && apiResp.ma_ky_thi) || (examMeta && examMeta.ma_ky_thi) || "").trim();
+  const namHoc = deriveStatsAcademicYear(examMeta && examMeta.ngay_bat_dau);
+  const cmp = (apiResp && apiResp.algorithm_comparison) || {};
+  const dsaturShifts =
+    apiResp && apiResp.dsatur_shifts != null
+      ? Number(apiResp.dsatur_shifts)
+      : cmp.dsatur_shifts != null
+        ? Number(cmp.dsatur_shifts)
+        : Number((apiResp && apiResp.total_shifts) || 0);
+  const wpShifts =
+    apiResp && apiResp.welsh_powell_shifts != null
+      ? Number(apiResp.welsh_powell_shifts)
+      : cmp.welsh_powell_shifts != null
+        ? Number(cmp.welsh_powell_shifts)
+        : dsaturShifts;
+
+  return {
+    ky_thi_id: apiResp && apiResp.ky_thi_id ? apiResp.ky_thi_id : examMeta && examMeta.id,
+    ma_ky_thi: code,
+    nam_hoc: namHoc,
+    short_label: `${code} - ${(apiResp && apiResp.ten_ky_thi) || (examMeta && examMeta.ten_ky_thi) || code}`,
+    ten_ky_thi: (apiResp && apiResp.ten_ky_thi) || (examMeta && examMeta.ten_ky_thi) || code,
+    trang_thai: (apiResp && apiResp.trang_thai) || (examMeta && examMeta.trang_thai) || "",
+    total_courses: Number((apiResp && apiResp.total_courses) || 0),
+    total_edges: Number((apiResp && apiResp.total_edges) || 0),
+    total_students: Number((apiResp && apiResp.total_students) || 0),
+    total_registrations: Number((apiResp && apiResp.total_registrations) || 0),
+    total_rooms: Number((apiResp && apiResp.total_rooms) || 0),
+    total_shifts: Number((apiResp && apiResp.total_shifts) || 0),
+    dsatur_shifts: dsaturShifts,
+    welsh_powell_shifts: wpShifts,
+    avg_room_utilization_percent: Number((apiResp && apiResp.avg_room_utilization_percent) || 0),
+    algorithm_comparison: cmp,
+    top_degree_courses: Array.isArray(apiResp && apiResp.top_degree_courses)
+      ? apiResp.top_degree_courses
+      : [],
+    shifts_breakdown: Array.isArray(apiResp && apiResp.shifts_breakdown)
+      ? apiResp.shifts_breakdown
+      : [],
+    daily_exam_distribution: Array.isArray(apiResp && apiResp.daily_exam_distribution)
+      ? apiResp.daily_exam_distribution
+      : [],
+  };
+}
+
+function setStatsLoadingState(loading, label = "Đang tải số liệu thống kê kỳ thi từ máy chủ…") {
+  isStatsLoading = Boolean(loading);
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const banner = document.getElementById("stats-loading-banner");
+  const textEl = document.getElementById("stats-loading-text");
+  const examSelect = document.getElementById("stats-exam-select");
+  if (textEl && label) textEl.textContent = label;
+  if (banner && banner.classList) banner.classList.toggle("hidden", !isStatsLoading);
+  if (examSelect) examSelect.disabled = isStatsLoading;
+}
+
+function setStatsErrorState(message = "") {
+  const clean = String(message || "").trim();
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const banner = document.getElementById("stats-error-banner");
+  const msgEl = document.getElementById("stats-error-message");
+  if (msgEl && clean) msgEl.textContent = clean;
+  if (banner && banner.classList) banner.classList.toggle("hidden", !clean);
+}
+
+/**
+ * Gọi API GET /api/v1/exams/{examId}/stats?top_n=5 và cập nhật KPI + 4 biểu đồ Chart.js.
+ * @param {number|string} examId
+ * @param {Record<string, any>|null} examMeta
+ */
+async function loadExamStatsFromApi(examId, examMeta = null) {
+  if (typeof apiFetch !== "function" || !examId) return null;
+  setStatsErrorState("");
+  setStatsLoadingState(true);
+  try {
+    const apiResp = await apiFetch(`/exams/${encodeURIComponent(examId)}/stats?top_n=5`);
+    const dataset = mapExamStatsApiToDataset(apiResp, examMeta);
+    if (dataset.ma_ky_thi) {
+      STATS_EXAM_DATASETS[dataset.ma_ky_thi] = dataset;
+      return initStatsCharts(dataset.ma_ky_thi);
+    }
+    return null;
+  } catch (err) {
+    const msg =
+      (err && err.message) ||
+      "Không thể tải dữ liệu thống kê kỳ thi từ máy chủ. Vui lòng thử lại.";
+    setStatsErrorState(msg);
+    return null;
+  } finally {
+    setStatsLoadingState(false);
+  }
 }
 
 /**
@@ -514,7 +818,12 @@ function handleStatsYearChange() {
   const yearSelect = document.getElementById("stats-year-select");
   const selectedYear = yearSelect && yearSelect.value ? yearSelect.value : getAvailableAcademicYears()[0];
   const resolvedExamCode = syncStatsSelectors(selectedYear, "");
-  return initStatsCharts(resolvedExamCode);
+  const charts = initStatsCharts(resolvedExamCode);
+  const meta = statsExamMetaByCode[resolvedExamCode];
+  if (meta && meta.id && typeof apiFetch === "function") {
+    loadExamStatsFromApi(meta.id, meta);
+  }
+  return charts;
 }
 
 /**
@@ -523,7 +832,20 @@ function handleStatsYearChange() {
 function handleStatsExamChange() {
   const selectEl = document.getElementById("stats-exam-select");
   const selectedCode = selectEl && selectEl.value ? selectEl.value : "KTHK1_2026";
-  return initStatsCharts(selectedCode);
+  const charts = initStatsCharts(selectedCode);
+  const meta = statsExamMetaByCode[selectedCode];
+  if (meta && meta.id && typeof apiFetch === "function") {
+    loadExamStatsFromApi(meta.id, meta);
+  }
+  return charts;
+}
+
+function retryLoadStats() {
+  const meta = statsExamMetaByCode[activeStatsExamCode];
+  if (meta && meta.id) {
+    return loadExamStatsFromApi(meta.id, meta);
+  }
+  return loadStatsExamsFromApi();
 }
 
 function deriveStatsAcademicYear(dateStr) {
@@ -535,54 +857,55 @@ function deriveStatsAcademicYear(dateStr) {
 }
 
 async function loadStatsExamsFromApi() {
-  if (typeof apiFetch !== "function") return;
+  if (typeof apiFetch !== "function") return null;
   if (typeof getCurrentUser === "function") {
     const u = getCurrentUser();
-    if (u && u.vai_tro && u.vai_tro !== "admin") return;
+    if (u && u.vai_tro && u.vai_tro !== "admin") return null;
   }
-  if (typeof getAccessToken === "function" && !getAccessToken()) return;
+  if (typeof getAccessToken === "function" && !getAccessToken()) return null;
+
+  setStatsErrorState("");
+  setStatsLoadingState(true);
 
   try {
     const exams = await apiFetch("/ky-thi");
-    if (!Array.isArray(exams) || exams.length === 0) return;
+    if (!Array.isArray(exams) || exams.length === 0) {
+      setStatsLoadingState(false);
+      return null;
+    }
 
+    statsExamMetaByCode = {};
     exams.forEach((exam) => {
       const code = String(exam.ma_ky_thi || "").trim();
       if (!code) return;
+      statsExamMetaByCode[code] = exam;
       const namHoc = deriveStatsAcademicYear(exam.ngay_bat_dau);
       if (!STATS_EXAM_DATASETS[code]) {
-        STATS_EXAM_DATASETS[code] = {
-          ma_ky_thi: code,
-          ten_ky_thi: exam.ten_ky_thi || code,
-          short_label: `${code}: ${exam.ten_ky_thi || code}`,
-          nam_hoc: namHoc,
-          total_courses: 0,
-          total_edges: 0,
-          total_students: 0,
-          total_registrations: 0,
-          min_shifts_dsatur: 0,
-          min_shifts_welsh_powell: 0,
-          avg_room_utilization: 0,
-          rooms_used: 0,
-          total_rooms: 0,
-          shifts: [],
-          daily_exam_distribution: [
-            { label: "1 môn / ngày", count: 0, color: "#10B981" },
-            { label: "2 môn / ngày", count: 0, color: "#2563EB" },
-            { label: "≥ 3 môn / ngày", count: 0, color: "#F59E0B" },
-          ],
-        };
+        STATS_EXAM_DATASETS[code] = mapExamStatsApiToDataset(
+          { ky_thi_id: exam.id, ma_ky_thi: code, ten_ky_thi: exam.ten_ky_thi, trang_thai: exam.trang_thai },
+          exam
+        );
       } else {
+        STATS_EXAM_DATASETS[code].ky_thi_id = exam.id;
         STATS_EXAM_DATASETS[code].ten_ky_thi = exam.ten_ky_thi || STATS_EXAM_DATASETS[code].ten_ky_thi;
-        STATS_EXAM_DATASETS[code].short_label = `${code}: ${exam.ten_ky_thi || code}`;
+        STATS_EXAM_DATASETS[code].short_label = `${code} - ${exam.ten_ky_thi || code}`;
         STATS_EXAM_DATASETS[code].nam_hoc = namHoc;
       }
     });
 
-    const firstCode = String(exams[0].ma_ky_thi || "KTHK1_2026").trim();
-    initStatsCharts(firstCode);
-  } catch (_) {
-    // Giữ dữ liệu mặc định khi chưa kết nối API
+    const preferredExam =
+      exams.find((ex) => ex.trang_thai === "cong_bo" || ex.trang_thai === "da_xep_lich") || exams[0];
+    const preferredCode = String(preferredExam.ma_ky_thi || "KTHK1_2026").trim();
+    initStatsCharts(preferredCode);
+    return await loadExamStatsFromApi(preferredExam.id, preferredExam);
+  } catch (err) {
+    const msg =
+      (err && err.message) ||
+      "Không thể tải danh sách kỳ thi thống kê từ máy chủ. Vui lòng thử lại.";
+    setStatsErrorState(msg);
+    return null;
+  } finally {
+    setStatsLoadingState(false);
   }
 }
 

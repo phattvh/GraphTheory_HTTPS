@@ -91,6 +91,25 @@
           </div>
         </header>
 
+        <!-- Trạng thái Loading & Error khi nạp API thống kê -->
+        <div id="stats-loading-banner" role="status" aria-live="polite"
+          class="hidden flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-xs font-medium text-blue-900 no-print">
+          <svg class="w-4 h-4 animate-spin text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4z"></path>
+          </svg>
+          <span id="stats-loading-text">Đang tải số liệu thống kê kỳ thi từ máy chủ…</span>
+        </div>
+
+        <div id="stats-error-banner" role="alert"
+          class="hidden flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-900 no-print">
+          <span id="stats-error-message">Không thể tải dữ liệu thống kê kỳ thi. Vui lòng thử lại.</span>
+          <button type="button" id="btn-retry-stats" onclick="retryLoadStats()"
+            class="px-3 py-1 rounded-md text-xs font-semibold bg-red-600 text-white hover:bg-red-700 active:bg-red-800 transition cursor-pointer">
+            Thử lại
+          </button>
+        </div>
+
         <!-- 4 Thẻ KPI Vận hành & Đồ thị Tổng quan (UC13) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
@@ -114,12 +133,45 @@
           </div>
         </div>
 
-        <!-- 2 Khung Canvas Biểu đồ Chart.js (UC13 & UC14) -->
+        <!-- 2 Biểu đồ chính phân tích Đồ thị & Thuật toán Chart.js (TV4 Ngày 12 — UC13, UC14) -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <!-- Biểu đồ 1: Tỷ lệ lấp đầy phòng & Sĩ số theo từng Ca thi -->
+          <!-- Biểu đồ 1: Cột so sánh số ca DSatur vs Welsh-Powell -->
           <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
             <h2 class="text-sm font-bold text-slate-900">
-              Biểu đồ 1: Tỷ lệ lấp đầy phòng theo từng ca thi
+              Biểu đồ 1: So sánh số ca thi DSatur vs Welsh-Powell
+            </h2>
+
+            <div class="relative w-full h-72">
+              <canvas
+                id="chart-algo-comparison"
+                role="img"
+                aria-label="Biểu đồ Chart.js cột so sánh số ca thi giữa DSatur và Welsh-Powell"
+              ></canvas>
+            </div>
+          </div>
+
+          <!-- Biểu đồ 2: Top 5 môn học có bậc xung đột deg(v) cao nhất -->
+          <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+            <h2 class="text-sm font-bold text-slate-900">
+              Biểu đồ 2: Top 5 môn có bậc xung đột deg(v) cao nhất
+            </h2>
+
+            <div class="relative w-full h-72">
+              <canvas
+                id="chart-top-degree-courses"
+                role="img"
+                aria-label="Biểu đồ Chart.js top 5 môn học có bậc xung đột cao nhất"
+              ></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2 Biểu đồ vận hành bổ trợ: Tỷ lệ lấp đầy phòng & Phân bố số môn/ngày -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Biểu đồ 3: Tỷ lệ lấp đầy phòng & Sĩ số theo từng Ca thi -->
+          <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+            <h2 class="text-sm font-bold text-slate-900">
+              Biểu đồ 3: Tỷ lệ lấp đầy phòng theo từng ca thi
             </h2>
 
             <div class="relative w-full h-72">
@@ -131,10 +183,10 @@
             </div>
           </div>
 
-          <!-- Biểu đồ 2: Phân bố số môn thi trong 1 ngày của Sinh viên (UC14) -->
+          <!-- Biểu đồ 4: Phân bố số môn thi trong 1 ngày của Sinh viên (UC14) -->
           <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
             <h2 class="text-sm font-bold text-slate-900">
-              Biểu đồ 2: Phân bố số môn thi trong 1 ngày của sinh viên
+              Biểu đồ 4: Phân bố số môn thi trong 1 ngày của sinh viên
             </h2>
 
             <div class="relative w-full h-72">
