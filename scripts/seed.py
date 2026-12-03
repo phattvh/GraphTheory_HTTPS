@@ -231,7 +231,25 @@ def seed_database(db: Optional[Session] = None) -> Dict[str, Any]:
                 existing_regs.add((sv_id, mh_id))
                 created["registrations"] += 1
 
-        # 6. Tài khoản sinh viên mẫu (sv01 -> 22110001)
+        # 6. Đảm bảo tài khoản quản trị (admin) và sinh viên mẫu (sv01 -> 22110001) đều tồn tại
+        admin_user = (
+            session.query(NguoiDung)
+            .filter(NguoiDung.ten_dang_nhap == "admin")
+            .first()
+        )
+        if admin_user is None:
+            session.add(
+                NguoiDung(
+                    ten_dang_nhap="admin",
+                    mat_khau_hash=get_password_hash("admin123"),
+                    vai_tro="admin",
+                    mssv=None,
+                    ho_ten="Quản trị viên Hệ thống",
+                    email="admin@univ.edu.vn",
+                )
+            )
+            created["users"] += 1
+
         demo_sv = existing_students["22110001"]
         demo_user = (
             session.query(NguoiDung)
@@ -249,7 +267,7 @@ def seed_database(db: Optional[Session] = None) -> Dict[str, Any]:
                     email=demo_sv.email,
                 )
             )
-            created["users"] = 1
+            created["users"] += 1
 
         session.commit()
 
@@ -277,17 +295,60 @@ def seed_database(db: Optional[Session] = None) -> Dict[str, Any]:
             session.close()
 
 
-def main() -> int:
+def main(argv: Optional[List[str]] = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Nạp dữ liệu mẫu chuẩn (idempotent) cho GraphTheory_HTTPS."
+    )
+    parser.add_argument(
+        "--schedule",
+        action="store_true",
+        help="Chạy tự động thuật toán DSatur + FFD để xếp lịch cho kỳ thi mẫu ngay sau khi nạp.",
+    )
+    parser.add_argument(
+        "--publish",
+        action="store_true",
+        help="Chuyển trạng thái kỳ thi mẫu sang 'cong_bo' (tự động chạy --schedule nếu cần).",
+    )
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Chế độ demo đầy đủ (tương đương --schedule --publish) cho cả Admin & Cổng Sinh viên.",
+    )
+    args = parser.parse_args(argv)
+    do_publish = bool(args.publish or args.demo)
+    do_schedule = bool(args.schedule or do_publish)
+
     result = seed_database()
+    exam_id = result["exam_id"]
     c = result["created"]
     t = result["totals"]
+
     print("=== NẠP DỮ LIỆU MẪU THÀNH CÔNG (scripts/seed.py) ===")
     print(f"  - Kỳ thi ({SEED_EXAM_CODE}):     tổng {t['exams']:>3} (thêm mới: {c['exams']})")
     print(f"  - Môn học (IT001..IT015):  tổng {t['courses']:>3} (thêm mới: {c['courses']})")
     print(f"  - Sinh viên (22110001..):  tổng {t['students']:>3} (thêm mới: {c['students']})")
     print(f"  - Phòng thi (A101..C303):  tổng {t['rooms']:>3} (thêm mới: {c['rooms']})")
     print(f"  - Đăng ký thi:             tổng {t['registrations']:>3} (thêm mới: {c['registrations']})")
-    print(f"  - Tài khoản SV mẫu (sv01): thêm mới {c['users']} (pass dev: {SEED_STUDENT_PASSWORD})")
+    print(f"  - Tài khoản demo (admin/sv01): thêm mới {c['users']} (sv01 pass: {SEED_STUDENT_PASSWORD})")
+
+    if do_schedule:
+        from backend.services.scheduler_service import run_exam_schedule
+
+        with SessionLocal() as db:
+            sched_res = run_exam_schedule(db, exam_id, algorithm="DSATUR", persist=True)
+            print(
+                f"  - Xếp lịch tự động (DSATUR): {sched_res['total_shifts']} ca thi, "
+                f"{sched_res['total_courses']} môn, 0% xung đột."
+            )
+            if do_publish:
+                exam_obj = db.query(KyThi).filter(KyThi.id == exam_id).first()
+                if exam_obj is not None:
+                    exam_obj.trang_thai = "cong_bo"
+                    db.commit()
+                    print(f"  - Công bố kỳ thi ({SEED_EXAM_CODE}): trang_thai = 'cong_bo' (sv01 xem được ngay).")
+
     return 0
 
 

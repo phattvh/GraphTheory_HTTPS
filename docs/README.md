@@ -1,6 +1,13 @@
-# Tài liệu thiết kế GraphTheory_HTTPS
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 
-Thư mục `docs/` lưu trữ toàn bộ tài liệu phân tích, thiết kế kiến trúc, cơ sở dữ liệu, bảo mật và kế hoạch triển khai của hệ thống xếp lịch thi tập trung bằng thuật toán tô màu đồ thị.
+# Tài liệu dự án GraphTheory_HTTPS
+
+Thư mục `docs/` lưu trữ toàn bộ tài liệu cài đặt, hướng dẫn sử dụng, phân tích yêu cầu, thiết kế kiến trúc, cơ sở dữ liệu, bảo mật và kế hoạch triển khai của hệ thống xếp lịch thi tập trung bằng thuật toán tô màu đồ thị.
+
+## Bắt đầu & Vận hành
+
+- [10. Hướng dẫn Cài đặt & Triển khai (Setup & Deployment Guide)](10.%20Setup%20and%20deployment%20guide.md)
+- [11. Hướng dẫn Sử dụng Hệ thống cho Admin & Sinh viên (User Guide)](11.%20User%20guide.md)
 
 ## Phân tích & Yêu cầu
 
@@ -17,7 +24,7 @@ Thư mục `docs/` lưu trữ toàn bộ tài liệu phân tích, thiết kế k
 
 ## Kế hoạch & Tổ chức mã nguồn
 
-- [08. Kế hoạch triển khai 21 ngày (5 thành viên)](08.%20Implementation%20plan.md)
+- [08. Kế hoạch triển khai 14 ngày (5 thành viên)](08.%20Implementation%20plan.md)
 - [09. Cấu trúc thư mục dự án (Project Structure)](09.%20Project%20structure.md)
 
 ## Tài liệu quản trị & vận hành repo

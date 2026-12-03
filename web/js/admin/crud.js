@@ -1080,10 +1080,11 @@ function renderExamTable() {
       pubBtn.type = "button";
       pubBtn.setAttribute("data-publish-exam", String(kt.ma_ky_thi || ""));
       pubBtn.className =
-        "px-2 py-1 rounded text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer";
+        "px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs transition cursor-pointer";
       pubBtn.textContent = "Công bố";
       pubBtn.onclick = () => publishExamFromCrud(kt);
-      tdAct.prepend(pubBtn);
+      const btnGroup = tdAct.firstElementChild || tdAct;
+      btnGroup.append(pubBtn);
     }
     tr.append(tdSelect, tdCode, tdName, tdRange, tdShifts, tdStatus, tdAct);
     tbody.appendChild(tr);

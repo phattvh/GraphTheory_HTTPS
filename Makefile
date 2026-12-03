@@ -1,4 +1,4 @@
-.PHONY: help up down logs seed db-reset test test-host test-backend clean
+.PHONY: help up down logs seed seed-demo db-reset test test-host test-backend clean
 
 PYTHON ?= python3
 COMPOSE ?= docker compose
@@ -9,6 +9,7 @@ help:
 	@echo "  make down          Dừng các container Docker"
 	@echo "  make logs          Xem log realtime của các container"
 	@echo "  make seed          Nạp dữ liệu mẫu chuẩn vào PostgreSQL (1 kỳ thi, 15 môn, 100 SV, 10 phòng, 300 đăng ký)"
+	@echo "  make seed-demo     Nạp dữ liệu mẫu + chạy xếp lịch DSatur + công bố kỳ thi (sẵn sàng demo Admin & SV)"
 	@echo "  make db-reset      Khởi tạo lại toàn bộ volume PostgreSQL (chạy lại init.sql) và nạp lại dữ liệu mẫu (chỉ dùng cho dev)"
 	@echo "  make test          Chạy toàn bộ bộ kiểm thử (host + container fastapi)"
 	@echo "  make test-host     Chạy các bộ kiểm thử HTTP / Frontend / Docs từ máy host"
@@ -26,6 +27,9 @@ logs:
 
 seed:
 	$(COMPOSE) exec -T fastapi python scripts/seed.py
+
+seed-demo:
+	$(COMPOSE) exec -T fastapi python scripts/seed.py --demo
 
 db-reset:
 	$(COMPOSE) down -v

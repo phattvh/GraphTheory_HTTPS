@@ -175,6 +175,21 @@ const code = fs.readFileSync("web/js/admin/graph.js", "utf8");
 vm.runInContext(code, context);
 
 context.initConflictGraph();
+context.renderGraphFromApiPayload({
+  nodes: [
+    { data: { id: "IT002", label: "IT002", ma_mon: "IT002", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", so_sv: 180, shift: 1, degree: 4, rooms: ["A101", "A102"], color: "#2563EB", borderColor: "#1E3A8A" } },
+    { data: { id: "IT001", label: "IT001", ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", so_sv: 145, shift: 2, degree: 1, rooms: ["A101"], color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "IT008", label: "IT008", ma_mon: "IT008", ten_mon: "Toán Rời rạc", so_sv: 160, shift: 3, degree: 1, rooms: ["B201"], color: "#F59E0B", borderColor: "#92400E" } },
+    { data: { id: "IT003", label: "IT003", ma_mon: "IT003", ten_mon: "Hệ Quản trị CSDL", so_sv: 120, shift: 4, degree: 1, rooms: ["A102"], color: "#8B5CF6", borderColor: "#5B21B6" } },
+    { data: { id: "IT006", label: "IT006", ma_mon: "IT006", ten_mon: "Trí tuệ Nhân tạo", so_sv: 130, shift: 2, degree: 1, rooms: ["A101"], color: "#10B981", borderColor: "#065F46" } },
+  ],
+  edges: [
+    { data: { id: "e1", source: "IT002", target: "IT001", weight: 42, weightLabel: "42 SV" } },
+    { data: { id: "e2", source: "IT002", target: "IT008", weight: 38, weightLabel: "38 SV" } },
+    { data: { id: "e3", source: "IT002", target: "IT003", weight: 24, weightLabel: "24 SV" } },
+    { data: { id: "e4", source: "IT002", target: "IT006", weight: 31, weightLabel: "31 SV" } },
+  ],
+});
 
 // 1. Giả lập click node IT002 trên Cytoscape.js (tap:node)
 assert.strictEqual(typeof cyListeners["tap:node"], "function", "Phải đăng ký sự kiện tap node trên Cytoscape");

@@ -38,19 +38,6 @@ function deriveGraphAcademicYear(dateStr) {
   return month >= 8 ? `${year} - ${year + 1}` : `${year - 1} - ${year}`;
 }
 
-const SAMPLE_COURSE_METADATA = {
-  IT001: { ten_mon: "Lý thuyết Đồ thị", so_sv: 145, rooms: ["A101", "B201"] },
-  IT002: { ten_mon: "Cấu trúc Dữ liệu & Giải thuật", so_sv: 180, rooms: ["A101", "A102"] },
-  IT003: { ten_mon: "Hệ Quản trị Cơ sở Dữ liệu PostgreSQL", so_sv: 120, rooms: ["A101", "A102"] },
-  IT004: { ten_mon: "Lập trình Web", so_sv: 110, rooms: ["A102", "B201"] },
-  IT005: { ten_mon: "An toàn & Bảo mật Thông tin", so_sv: 95, rooms: ["B201", "C301"] },
-  IT006: { ten_mon: "Trí tuệ Nhân tạo", so_sv: 130, rooms: ["A101", "A102"] },
-  IT007: { ten_mon: "Mạng Máy tính & Truyền thông", so_sv: 105, rooms: ["A102", "B201"] },
-  IT008: { ten_mon: "Toán Rời rạc & Tổ hợp", so_sv: 160, rooms: ["A101", "B201"] },
-  IT009: { ten_mon: "Phân tích & Thiết kế Hệ thống", so_sv: 90, rooms: ["B201", "C301"] },
-  IT010: { ten_mon: "Học máy Ứng dụng", so_sv: 85, rooms: ["C301", "C302"] },
-};
-
 const CYTOSCAPE_STYLE = [
   {
     selector: "node",
@@ -124,50 +111,21 @@ const CYTOSCAPE_STYLE = [
   },
 ];
 
-// Đồ thị mẫu 10 đỉnh (IT001..IT010), 15 cạnh xung đột, tô 4 màu (0 cạnh nối 2 đỉnh cùng màu)
-const SAMPLE_GRAPH_ELEMENTS = [
-  { data: { id: "IT002", label: "IT002", shift: 1, degree: 4, color: "#2563EB", borderColor: "#1E3A8A" } },
-  { data: { id: "IT005", label: "IT005", shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
-  { data: { id: "IT009", label: "IT009", shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
-  { data: { id: "IT001", label: "IT001", shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
-  { data: { id: "IT006", label: "IT006", shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
-  { data: { id: "IT010", label: "IT010", shift: 2, degree: 1, color: "#10B981", borderColor: "#065F46" } },
-  { data: { id: "IT008", label: "IT008", shift: 3, degree: 5, color: "#F59E0B", borderColor: "#92400E" } },
-  { data: { id: "IT004", label: "IT004", shift: 3, degree: 3, color: "#F59E0B", borderColor: "#92400E" } },
-  { data: { id: "IT003", label: "IT003", shift: 4, degree: 3, color: "#8B5CF6", borderColor: "#5B21B6" } },
-  { data: { id: "IT007", label: "IT007", shift: 4, degree: 2, color: "#8B5CF6", borderColor: "#5B21B6" } },
-  { data: { id: "e1", source: "IT002", target: "IT001", weight: 42, weightLabel: "42 SV" } },
-  { data: { id: "e2", source: "IT002", target: "IT008", weight: 38, weightLabel: "38 SV" } },
-  { data: { id: "e3", source: "IT002", target: "IT003", weight: 24, weightLabel: "24 SV" } },
-  { data: { id: "e4", source: "IT002", target: "IT006", weight: 31, weightLabel: "31 SV" } },
-  { data: { id: "e5", source: "IT001", target: "IT008", weight: 19, weightLabel: "19 SV" } },
-  { data: { id: "e6", source: "IT001", target: "IT003", weight: 15, weightLabel: "15 SV" } },
-  { data: { id: "e7", source: "IT008", target: "IT006", weight: 22, weightLabel: "22 SV" } },
-  { data: { id: "e8", source: "IT003", target: "IT004", weight: 12, weightLabel: "12 SV" } },
-  { data: { id: "e9", source: "IT006", target: "IT004", weight: 18, weightLabel: "18 SV" } },
-  { data: { id: "e10", source: "IT001", target: "IT005", weight: 14, weightLabel: "14 SV" } },
-  { data: { id: "e11", source: "IT008", target: "IT007", weight: 16, weightLabel: "16 SV" } },
-  { data: { id: "e12", source: "IT005", target: "IT004", weight: 11, weightLabel: "11 SV" } },
-  { data: { id: "e13", source: "IT009", target: "IT006", weight: 20, weightLabel: "20 SV" } },
-  { data: { id: "e14", source: "IT009", target: "IT007", weight: 13, weightLabel: "13 SV" } },
-  { data: { id: "e15", source: "IT010", target: "IT008", weight: 17, weightLabel: "17 SV" } },
-];
-
 let cyInstance = null;
 let activeAlgorithm = "DSATUR";
 let activeShiftFilter = null;
 let activeFocusedNodeId = null;
 let activeFocusedEdgeId = null;
 let simulationTimerId = null;
-let activeExamCode = "KTHK1_2026";
+let activeExamCode = "";
 let activeExamId = null;
 let activeExamStatus = "khoi_tao";
 let isPublishingSchedule = false;
 let currentShiftByNode = {};
-let currentGraphElements = [...SAMPLE_GRAPH_ELEMENTS];
-let currentCourseMetadata = { ...SAMPLE_COURSE_METADATA };
+let currentGraphElements = [];
+let currentCourseMetadata = {};
 let currentShiftColorOverrides = {};
-let isSampleGraphMode = true;
+let isSampleGraphMode = false;
 let latestGraphRequestId = 0;
 
 function getGraphNodesList() {
@@ -456,12 +414,11 @@ function renderNodeInspector(nodeId) {
 
   const shift = getNodeShift(nodeId);
   const shiftInfo = getShiftColorInfo(shift);
-  const meta = currentCourseMetadata[nodeId] ||
-    SAMPLE_COURSE_METADATA[nodeId] || {
-      ten_mon: nodeEntry.data.ten_mon || nodeEntry.data.label || nodeId,
-      so_sv: Number(nodeEntry.data.so_sv || 0),
-      rooms: Array.isArray(nodeEntry.data.rooms) ? nodeEntry.data.rooms : [],
-    };
+  const meta = currentCourseMetadata[nodeId] || {
+    ten_mon: nodeEntry.data.ten_mon || nodeEntry.data.label || nodeId,
+    so_sv: Number(nodeEntry.data.so_sv || 0),
+    rooms: Array.isArray(nodeEntry.data.rooms) ? nodeEntry.data.rooms : [],
+  };
   const adjEdges = getAdjacentEdgesForNode(nodeId);
 
   if (headingEl) headingEl.textContent = meta.ten_mon;
@@ -483,8 +440,8 @@ function renderEdgeInspector(edgeData) {
   const srcShift = getNodeShift(edgeData.source);
   const tgtShift = getNodeShift(edgeData.target);
   const isValid = srcShift > 0 && tgtShift > 0 ? srcShift !== tgtShift : false;
-  const srcMeta = currentCourseMetadata[edgeData.source] || SAMPLE_COURSE_METADATA[edgeData.source];
-  const tgtMeta = currentCourseMetadata[edgeData.target] || SAMPLE_COURSE_METADATA[edgeData.target];
+  const srcMeta = currentCourseMetadata[edgeData.source];
+  const tgtMeta = currentCourseMetadata[edgeData.target];
   const srcLabel = srcMeta ? srcMeta.ten_mon : edgeData.source;
   const tgtLabel = tgtMeta ? tgtMeta.ten_mon : edgeData.target;
 
@@ -669,7 +626,7 @@ function searchGraphNode(query) {
     nodes.find((n) => n.data.id.toLowerCase() === q) ||
     nodes.find((n) => {
       const id = n.data.id;
-      const meta = currentCourseMetadata[id] || SAMPLE_COURSE_METADATA[id];
+      const meta = currentCourseMetadata[id];
       const name = meta ? String(meta.ten_mon || "").toLowerCase() : "";
       return id.toLowerCase().includes(q) || name.includes(q);
     });
@@ -1833,12 +1790,11 @@ function openGraphNodeModal(nodeId) {
 
   const shift = getNodeShift(nodeId);
   const shiftInfo = getShiftColorInfo(shift);
-  const meta = currentCourseMetadata[nodeId] ||
-    SAMPLE_COURSE_METADATA[nodeId] || {
-      ten_mon: nodeEntry.data.ten_mon || nodeEntry.data.label || nodeId,
-      so_sv: Number(nodeEntry.data.so_sv || 0),
-      rooms: Array.isArray(nodeEntry.data.rooms) ? nodeEntry.data.rooms : [],
-    };
+  const meta = currentCourseMetadata[nodeId] || {
+    ten_mon: nodeEntry.data.ten_mon || nodeEntry.data.label || nodeId,
+    so_sv: Number(nodeEntry.data.so_sv || 0),
+    rooms: Array.isArray(nodeEntry.data.rooms) ? nodeEntry.data.rooms : [],
+  };
   const adjEdges = getAdjacentEdgesForNode(nodeId);
   const degree = adjEdges.length || Number(nodeEntry.data.degree || 0);
 
@@ -1879,7 +1835,7 @@ function openGraphNodeModal(nodeId) {
     } else {
       adjEdges.forEach((edge) => {
         const neighborId = edge.data.source === nodeId ? edge.data.target : edge.data.source;
-        const nbMeta = currentCourseMetadata[neighborId] || SAMPLE_COURSE_METADATA[neighborId];
+        const nbMeta = currentCourseMetadata[neighborId];
         const nbShift = getNodeShift(neighborId);
         const nbShiftInfo = getShiftColorInfo(nbShift);
 
