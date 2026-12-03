@@ -29,8 +29,10 @@ from sqlalchemy.orm import Session
 from backend.algorithms import (
     allocate_graph_schedule_with_overflow,
     compare_coloring_algorithms,
+    compute_student_daily_exam_distribution,
     dsatur_coloring,
     get_graph_metrics,
+    get_top_degree_courses,
     verify_schedule,
     welsh_powell_coloring,
 )
@@ -1657,29 +1659,12 @@ def get_exam_stats_payload(
         round((conflict_edges_count / total_edges) * 100.0, 2) if total_edges > 0 else 0.0
     )
 
-    # Top N môn có bậc đỉnh deg(v) cao nhất
-    course_degree_items: List[Dict[str, Any]] = []
-    for code, attrs in graph.nodes(data=True):
-        deg = int(graph.degree(code))
-        total_weight = sum(
-            int(edge_attrs.get("weight", 0))
-            for _, _, edge_attrs in graph.edges(code, data=True)
-        )
-        course_degree_items.append(
-            {
-                "mon_hoc_id": int(attrs["mon_hoc_id"]),
-                "ma_mon": str(code),
-                "ten_mon": str(attrs.get("ten_mon", "")),
-                "degree": deg,
-                "so_sv": int(attrs.get("size", 0)),
-                "total_conflict_weight": total_weight,
-                "stt_ca": shift_by_course.get(str(code)),
-            }
-        )
-    course_degree_items.sort(
-        key=lambda item: (-item["degree"], -item["so_sv"], item["ma_mon"])
+    # Top N môn có bậc đỉnh deg(v) cao nhất (tái sử dụng từ backend.algorithms.graph_analytics)
+    top_degree_courses = get_top_degree_courses(
+        graph,
+        top_n=top_n,
+        shift_by_course=shift_by_course,
     )
-    top_degree_courses = course_degree_items[:top_n]
 
     # Chi tiết từng ca thi & tỷ lệ lấp đầy phòng TB
     shift_rows = (
@@ -1733,30 +1718,17 @@ def get_exam_stats_payload(
         round(total_util_sum / total_shifts, 1) if total_shifts > 0 else 0.0
     )
 
-    # Phân bố số môn thi tối đa / ngày của sinh viên
-    bucket_1 = 0
-    bucket_2 = 0
-    bucket_3_plus = 0
+    # Phân bố số môn thi tối đa / ngày của sinh viên (tái sử dụng từ backend.algorithms.graph_analytics)
+    daily_peaks: List[int] = []
     if is_scheduled:
         daily_rows = (
             db.execute(SQL_FETCH_STUDENT_DAILY_EXAM_LOADS, {"ky_thi_id": exam_id})
             .mappings()
             .all()
         )
-        for row in daily_rows:
-            peak = int(row["max_exams_per_day"] or 0)
-            if peak == 1:
-                bucket_1 += 1
-            elif peak == 2:
-                bucket_2 += 1
-            elif peak >= 3:
-                bucket_3_plus += 1
+        daily_peaks = [int(row["max_exams_per_day"] or 0) for row in daily_rows]
 
-    daily_exam_distribution = [
-        {"label": "1 môn / ngày", "min_exams": 1, "max_exams": 1, "students": bucket_1},
-        {"label": "2 môn / ngày", "min_exams": 2, "max_exams": 2, "students": bucket_2},
-        {"label": "3+ môn / ngày", "min_exams": 3, "max_exams": None, "students": bucket_3_plus},
-    ]
+    daily_exam_distribution = compute_student_daily_exam_distribution(daily_peaks)["buckets"]
 
     # Đối chứng DSatur vs Welsh-Powell (Dry-Run); bỏ qua an toàn nếu kỳ thi chưa có đăng ký/phòng
     algorithm_comparison: Optional[Dict[str, Any]] = None
