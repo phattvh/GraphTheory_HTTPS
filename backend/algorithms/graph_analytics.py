@@ -57,15 +57,16 @@ def get_top_degree_courses(
     if G is None or not isinstance(G, nx.Graph) or G.number_of_nodes() == 0:
         return []
 
+    graph = G.to_undirected() if G.is_directed() else G
     shifts_map = shift_by_course or {}
     items: List[Dict[str, Any]] = []
 
-    for node, attrs in G.nodes(data=True):
+    for node, attrs in graph.nodes(data=True):
         code = str(node).strip()
-        deg = int(G.degree(node))
+        deg = int(graph.degree(node))
         total_weight = sum(
             _safe_non_negative_int(edge_attrs.get("weight", 0))
-            for _, _, edge_attrs in G.edges(node, data=True)
+            for _, _, edge_attrs in graph.edges(node, data=True)
         )
         items.append(
             {
@@ -104,7 +105,8 @@ def compute_degree_distribution(G: Optional[nx.Graph]) -> Dict[str, Any]:
             "hub_courses": [],
         }
 
-    degree_pairs = [(str(node).strip(), int(deg)) for node, deg in G.degree()]
+    graph = G.to_undirected() if G.is_directed() else G
+    degree_pairs = [(str(node).strip(), int(deg)) for node, deg in graph.degree()]
     degrees = [deg for _, deg in degree_pairs]
 
     counts = Counter(degrees)
@@ -162,8 +164,14 @@ def compute_student_daily_exam_distribution(
         student_day_courses: Dict[str, Dict[Any, set]] = defaultdict(lambda: defaultdict(set))
         for reg in registrations:
             if isinstance(reg, dict):
-                mssv = str(reg.get("mssv") or "").strip()
-                ma_mon = str(reg.get("ma_mon") or "").strip()
+                raw_mssv = reg.get("mssv")
+                if raw_mssv is None or str(raw_mssv).strip() == "":
+                    raw_mssv = reg.get("ma_sinh_vien")
+                raw_mon = reg.get("ma_mon")
+                if raw_mon is None or str(raw_mon).strip() == "":
+                    raw_mon = reg.get("ma_mon_hoc")
+                mssv = str(raw_mssv or "").strip()
+                ma_mon = str(raw_mon or "").strip()
             elif isinstance(reg, (list, tuple)) and len(reg) >= 2:
                 mssv = str(reg[0] or "").strip()
                 ma_mon = str(reg[1] or "").strip()
@@ -173,7 +181,7 @@ def compute_student_daily_exam_distribution(
             if not mssv or not ma_mon:
                 continue
             exam_date = course_dates.get(ma_mon)
-            if exam_date is None:
+            if exam_date is None or (isinstance(exam_date, str) and not exam_date.strip()):
                 continue
             student_day_courses[mssv][exam_date].add(ma_mon)
 
