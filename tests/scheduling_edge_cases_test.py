@@ -32,7 +32,6 @@ from backend.algorithms import (
     get_graph_metrics,
     summarize_graph_analytics,
     verify_schedule,
-    welsh_powell_coloring,
 )
 from backend.core.database import SessionLocal
 from backend.models.models import CaThi, DangKyThi, KyThi, LichThi, MonHoc, PhongThi, SinhVien
@@ -361,6 +360,7 @@ def test_10_live_postgres_fewer_courses_and_exact_capacity_acid() -> None:
             f"ACID persisted & verified 100%."
         )
     finally:
+        db.rollback()
         db.query(KyThi).filter(KyThi.ma_ky_thi == temp_code).delete()
         db.commit()
         db.close()
