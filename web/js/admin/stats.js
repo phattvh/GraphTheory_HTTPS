@@ -11,152 +11,29 @@
  * - Bảng chi tiết phân bổ từng Ca thi, trạng thái Loading/Error, 100% DOM API an toàn (textContent)
  */
 
-const STATS_EXAM_DATASETS = {
-  KTHK1_2026: {
-    ma_ky_thi: "KTHK1_2026",
-    nam_hoc: "2026 - 2027",
-    short_label: "KTHK1_2026 - Thi cuối kỳ HK1",
-    ten_ky_thi: "Học kỳ 1 (2026 - 2027)",
-    total_courses: 15,
-    total_edges: 46,
-    total_students: 100,
-    total_registrations: 300,
-    total_rooms: 10,
-    dsatur_shifts: 4,
-    welsh_powell_shifts: 5,
-    avg_room_utilization_percent: 75.0,
-    shifts_breakdown: [
-      {
-        stt_ca: 1,
-        label: "Ca 1",
-        khung_gio: "07:30 - 09:00",
-        course_count: 4,
-        students: 88,
-        rooms_used: 3,
-        capacity_used: 105,
-        utilization_percent: 83.8,
-        status: "Tải cao",
-      },
-      {
-        stt_ca: 2,
-        label: "Ca 2",
-        khung_gio: "09:30 - 11:00",
-        course_count: 4,
-        students: 82,
-        rooms_used: 3,
-        capacity_used: 105,
-        utilization_percent: 78.1,
-        status: "Ổn định",
-      },
-      {
-        stt_ca: 3,
-        label: "Ca 3",
-        khung_gio: "13:30 - 15:00",
-        course_count: 4,
-        students: 74,
-        rooms_used: 3,
-        capacity_used: 100,
-        utilization_percent: 74.0,
-        status: "Ổn định",
-      },
-      {
-        stt_ca: 4,
-        label: "Ca 4",
-        khung_gio: "15:30 - 17:00",
-        course_count: 3,
-        students: 56,
-        rooms_used: 2,
-        capacity_used: 90,
-        utilization_percent: 62.2,
-        status: "Thông thoáng",
-      },
-    ],
-    daily_exam_distribution: [
-      { label: "1 môn / ngày", students: 62 },
-      { label: "2 môn / ngày", students: 31 },
-      { label: "3+ môn / ngày", students: 7 },
-    ],
-    top_degree_courses: [
-      { ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", degree: 11, so_sv: 145, total_conflict_weight: 94, stt_ca: 1 },
-      { ma_mon: "IT002", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", degree: 10, so_sv: 180, total_conflict_weight: 88, stt_ca: 2 },
-      { ma_mon: "IT008", ten_mon: "Toán Rời rạc & Tổ hợp", degree: 9, so_sv: 175, total_conflict_weight: 76, stt_ca: 3 },
-      { ma_mon: "IT003", ten_mon: "Hệ Quản trị CSDL PostgreSQL", degree: 8, so_sv: 132, total_conflict_weight: 63, stt_ca: 4 },
-      { ma_mon: "IT005", ten_mon: "An toàn & Bảo mật Thông tin", degree: 7, so_sv: 95, total_conflict_weight: 51, stt_ca: 1 },
-    ],
-  },
-  KTHK2_2025: {
-    ma_ky_thi: "KTHK2_2025",
-    nam_hoc: "2025 - 2026",
-    short_label: "KTHK2_2025 - Thi cuối kỳ HK2",
-    ten_ky_thi: "Học kỳ 2 (2025 - 2026)",
-    total_courses: 12,
-    total_edges: 34,
-    total_students: 85,
-    total_registrations: 240,
-    total_rooms: 8,
-    dsatur_shifts: 4,
-    welsh_powell_shifts: 4,
-    avg_room_utilization_percent: 71.4,
-    shifts_breakdown: [
-      {
-        stt_ca: 1,
-        label: "Ca 1",
-        khung_gio: "07:30 - 09:00",
-        course_count: 3,
-        students: 72,
-        rooms_used: 3,
-        capacity_used: 95,
-        utilization_percent: 75.8,
-        status: "Ổn định",
-      },
-      {
-        stt_ca: 2,
-        label: "Ca 2",
-        khung_gio: "09:30 - 11:00",
-        course_count: 3,
-        students: 66,
-        rooms_used: 2,
-        capacity_used: 80,
-        utilization_percent: 82.5,
-        status: "Tải cao",
-      },
-      {
-        stt_ca: 3,
-        label: "Ca 3",
-        khung_gio: "13:30 - 15:00",
-        course_count: 3,
-        students: 58,
-        rooms_used: 2,
-        capacity_used: 85,
-        utilization_percent: 68.2,
-        status: "Ổn định",
-      },
-      {
-        stt_ca: 4,
-        label: "Ca 4",
-        khung_gio: "15:30 - 17:00",
-        course_count: 3,
-        students: 44,
-        rooms_used: 2,
-        capacity_used: 75,
-        utilization_percent: 58.7,
-        status: "Thông thoáng",
-      },
-    ],
-    daily_exam_distribution: [
-      { label: "1 môn / ngày", students: 56 },
-      { label: "2 môn / ngày", students: 24 },
-      { label: "3+ môn / ngày", students: 5 },
-    ],
-    top_degree_courses: [
-      { ma_mon: "MA001", ten_mon: "Giải tích 2", degree: 9, so_sv: 112, total_conflict_weight: 68, stt_ca: 1 },
-      { ma_mon: "IT004", ten_mon: "Mạng Máy tính", degree: 8, so_sv: 98, total_conflict_weight: 59, stt_ca: 2 },
-      { ma_mon: "IT006", ten_mon: "Hệ điều hành", degree: 7, so_sv: 90, total_conflict_weight: 52, stt_ca: 3 },
-      { ma_mon: "IT007", ten_mon: "Lập trình Hướng đối tượng", degree: 6, so_sv: 86, total_conflict_weight: 44, stt_ca: 4 },
-      { ma_mon: "IT010", ten_mon: "Trí tuệ Nhân tạo", degree: 5, so_sv: 74, total_conflict_weight: 35, stt_ca: 1 },
-    ],
-  },
+const EMPTY_STATS_DATASET = {
+  ky_thi_id: null,
+  ma_ky_thi: "",
+  nam_hoc: "",
+  short_label: "Chưa có kỳ thi",
+  ten_ky_thi: "Chưa có dữ liệu kỳ thi",
+  trang_thai: "",
+  total_courses: 0,
+  total_edges: 0,
+  total_students: 0,
+  total_registrations: 0,
+  total_rooms: 0,
+  total_shifts: 0,
+  dsatur_shifts: 0,
+  welsh_powell_shifts: 0,
+  avg_room_utilization_percent: 0,
+  algorithm_comparison: {},
+  top_degree_courses: [],
+  shifts_breakdown: [],
+  daily_exam_distribution: [],
 };
+
+const STATS_EXAM_DATASETS = {};
 
 const SHIFT_BADGE_CLASSES = {
   1: "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800",
@@ -169,7 +46,7 @@ let algoComparisonChartInstance = null;
 let topDegreeChartInstance = null;
 let shiftUtilizationChartInstance = null;
 let dailyExamChartInstance = null;
-let activeStatsExamCode = "KTHK1_2026";
+let activeStatsExamCode = "";
 let statsExamMetaByCode = {};
 let isStatsLoading = false;
 
@@ -179,7 +56,11 @@ function formatNumberVi(value) {
 }
 
 function getStatsDataset(examCode = activeStatsExamCode) {
-  return STATS_EXAM_DATASETS[examCode] || STATS_EXAM_DATASETS.KTHK1_2026;
+  if (examCode && STATS_EXAM_DATASETS[examCode]) {
+    return STATS_EXAM_DATASETS[examCode];
+  }
+  const firstKey = Object.keys(STATS_EXAM_DATASETS)[0];
+  return firstKey ? STATS_EXAM_DATASETS[firstKey] : EMPTY_STATS_DATASET;
 }
 
 function getUtilizationBarColor(percent) {
@@ -610,7 +491,7 @@ function syncStatsSelectors(academicYear, preferredExamCode) {
   const matchedExam =
     examsInYear.find((item) => item.ma_ky_thi === preferredExamCode) ||
     examsInYear[0] ||
-    getStatsDataset("KTHK1_2026");
+    getStatsDataset("");
 
   const yearSelect = document.getElementById("stats-year-select");
   if (yearSelect && typeof yearSelect.replaceChildren === "function") {
@@ -646,7 +527,8 @@ function syncStatsSelectors(academicYear, preferredExamCode) {
  * @param {string} examCode
  */
 function initStatsCharts(examCode = activeStatsExamCode) {
-  activeStatsExamCode = STATS_EXAM_DATASETS[examCode] ? examCode : "KTHK1_2026";
+  const fallbackKey = Object.keys(STATS_EXAM_DATASETS)[0] || "";
+  activeStatsExamCode = examCode && STATS_EXAM_DATASETS[examCode] ? examCode : fallbackKey;
   const dataset = getStatsDataset(activeStatsExamCode);
   syncStatsSelectors(dataset.nam_hoc, dataset.ma_ky_thi);
 
@@ -831,7 +713,7 @@ function handleStatsYearChange() {
  */
 function handleStatsExamChange() {
   const selectEl = document.getElementById("stats-exam-select");
-  const selectedCode = selectEl && selectEl.value ? selectEl.value : "KTHK1_2026";
+  const selectedCode = selectEl && selectEl.value ? selectEl.value : "";
   const charts = initStatsCharts(selectedCode);
   const meta = statsExamMetaByCode[selectedCode];
   if (meta && meta.id && typeof apiFetch === "function") {
@@ -850,7 +732,7 @@ function retryLoadStats() {
 
 function deriveStatsAcademicYear(dateStr) {
   const match = String(dateStr || "").match(/^(\d{4})-(\d{2})/);
-  if (!match) return "2026 - 2027";
+  if (!match) return "";
   const year = Number(match[1]);
   const month = Number(match[2]);
   return month >= 8 ? `${year} - ${year + 1}` : `${year - 1} - ${year}`;
@@ -870,6 +752,7 @@ async function loadStatsExamsFromApi() {
   try {
     const exams = await apiFetch("/ky-thi");
     if (!Array.isArray(exams) || exams.length === 0) {
+      initStatsCharts("");
       setStatsLoadingState(false);
       return null;
     }
@@ -895,7 +778,7 @@ async function loadStatsExamsFromApi() {
 
     const preferredExam =
       exams.find((ex) => ex.trang_thai === "cong_bo" || ex.trang_thai === "da_xep_lich") || exams[0];
-    const preferredCode = String(preferredExam.ma_ky_thi || "KTHK1_2026").trim();
+    const preferredCode = String(preferredExam.ma_ky_thi || "").trim();
     initStatsCharts(preferredCode);
     return await loadExamStatsFromApi(preferredExam.id, preferredExam);
   } catch (err) {
@@ -910,6 +793,6 @@ async function loadStatsExamsFromApi() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  initStatsCharts("KTHK1_2026");
+  initStatsCharts("");
   loadStatsExamsFromApi();
 });
