@@ -570,6 +570,45 @@ function updateStudentViewButtons(viewName) {
             : "Chế độ xem Tuần";
     rangeLabel.textContent = title;
   }
+
+  const datePicker = document.getElementById("student-calendar-date-picker");
+  if (
+    datePicker &&
+    studentCalendarInstance &&
+    typeof studentCalendarInstance.getDate === "function"
+  ) {
+    const curDate = studentCalendarInstance.getDate();
+    if (curDate instanceof Date && !Number.isNaN(curDate.getTime())) {
+      const yyyy = curDate.getFullYear();
+      const mm = String(curDate.getMonth() + 1).padStart(2, "0");
+      const dd = String(curDate.getDate()).padStart(2, "0");
+      datePicker.value = `${yyyy}-${mm}-${dd}`;
+    }
+  }
+}
+
+function openStudentDatePicker() {
+  const picker = document.getElementById("student-calendar-date-picker");
+  if (!picker) return false;
+  if (typeof picker.showPicker === "function") {
+    try {
+      picker.showPicker();
+      return true;
+    } catch (_err) {
+      // Fallback: native input click handles opening the date picker
+    }
+  }
+  return false;
+}
+
+function jumpStudentCalendarToDate(isoDate) {
+  const safeIso = String(isoDate || "").trim();
+  if (!safeIso || !studentCalendarInstance || typeof studentCalendarInstance.gotoDate !== "function") {
+    return false;
+  }
+  studentCalendarInstance.gotoDate(safeIso);
+  updateStudentViewButtons(studentCurrentView);
+  return true;
 }
 
 function switchStudentCalendarView(viewName) {

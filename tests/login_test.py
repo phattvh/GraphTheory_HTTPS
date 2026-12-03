@@ -321,10 +321,10 @@ sandbox.saveAuthSession({ access_token: adminJwt });
     email: "phuc@univ.edu.vn",
   });
   await sandbox.syncCurrentUserProfile();
-  assert.strictEqual(domNodes["student-user-display"].textContent, "Bùi Thiên Phúc (22110399)");
+  assert.strictEqual(domNodes["student-user-display"].textContent, "Bùi Thiên Phúc | 22110399");
   assert.strictEqual(domNodes["student-role-badge"].textContent, "Sinh viên (sinh_vien)");
   assert.strictEqual(domNodes["student-mssv-badge"].textContent, "MSSV: 22110399");
-  assert.strictEqual(domNodes["student-exam-list-heading"].textContent, "Danh sách môn thi cá nhân (MSSV 22110399)");
+  assert.strictEqual(domNodes["student-exam-list-heading"].textContent, "Danh sách môn thi cá nhân");
 
   // Logout clears session & redirects cleanly
   sandbox.handleLogout();

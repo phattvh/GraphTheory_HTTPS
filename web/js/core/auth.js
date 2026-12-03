@@ -293,7 +293,7 @@ function renderAuthenticatedUserUI(user) {
 
   if (studentNameEl) {
     studentNameEl.textContent = displayName
-      ? (mssv && mssv !== displayName ? `${displayName} (${mssv})` : displayName)
+      ? (mssv && mssv !== displayName ? `${displayName} | ${mssv}` : displayName)
       : "Chưa đăng nhập";
   }
   if (studentRoleEl) {
@@ -303,9 +303,7 @@ function renderAuthenticatedUserUI(user) {
     studentMssvEl.textContent = mssv ? `MSSV: ${mssv}` : "MSSV: --";
   }
   if (studentHeadingEl) {
-    studentHeadingEl.textContent = mssv
-      ? `Danh sách môn thi cá nhân (MSSV ${mssv})`
-      : "Danh sách môn thi cá nhân";
+    studentHeadingEl.textContent = "Danh sách môn thi cá nhân";
   }
 }
 
