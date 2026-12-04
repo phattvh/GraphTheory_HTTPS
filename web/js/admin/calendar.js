@@ -9,10 +9,10 @@
  */
 
 const SHIFT_AXIS_ROWS = {
-  "01:00": "Ca 1\n7h30 - 9h00",
-  "02:00": "Ca 2\n9h30 - 11h00",
-  "03:00": "Ca 3\n13h30 - 15h00",
-  "04:00": "Ca 4\n15h30 - 17h00",
+  "01:00": "Ca 1\n6h30 - 9h00",
+  "02:00": "Ca 2\n9h10 - 11h40",
+  "03:00": "Ca 3\n12h30 - 15h00",
+  "04:00": "Ca 4\n15h10 - 17h40",
 };
 
 const WEEKDAY_LABELS_VI = [
@@ -26,15 +26,15 @@ const WEEKDAY_LABELS_VI = [
 ];
 
 const SHIFT_COMPACT_TIME_RANGES = {
-  1: { startSlot: "01:00:00", endSlot: "02:00:00", realTime: "7h30 - 9h00" },
-  2: { startSlot: "02:00:00", endSlot: "03:00:00", realTime: "9h30 - 11h00" },
-  3: { startSlot: "03:00:00", endSlot: "04:00:00", realTime: "13h30 - 15h00" },
-  4: { startSlot: "04:00:00", endSlot: "05:00:00", realTime: "15h30 - 17h00" },
+  1: { startSlot: "01:00:00", endSlot: "02:00:00", realTime: "6h30 - 9h00" },
+  2: { startSlot: "02:00:00", endSlot: "03:00:00", realTime: "9h10 - 11h40" },
+  3: { startSlot: "03:00:00", endSlot: "04:00:00", realTime: "12h30 - 15h00" },
+  4: { startSlot: "04:00:00", endSlot: "05:00:00", realTime: "15h10 - 17h40" },
 };
 
 const SHIFT_COLOR_PALETTE = {
   1: {
-    label: "Ca 1: 7h30 - 9h00",
+    label: "Ca 1: 6h30 - 9h00",
     subLabel: "Buổi sáng (Màu 1)",
     backgroundColor: "#eff6ff",
     borderColor: "#93c5fd",
@@ -42,10 +42,10 @@ const SHIFT_COLOR_PALETTE = {
     cellBgClass: "bg-blue-50/50 space-y-1.5",
     titleClass: "font-bold text-blue-900",
     badgeClass: "px-3 py-1 rounded-full font-semibold bg-blue-100 text-blue-900",
-    badgeText: "Ca 1: 7h30 - 9h00 (Màu #1)",
+    badgeText: "Ca 1: 6h30 - 9h00 (Màu #1)",
   },
   2: {
-    label: "Ca 2: 9h30 - 11h00",
+    label: "Ca 2: 9h10 - 11h40",
     subLabel: "Buổi sáng (Màu 2)",
     backgroundColor: "#ecfdf5",
     borderColor: "#6ee7b7",
@@ -53,10 +53,10 @@ const SHIFT_COLOR_PALETTE = {
     cellBgClass: "bg-emerald-50/50 space-y-1.5",
     titleClass: "font-bold text-emerald-900",
     badgeClass: "px-3 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-900",
-    badgeText: "Ca 2: 9h30 - 11h00 (Màu #2)",
+    badgeText: "Ca 2: 9h10 - 11h40 (Màu #2)",
   },
   3: {
-    label: "Ca 3: 13h30 - 15h00",
+    label: "Ca 3: 12h30 - 15h00",
     subLabel: "Buổi chiều (Màu 3)",
     backgroundColor: "#fffbeb",
     borderColor: "#fcd34d",
@@ -64,10 +64,10 @@ const SHIFT_COLOR_PALETTE = {
     cellBgClass: "bg-amber-50/50 space-y-1.5",
     titleClass: "font-bold text-amber-900",
     badgeClass: "px-3 py-1 rounded-full font-semibold bg-amber-100 text-amber-900",
-    badgeText: "Ca 3: 13h30 - 15h00 (Màu #3)",
+    badgeText: "Ca 3: 12h30 - 15h00 (Màu #3)",
   },
   4: {
-    label: "Ca 4: 15h30 - 17h00",
+    label: "Ca 4: 15h10 - 17h40",
     subLabel: "Buổi chiều (Màu 4)",
     backgroundColor: "#f5f3ff",
     borderColor: "#c4b5fd",
@@ -75,7 +75,7 @@ const SHIFT_COLOR_PALETTE = {
     cellBgClass: "bg-violet-50/50 space-y-1.5",
     titleClass: "font-bold text-violet-900",
     badgeClass: "px-3 py-1 rounded-full font-semibold bg-violet-100 text-violet-900",
-    badgeText: "Ca 4: 15h30 - 17h00 (Màu #4)",
+    badgeText: "Ca 4: 15h10 - 17h40 (Màu #4)",
   },
 };
 
@@ -142,9 +142,13 @@ function resolveDailyShiftSlot(sttCa, startIso = "") {
     ? String(startIso).split("T")[1].slice(0, 5)
     : String(startIso || "").slice(0, 5);
   const byTime = {
+    "06:30": 1,
     "07:30": 1,
+    "09:10": 2,
     "09:30": 2,
+    "12:30": 3,
     "13:30": 3,
+    "15:10": 4,
     "15:30": 4,
   };
   if (byTime[timePart]) {
@@ -166,7 +170,7 @@ function mapScheduleApiItemsToEvents(apiItems = []) {
     const rawSttCa = Number(row.stt_ca) || 1;
     const dailySlot = resolveDailyShiftSlot(rawSttCa, row.gio_bat_dau);
     const groupKey = `${row.ngay_thi}__${rawSttCa}__${row.ma_mon}`;
-    const startClock = String(row.gio_bat_dau || "07:30:00").slice(0, 8);
+    const startClock = String(row.gio_bat_dau || "06:30:00").slice(0, 8);
     const endClock = String(row.gio_ket_thuc || "09:00:00").slice(0, 8);
     const clockRangeVi =
       formatClockRangeVi(startClock, endClock) ||
@@ -436,10 +440,14 @@ function formatSlotLabelByMode(dateObj, mode = "shift") {
       return SHIFT_AXIS_ROWS[key];
     }
     const realHourToShiftMap = {
-      "07:30": "Ca 1\n7h30 - 9h00",
-      "09:30": "Ca 2\n9h30 - 11h00",
-      "13:30": "Ca 3\n13h30 - 15h00",
-      "15:30": "Ca 4\n15h30 - 17h00",
+      "06:30": "Ca 1\n6h30 - 9h00",
+      "07:30": "Ca 1\n6h30 - 9h00",
+      "09:10": "Ca 2\n9h10 - 11h40",
+      "09:30": "Ca 2\n9h10 - 11h40",
+      "12:30": "Ca 3\n12h30 - 15h00",
+      "13:30": "Ca 3\n12h30 - 15h00",
+      "15:10": "Ca 4\n15h10 - 17h40",
+      "15:30": "Ca 4\n15h10 - 17h40",
     };
     return realHourToShiftMap[key] || "";
   }
