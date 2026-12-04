@@ -362,10 +362,22 @@ sandbox.resetGraphView();
 assert.strictEqual(fitCalls, 1);
 assert.strictEqual(elements["graph-zoom-label"].textContent, "100%");
 
-// Kiểm tra dùng bố cục mặc định Concentric 2 vòng gọn gàng theo bậc đỉnh
+// Kiểm tra dùng bố cục mặc định Concentric thoáng đãng theo bậc đỉnh
 assert.strictEqual(capturedConfig.layout.name, "concentric");
 assert.strictEqual(capturedConfig.layout.avoidOverlap, true);
-assert.ok(capturedConfig.layout.spacingFactor < 1);
+assert.ok(capturedConfig.layout.spacingFactor >= 1.2);
+
+// Kiểm tra trọng số cạnh luôn tách vuông góc (ngang, dọc, chéo & nhiều chữ số)
+const hOff = sandbox.computePerpendicularEdgeLabelOffset(0, 0, 200, 0, "2");
+assert.strictEqual(hOff.x, 0);
+assert.ok(hOff.y <= -10);
+const vOff = sandbox.computePerpendicularEdgeLabelOffset(0, 0, 0, 200, "4");
+assert.ok(vOff.x <= -10);
+assert.strictEqual(vOff.y, 0);
+const vLongOff = sandbox.computePerpendicularEdgeLabelOffset(0, 0, 0, 200, "120");
+assert.ok(vLongOff.x < vOff.x);
+const dOff = sandbox.computePerpendicularEdgeLabelOffset(0, 0, 100, 100, "3");
+assert.ok(dOff.x > 5 && dOff.y < -5);
 
 // Kiểm tra click node & click edge cập nhật Inspector
 eventHandlers["tap:node"]({ target: { id: () => "IT010" } });
