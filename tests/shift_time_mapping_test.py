@@ -54,16 +54,16 @@ def test_formula_and_standard_slots() -> None:
     """Test 1: Kiểm chứng công thức quy đổi stt_ca với so_ca_moi_ngay = 4 và ranh giới năm nhuận."""
     start = date(2026, 12, 15)
 
-    # Ca 1..4 thuộc ngày đầu tiên 2026-12-15, Ca 5..8 thuộc 2026-12-16, Ca 9 thuộc 2026-12-17
+    # Ca 1..4 thuộc ngày đầu tiên 2026-12-15 (Thứ 3), Ca 5..8 thuộc 2026-12-16, Ca 9 thuộc 2026-12-17
     expected = [
-        (1, date(2026, 12, 15), 1, dt_time(7, 30), dt_time(9, 0)),
-        (2, date(2026, 12, 15), 2, dt_time(9, 30), dt_time(11, 0)),
-        (3, date(2026, 12, 15), 3, dt_time(13, 30), dt_time(15, 0)),
-        (4, date(2026, 12, 15), 4, dt_time(15, 30), dt_time(17, 0)),
-        (5, date(2026, 12, 16), 1, dt_time(7, 30), dt_time(9, 0)),
-        (8, date(2026, 12, 16), 4, dt_time(15, 30), dt_time(17, 0)),
-        (9, date(2026, 12, 17), 1, dt_time(7, 30), dt_time(9, 0)),
-        (11, date(2026, 12, 17), 3, dt_time(13, 30), dt_time(15, 0)),
+        (1, date(2026, 12, 15), 1, dt_time(6, 30), dt_time(9, 0)),
+        (2, date(2026, 12, 15), 2, dt_time(9, 10), dt_time(11, 40)),
+        (3, date(2026, 12, 15), 3, dt_time(12, 30), dt_time(15, 0)),
+        (4, date(2026, 12, 15), 4, dt_time(15, 10), dt_time(17, 40)),
+        (5, date(2026, 12, 16), 1, dt_time(6, 30), dt_time(9, 0)),
+        (8, date(2026, 12, 16), 4, dt_time(15, 10), dt_time(17, 40)),
+        (9, date(2026, 12, 17), 1, dt_time(6, 30), dt_time(9, 0)),
+        (11, date(2026, 12, 17), 3, dt_time(12, 30), dt_time(15, 0)),
     ]
     for stt_ca, exp_date, exp_slot, exp_start, exp_end in expected:
         res = map_shift_index_to_datetime(stt_ca, start, so_ca_moi_ngay=4)
@@ -74,9 +74,21 @@ def test_formula_and_standard_slots() -> None:
         assert res["gio_ket_thuc"] == exp_end
         assert res["gio_ket_thuc"] > res["gio_bat_dau"]
 
-    # Ranh giới năm thường (2026 không nhuận) và năm nhuận (2028 nhuận) + đầu vào ISO string từ SQLite
+    # Ranh giới năm thường (2026-02-28 Thứ 7 -> bỏ qua Chủ nhật 01/03 -> Thứ 2 02/03) & năm nhuận (2028)
     non_leap = map_shift_index_to_datetime(4, "2026-02-28", so_ca_moi_ngay=3)
-    assert non_leap["ngay_thi"] == date(2026, 3, 1) and non_leap["ca_trong_ngay"] == 1
+    assert non_leap["ngay_thi"] == date(2026, 3, 2) and non_leap["ca_trong_ngay"] == 1
+
+    # Bắt đầu vào Chủ nhật (2026-12-20) -> tự dịch sang Thứ 2 (2026-12-21)
+    from_sunday = map_shift_index_to_datetime(1, date(2026, 12, 20), so_ca_moi_ngay=4)
+    assert from_sunday["ngay_thi"] == date(2026, 12, 21) and from_sunday["ca_trong_ngay"] == 1
+    _assert_raises(
+        SchedulingBusinessError,
+        map_shift_index_to_datetime,
+        1,
+        date(2026, 12, 20),
+        4,
+        ngay_ket_thuc=date(2026, 12, 20),
+    )
 
     leap_29 = map_shift_index_to_datetime(4, date(2028, 2, 28), so_ca_moi_ngay=3)
     leap_mar1 = map_shift_index_to_datetime(7, date(2028, 2, 28), so_ca_moi_ngay=3)
@@ -315,13 +327,13 @@ def test_pipeline_and_api_integration_sqlite() -> None:
         assert body_ok["total_shifts"] == 3
         shifts = body_ok["shifts"]
         assert shifts[0]["ngay_thi"] == "2026-12-15"
-        assert shifts[0]["gio_bat_dau"] == "07:30:00"
+        assert shifts[0]["gio_bat_dau"] == "06:30:00"
         assert shifts[0]["gio_ket_thuc"] == "09:00:00"
         assert shifts[1]["ngay_thi"] == "2026-12-15"
-        assert shifts[1]["gio_bat_dau"] == "09:30:00"
-        assert shifts[1]["gio_ket_thuc"] == "11:00:00"
+        assert shifts[1]["gio_bat_dau"] == "09:10:00"
+        assert shifts[1]["gio_ket_thuc"] == "11:40:00"
         assert shifts[2]["ngay_thi"] == "2026-12-16"
-        assert shifts[2]["gio_bat_dau"] == "07:30:00"
+        assert shifts[2]["gio_bat_dau"] == "06:30:00"
         assert shifts[2]["gio_ket_thuc"] == "09:00:00"
 
         code_short, body_short = asyncio.run(
@@ -369,11 +381,11 @@ def test_live_postgres_shift_mapping_compatibility() -> None:
             assert orm_shift.ngay_thi <= exam.ngay_ket_thuc
             assert orm_shift.gio_ket_thuc > orm_shift.gio_bat_dau
 
-        # Với kỳ thi seed (ngay_bat_dau=2026-12-15, so_ca_moi_ngay=4), ca 11 rơi vào 2026-12-17 Ca 3 (13:30-15:00)
+        # Với kỳ thi seed (ngay_bat_dau=2026-12-15, so_ca_moi_ngay=4), ca 11 rơi vào 2026-12-17 Ca 3 (12:30-15:00)
         ca_11 = res["shifts"][-1]
         assert ca_11["stt_ca"] == 11
         assert ca_11["ngay_thi"] == date(2026, 12, 17)
-        assert ca_11["gio_bat_dau"] == dt_time(13, 30)
+        assert ca_11["gio_bat_dau"] == dt_time(12, 30)
         assert ca_11["gio_ket_thuc"] == dt_time(15, 0)
         print("[PASS] Test 5 (Live PostgreSQL): 11 ca thi seed quy đổi chuẩn xác & tương thích ORM CaThi 100%.")
     finally:

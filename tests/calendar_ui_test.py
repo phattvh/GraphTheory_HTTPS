@@ -63,10 +63,10 @@ def test_calendar_html_fullcalendar_cdn_and_views():
         'data-calendar-view="timeGridDay"',
         'id="btn-view-month"',
         'data-calendar-view="dayGridMonth"',
-        "Ca 1: 7h30 - 9h00",
-        "Ca 2: 9h30 - 11h00",
-        "Ca 3: 13h30 - 15h00",
-        "Ca 4: 15h30 - 17h00",
+        "Ca 1: 6h30 - 9h00",
+        "Ca 2: 9h10 - 11h40",
+        "Ca 3: 12h30 - 15h00",
+        "Ca 4: 15h10 - 17h40",
         ">Lịch thi toàn trường<",
         'src="/js/admin/calendar.js"',
     ]:
@@ -319,11 +319,11 @@ assert.strictEqual(currentEvents.length, 6);
 // 5. Kiểm tra trục Ca 2 dòng căn giữa (Ca X xuống dòng giờ thi) và tiêu đề Thứ + ngày/tháng/năm
 assert.strictEqual(
   sandbox.formatSlotLabelByMode(new Date("2026-12-15T01:00:00"), "shift"),
-  "Ca 1\n7h30 - 9h00"
+  "Ca 1\n6h30 - 9h00"
 );
 assert.strictEqual(
   sandbox.formatSlotLabelByMode(new Date("2026-12-15T04:00:00"), "shift"),
-  "Ca 4\n15h30 - 17h00"
+  "Ca 4\n15h10 - 17h40"
 );
 assert.strictEqual(sandbox.formatSlotLabelByMode(null, "shift"), "");
 
@@ -333,7 +333,7 @@ assert.ok(slotDom.domNodes[0].className.includes("items-center"));
 assert.ok(slotDom.domNodes[0].className.includes("text-center"));
 assert.strictEqual(slotDom.domNodes[0].children.length, 2);
 assert.strictEqual(slotDom.domNodes[0].children[0].textContent, "Ca 1");
-assert.strictEqual(slotDom.domNodes[0].children[1].textContent, "7h30 - 9h00");
+assert.strictEqual(slotDom.domNodes[0].children[1].textContent, "6h30 - 9h00");
 
 const weekHeaderDom = sandbox.renderDayHeaderContent({
   date: new Date("2026-12-14T00:00:00"),
