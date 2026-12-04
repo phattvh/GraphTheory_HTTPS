@@ -64,11 +64,15 @@ const CYTOSCAPE_STYLE = [
       "line-color": "#94A3B8",
       "curve-style": "bezier",
       label: "data(weightLabel)",
-      "font-size": "10px",
-      color: "#475569",
-      "text-background-color": "#F8FAFC",
-      "text-background-opacity": 0.9,
-      "text-background-padding": "2px",
+      "font-size": "13px",
+      "font-weight": 700,
+      color: "#334155",
+      "text-rotation": "none",
+      "text-margin-x": "data(labelOffsetX)",
+      "text-margin-y": "data(labelOffsetY)",
+      "text-outline-color": "#FFFFFF",
+      "text-outline-width": 2,
+      "text-outline-opacity": 0.95,
       "transition-property": "line-color, opacity, width",
       "transition-duration": "180ms",
     },
@@ -1055,8 +1059,8 @@ function getConcentricLayoutOptions() {
     animate: false,
     padding: 32,
     avoidOverlap: true,
-    minNodeSpacing: 54,
-    spacingFactor: 0.95,
+    minNodeSpacing: 84,
+    spacingFactor: 1.25,
     equidistant: false,
     startAngle: (3 / 2) * Math.PI,
     concentric: (node) => {
@@ -1086,7 +1090,7 @@ function getGraphLayoutOptions(layoutName = activeGraphLayout) {
       animate: false,
       padding: 32,
       avoidOverlap: true,
-      spacingFactor: 1.1,
+      spacingFactor: 1.35,
     };
   }
   if (normalized === "grid") {
@@ -1177,7 +1181,7 @@ function normalizeGraphApiPayload(payload) {
     const weight = Number(d.weight ?? d.trong_so_xung_dot ?? d.so_sv_chung ?? d.shared_students ?? 1);
     const safeWeight = Number.isFinite(weight) && weight > 0 ? weight : 1;
     const id = String(d.id || `e_${source}_${target}_${idx + 1}`);
-    const weightLabel = d.weightLabel ? String(d.weightLabel) : `${safeWeight} SV`;
+    const weightLabel = String(safeWeight);
 
     degreeCounts[source] = (degreeCounts[source] || 0) + 1;
     degreeCounts[target] = (degreeCounts[target] || 0) + 1;
@@ -1189,6 +1193,8 @@ function normalizeGraphApiPayload(payload) {
         target,
         weight: safeWeight,
         weightLabel,
+        labelOffsetX: 0,
+        labelOffsetY: -12,
       },
     });
   });
@@ -1277,6 +1283,69 @@ function normalizeGraphApiPayload(payload) {
   };
 }
 
+function computePerpendicularEdgeLabelOffset(sx, sy, tx, ty, weightLabel) {
+  const dx = tx - sx;
+  const dy = ty - sy;
+  const len = Math.hypot(dx, dy);
+  if (!Number.isFinite(len) || len < 1) {
+    return { x: 0, y: -12 };
+  }
+  let nx = -dy / len;
+  let ny = dx / len;
+  if (ny > 0 || (ny === 0 && nx > 0)) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const chars = String(weightLabel || "").length || 1;
+  const halfW = chars * 4.2 + 4;
+  const halfH = 7;
+  const pad = 5;
+  return {
+    x: Math.round(nx * (halfW + pad) * 10) / 10,
+    y: Math.round(ny * (halfH + pad) * 10) / 10,
+  };
+}
+
+function updateEdgeLabelOffsets(cy, edgeCollection) {
+  if (!cy) return;
+  const edges =
+    edgeCollection || (typeof cy.edges === "function" ? cy.edges() : null);
+  if (!edges || typeof edges.forEach !== "function") return;
+
+  edges.forEach((edge) => {
+    if (
+      !edge ||
+      typeof edge.source !== "function" ||
+      typeof edge.target !== "function" ||
+      typeof edge.data !== "function"
+    ) {
+      return;
+    }
+    const src = edge.source();
+    const tgt = edge.target();
+    if (
+      !src ||
+      !tgt ||
+      typeof src.position !== "function" ||
+      typeof tgt.position !== "function"
+    ) {
+      return;
+    }
+    const sp = src.position();
+    const tp = tgt.position();
+    if (!sp || !tp) return;
+    const offset = computePerpendicularEdgeLabelOffset(
+      sp.x,
+      sp.y,
+      tp.x,
+      tp.y,
+      edge.data("weightLabel")
+    );
+    edge.data("labelOffsetX", offset.x);
+    edge.data("labelOffsetY", offset.y);
+  });
+}
+
 function attachCytoscapeEventHandlers(cy) {
   if (!cy || typeof cy.on !== "function") return;
   cy.on("tap", "node", (evt) => {
@@ -1307,6 +1376,15 @@ function attachCytoscapeEventHandlers(cy) {
   cy.on("zoom", () => {
     updateZoomStatusLabel();
   });
+  cy.on("layoutstop", () => {
+    updateEdgeLabelOffsets(cy);
+  });
+  cy.on("position", "node", (evt) => {
+    const node = evt && evt.target;
+    if (node && typeof node.connectedEdges === "function") {
+      updateEdgeLabelOffsets(cy, node.connectedEdges());
+    }
+  });
 }
 
 function applyGraphElementsToCytoscape(elements) {
@@ -1325,6 +1403,7 @@ function applyGraphElementsToCytoscape(elements) {
           layout.run();
         }
       }
+      updateEdgeLabelOffsets(cyInstance);
     }
     return cyInstance;
   }
@@ -1345,6 +1424,7 @@ function applyGraphElementsToCytoscape(elements) {
     boxSelectionEnabled: false,
   });
   attachCytoscapeEventHandlers(cyInstance);
+  updateEdgeLabelOffsets(cyInstance);
   return cyInstance;
 }
 
