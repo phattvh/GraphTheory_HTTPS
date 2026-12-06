@@ -280,7 +280,7 @@
               </span>
             </div>
 
-            <!-- Cụm nút Xuất Excel / Xuất CSV & In Lịch Toàn Trường (PDF) -->
+            <!-- Cụm nút Xuất Excel / Xuất CSV & In Lịch Thi / Lưu PDF (UC12 UI — TV4 Ngày 13) -->
             <div class="no-print flex flex-wrap items-center gap-2">
               <button type="button" id="btn-export-calendar-xlsx" disabled onclick="handleExportAdminCalendarSchedule('xlsx')"
                 class="no-print inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 border border-emerald-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 focus-visible:outline-offset-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition cursor-pointer whitespace-nowrap">
@@ -302,19 +302,25 @@
                 <span>Xuất CSV (.csv)</span>
               </button>
 
-              <!-- Nút In Lịch Toàn Trường (PDF) tách riêng và thiết kế khác biệt hoàn toàn -->
-              <button type="button" id="btn-print-calendar" onclick="window.print()"
+              <button type="button" id="btn-print-calendar" onclick="printAdminCalendarSchedule()"
                 class="no-print inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed shadow-sm ring-1 ring-blue-700/20 transition cursor-pointer whitespace-nowrap">
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="6 9 6 2 18 2 18 9"></polyline>
                   <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
                   <rect x="6" y="14" width="12" height="8"></rect>
                 </svg>
-                <span>In lịch toàn trường</span>
+                <span>In lịch thi / Lưu PDF</span>
               </button>
             </div>
           </div>
         </header>
+
+        <!-- Tiêu đề bản in PDF toàn trường (chỉ hiển thị khi in / lưu PDF) -->
+        <div id="calendar-print-header" class="print-only border-b border-slate-300 pb-3 mb-3">
+          <div class="text-sm font-bold text-slate-900">LỊCH THI TOÀN TRƯỜNG — HỆ THỐNG HTTPS</div>
+          <div id="calendar-print-exam-meta" class="text-xs font-semibold text-slate-700 mt-1">Kỳ thi: Đang tải…</div>
+          <div id="calendar-print-timestamp" class="text-[11px] text-slate-600 mt-0.5">Thời điểm in: --</div>
+        </div>
 
         <!-- Thanh công cụ Tìm kiếm & Điều hướng Năm học / Học kỳ / Tuần / Chế độ xem -->
         <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 no-print">

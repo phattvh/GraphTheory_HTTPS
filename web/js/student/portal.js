@@ -1134,6 +1134,90 @@ function renderStudentScheduleState({ exams = [], scheduleItems = [] } = {}) {
   return { publishedCount: publishedExams.length, renderedItems: visibleItems.length };
 }
 
+/**
+ * Định dạng thời điểm in lịch thi cá nhân theo chuẩn dd/mm/yyyy HH:MM.
+ */
+function formatStudentPrintTimestamp(dateObj = new Date()) {
+  const dt = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
+  const dd = String(dt.getDate()).padStart(2, "0");
+  const mm = String(dt.getMonth() + 1).padStart(2, "0");
+  const yyyy = dt.getFullYear();
+  const hh = String(dt.getHours()).padStart(2, "0");
+  const min = String(dt.getMinutes()).padStart(2, "0");
+  return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+}
+
+/**
+ * Cập nhật tiêu đề bản in (.print-only) cho trang Lịch thi Cá nhân (Sinh viên)
+ * trước khi gọi window.print() hoặc khi người dùng bấm Ctrl+P (beforeprint).
+ */
+function prepareStudentPrintHeader() {
+  const identityEl = document.getElementById("student-print-identity");
+  const examMetaEl = document.getElementById("student-print-exam-meta");
+
+  const user = typeof getCurrentUser === "function" ? getCurrentUser() : null;
+  const userNameEl = document.getElementById("student-user-display");
+  const mssvBadgeEl = document.getElementById("student-mssv-badge");
+
+  const displayName =
+    (user && (user.ho_ten || user.username)) ||
+    (userNameEl && userNameEl.textContent ? userNameEl.textContent.trim() : "") ||
+    "Sinh viên";
+  const mssvText =
+    (user && user.mssv ? `MSSV: ${user.mssv}` : "") ||
+    (mssvBadgeEl && mssvBadgeEl.textContent ? mssvBadgeEl.textContent.trim() : "");
+
+  if (identityEl) {
+    identityEl.textContent = mssvText
+      ? `Sinh viên: ${displayName} (${mssvText})`
+      : `Sinh viên: ${displayName}`;
+  }
+
+  let examLabel = "Kỳ thi đã công bố";
+  const chosenExam = Array.isArray(studentPublishedExams)
+    ? studentPublishedExams.find((ex) => ex && String(ex.id) === String(studentActiveExamId))
+    : null;
+  if (chosenExam) {
+    examLabel = chosenExam.ten_ky_thi || chosenExam.ma_ky_thi || `Kỳ thi #${chosenExam.id}`;
+  } else {
+    const examSelect = document.getElementById("student-select-exam");
+    if (examSelect && examSelect.options && examSelect.selectedIndex >= 0) {
+      const selectedOpt = examSelect.options[examSelect.selectedIndex];
+      if (selectedOpt && selectedOpt.textContent && selectedOpt.textContent.trim()) {
+        examLabel = selectedOpt.textContent.trim();
+      }
+    }
+  }
+
+  const totalSubjects = Array.isArray(studentScheduleEvents) ? studentScheduleEvents.length : 0;
+  if (examMetaEl) {
+    examMetaEl.textContent = `Kỳ thi: ${examLabel} | Tổng số môn dự thi: ${totalSubjects} | Thời gian in: ${formatStudentPrintTimestamp()}`;
+  }
+}
+
+/**
+ * Mở hộp thoại In lịch thi / Lưu PDF cho Sinh viên (UC12 UI — TV4 Ngày 13).
+ * Tự động đóng modal chi tiết môn thi nếu đang mở và cập nhật tiêu đề bản in.
+ */
+function printStudentExamSchedule() {
+  if (typeof closeStudentEventModal === "function") {
+    closeStudentEventModal();
+  }
+  prepareStudentPrintHeader();
+  if (studentCalendarInstance && typeof studentCalendarInstance.updateSize === "function") {
+    studentCalendarInstance.updateSize();
+  }
+  if (typeof window !== "undefined" && typeof window.print === "function") {
+    window.print();
+    return true;
+  }
+  return false;
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("beforeprint", prepareStudentPrintHeader);
+}
+
 document.addEventListener("keydown", (evt) => {
   if (evt && evt.key === "Escape") {
     closeStudentEventModal();

@@ -76,19 +76,58 @@ textarea:disabled {
   display: none;
 }
 
+@page {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
 @media print {
-  .no-print {
+  .no-print,
+  #snowfall-canvas,
+  #https-snowfall-canvas,
+  canvas[data-seasonal="true"],
+  canvas[data-seasonal-mode] {
     display: none !important;
   }
+
   .print-only {
     display: block !important;
   }
+
   body {
     background: var(--https-paper) !important;
     color: var(--https-ink) !important;
     margin: 0 !important;
     padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
+  #admin-main-content,
+  #student-main-content {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  #admin-fullcalendar-shell,
+  #student-fullcalendar-shell {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  .fc-event,
+  tr,
+  li {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #calendar-print-header,
+  #student-print-header {
+    display: none !important;
+  }
+
   .https-print-sheet {
     font-family: "Times New Roman", Times, serif !important;
     color: #0f172a !important;
