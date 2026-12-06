@@ -9,10 +9,10 @@
  */
 
 const STUDENT_SHIFT_AXIS_ROWS = {
-  "01:00": "Ca 1\n7h30 - 9h00",
-  "02:00": "Ca 2\n9h30 - 11h00",
-  "03:00": "Ca 3\n13h30 - 15h00",
-  "04:00": "Ca 4\n15h30 - 17h00",
+  "01:00": "Ca 1\n6h30 - 9h00",
+  "02:00": "Ca 2\n9h10 - 11h40",
+  "03:00": "Ca 3\n12h30 - 15h00",
+  "04:00": "Ca 4\n15h10 - 17h40",
 };
 
 const STUDENT_WEEKDAY_LABELS_VI = [
@@ -26,36 +26,36 @@ const STUDENT_WEEKDAY_LABELS_VI = [
 ];
 
 const STUDENT_SHIFT_SLOTS = {
-  1: { startSlot: "01:00:00", endSlot: "02:00:00", realTime: "7h30 - 9h00" },
-  2: { startSlot: "02:00:00", endSlot: "03:00:00", realTime: "9h30 - 11h00" },
-  3: { startSlot: "03:00:00", endSlot: "04:00:00", realTime: "13h30 - 15h00" },
-  4: { startSlot: "04:00:00", endSlot: "05:00:00", realTime: "15h30 - 17h00" },
+  1: { startSlot: "01:00:00", endSlot: "02:00:00", realTime: "6h30 - 9h00" },
+  2: { startSlot: "02:00:00", endSlot: "03:00:00", realTime: "9h10 - 11h40" },
+  3: { startSlot: "03:00:00", endSlot: "04:00:00", realTime: "12h30 - 15h00" },
+  4: { startSlot: "04:00:00", endSlot: "05:00:00", realTime: "15h10 - 17h40" },
 };
 
 const STUDENT_SHIFT_PALETTE = {
   1: {
-    label: "Ca 1: 7h30 - 9h00",
+    label: "Ca 1: 6h30 - 9h00",
     backgroundColor: "#eff6ff",
     borderColor: "#93c5fd",
     textColor: "#1e3a8a",
     badgeClass: "inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-900",
   },
   2: {
-    label: "Ca 2: 9h30 - 11h00",
+    label: "Ca 2: 9h10 - 11h40",
     backgroundColor: "#ecfdf5",
     borderColor: "#6ee7b7",
     textColor: "#064e3b",
     badgeClass: "inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-900",
   },
   3: {
-    label: "Ca 3: 13h30 - 15h00",
+    label: "Ca 3: 12h30 - 15h00",
     backgroundColor: "#fffbeb",
     borderColor: "#fcd34d",
     textColor: "#78350f",
     badgeClass: "inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900",
   },
   4: {
-    label: "Ca 4: 15h30 - 17h00",
+    label: "Ca 4: 15h10 - 17h40",
     backgroundColor: "#f5f3ff",
     borderColor: "#c4b5fd",
     textColor: "#4c1d95",
@@ -113,9 +113,13 @@ function resolveStudentDailyShiftSlot(sttCa, startIso = "") {
     ? String(startIso).split("T")[1].slice(0, 5)
     : String(startIso || "").slice(0, 5);
   const byTime = {
+    "06:30": 1,
     "07:30": 1,
+    "09:10": 2,
     "09:30": 2,
+    "12:30": 3,
     "13:30": 3,
+    "15:10": 4,
     "15:30": 4,
   };
   if (byTime[timePart]) {
@@ -137,7 +141,7 @@ function mapStudentScheduleItemsToEvents(apiItems = []) {
     const rawSttCa = Number(row.stt_ca) || 1;
     const dailySlot = resolveStudentDailyShiftSlot(rawSttCa, row.gio_bat_dau);
     const groupKey = `${row.ngay_thi}__${rawSttCa}__${row.ma_mon}`;
-    const startClock = String(row.gio_bat_dau || "07:30:00").slice(0, 8);
+    const startClock = String(row.gio_bat_dau || "06:30:00").slice(0, 8);
     const endClock = String(row.gio_ket_thuc || "09:00:00").slice(0, 8);
     const clockRange =
       formatStudentClockRangeVi(startClock, endClock) ||
