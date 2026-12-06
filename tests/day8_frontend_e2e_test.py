@@ -793,7 +793,7 @@ def test_browser_e2e_admin_crud_flows(cdp: CDPClient) -> None:
     try:
         browser_login(cdp, "admin", "admin123", "/index.html")
         cdp.wait_until(
-            "courseRecords.length >= 15 && studentRecords.length >= 100 && examRecords.length >= 1 && roomRecords.length >= 10 && registrationRecords.length >= 300",
+            "courseRecords.length >= 15 && studentRecords.length >= 1 && (crudPaginationState.sinh_vien.total >= 100 || studentRecords.length >= 100) && examRecords.length >= 1 && roomRecords.length >= 10 && registrationRecords.length >= 1 && (crudPaginationState.dang_ky_thi.total >= 300 || registrationRecords.length >= 300)",
             timeout=12.0,
             desc="initial PostgreSQL CRUD records loaded",
         )
@@ -894,13 +894,23 @@ def test_browser_e2e_admin_crud_flows(cdp: CDPClient) -> None:
             desc="student E2E_SV_1 created",
         )
 
-        cdp.eval("deleteStudent('22110001'); document.getElementById('btn-confirm-delete').click();", await_promise=False)
-        cdp.wait_until(
-            "!document.getElementById('delete-alert-error').classList.contains('hidden') && document.getElementById('delete-alert-error').textContent.trim().length > 0",
-            timeout=10.0,
-            desc="409 delete error on linked student 22110001",
+        # Raw API DELETE /sinh-vien/{id} (không truyền xoa_tai_khoan=true) vẫn chặn 409 khi SV có tài khoản liên kết
+        admin_tok_check, _ = api_login(HTTPS_BASE, "admin", "admin123")
+        sv_22110001_list = requests.get(
+            f"{HTTPS_BASE}/api/v1/sinh-vien?q=22110001&limit=5",
+            headers={"Authorization": f"Bearer {admin_tok_check}"},
+            verify=False,
+            timeout=5,
+        ).json()
+        sv_22110001 = next((s for s in sv_22110001_list if s.get("mssv") == "22110001"), None)
+        assert sv_22110001 is not None, "Không tìm thấy sinh viên seed 22110001"
+        r_del_409 = requests.delete(
+            f"{HTTPS_BASE}/api/v1/sinh-vien/{sv_22110001['id']}",
+            headers={"Authorization": f"Bearer {admin_tok_check}"},
+            verify=False,
+            timeout=5,
         )
-        cdp.eval("closeDeleteAlert()", await_promise=False)
+        assert r_del_409.status_code == 409, f"Raw DELETE /sinh-vien/22110001 phải trả 409, nhận {r_del_409.status_code}"
 
         # 5. Tạo Đăng ký thi (E2E_KT_1 + E2E_MON_1 + E2E_SV_1), sửa tên môn & tên SV -> bảng Đăng ký thi tự cập nhật
         cdp.eval("switchCrudEntity('dang_ky_thi'); openRegistrationModal();", await_promise=False)

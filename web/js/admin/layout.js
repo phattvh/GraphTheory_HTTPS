@@ -60,18 +60,6 @@ const ADMIN_PAGES = {
   },
 };
 
-function switchAdminTab(tabId) {
-  const map = {
-    "tab-crud": "/index.html",
-    "tab-graph": "/graph.html",
-    "tab-calendar": "/calendar.html",
-    "tab-stats": "/stats.html",
-  };
-  if (map[tabId]) {
-    window.location.href = map[tabId];
-  }
-}
-
 function openRightDrawer() {
   const sidebar = document.getElementById("admin-sidebar");
   const backdrop = document.getElementById("right-drawer-backdrop");
