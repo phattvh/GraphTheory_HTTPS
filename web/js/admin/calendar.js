@@ -95,6 +95,7 @@ let calendarExamsCache = [];
 let activeCalendarExamId = null;
 let layoutSyncTimerId = null;
 let isCalendarLoading = false;
+let isCalendarExporting = false;
 let calendarErrorMessage = "";
 
 function formatClockRangeVi(startClock = "", endClock = "") {
@@ -291,6 +292,7 @@ function setCalendarEvents(eventsList = [], emptyMessage = "") {
   if (emptyMessage) {
     updateCalendarEmptyNotice(filtered, emptyMessage);
   }
+  updateCalendarExportButtons();
   return filtered;
 }
 
@@ -948,6 +950,7 @@ function setCalendarLoadingState(loading, label = "Đang tải lịch thi toàn 
   if (examSelect) {
     examSelect.disabled = isCalendarLoading;
   }
+  updateCalendarExportButtons();
 }
 
 /**
@@ -1315,6 +1318,7 @@ async function loadCalendarScheduleFromApi(preferredExamId = null, options = {})
     }
 
     if (!Array.isArray(exams) || exams.length === 0) {
+      activeCalendarExamId = null;
       syncCalendarExamSelect([], null);
       setCalendarEvents([], "Chưa có kỳ thi nào trong cơ sở dữ liệu.");
       return [];
@@ -1360,6 +1364,116 @@ async function loadCalendarScheduleFromApi(preferredExamId = null, options = {})
   }
 }
 
+function updateCalendarExportButtons() {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const canExport =
+    Boolean(activeCalendarExamId) &&
+    loadedCalendarEvents.length > 0 &&
+    !isCalendarLoading &&
+    !isCalendarExporting;
+  ["btn-export-calendar-xlsx", "btn-export-calendar-csv"].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.disabled = !canExport;
+    }
+  });
+}
+
+function extractCalendarDownloadFilename(contentDisposition, fallbackName) {
+  const disp = String(contentDisposition || "");
+  const quotedMatch = disp.match(/filename="([^"]+)"/i);
+  const rawName = quotedMatch
+    ? quotedMatch[1]
+    : (disp.match(/filename=([^;\s]+)/i) || [])[1] || "";
+  const cleaned = String(rawName || "")
+    .replace(/^["']|["']$/g, "")
+    .replace(/[\\/]/g, "")
+    .trim();
+  return cleaned || fallbackName;
+}
+
+function triggerCalendarBlobDownload(blob, filename) {
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = filename;
+  if (document.body && typeof document.body.appendChild === "function") {
+    document.body.appendChild(link);
+  }
+  if (typeof link.click === "function") {
+    link.click();
+  }
+  if (typeof link.remove === "function") {
+    link.remove();
+  }
+  if (typeof setTimeout === "function") {
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+  } else if (typeof URL.revokeObjectURL === "function") {
+    URL.revokeObjectURL(blobUrl);
+  }
+}
+
+/**
+ * Xuất lịch thi toàn trường định dạng Excel (.xlsx, Times New Roman) hoặc CSV (.csv, UTF-8 BOM) (UC12).
+ * @param {"xlsx" | "csv"} format
+ */
+async function handleExportAdminCalendarSchedule(format = "xlsx") {
+  if (!activeCalendarExamId || loadedCalendarEvents.length === 0 || isCalendarLoading || isCalendarExporting) {
+    return false;
+  }
+
+  const normalizedFormat = String(format || "xlsx").trim().toLowerCase() === "csv" ? "csv" : "xlsx";
+
+  if (typeof apiFetch !== "function" || !hasAdminSessionForCalendar()) {
+    setCalendarErrorState("Cần đăng nhập tài khoản quản trị viên để xuất lịch thi.");
+    return false;
+  }
+
+  const params = new URLSearchParams({ format: normalizedFormat });
+  const searchInput =
+    typeof document !== "undefined" && typeof document.getElementById === "function"
+      ? document.getElementById("calendar-search-input")
+      : null;
+  const searchQuery = searchInput ? String(searchInput.value || "").trim() : "";
+  if (searchQuery) {
+    params.set("q", searchQuery);
+  }
+
+  const endpoint = `/exams/${encodeURIComponent(activeCalendarExamId)}/export/lich_thi?${params.toString()}`;
+
+  isCalendarExporting = true;
+  updateCalendarExportButtons();
+  setCalendarErrorState("");
+
+  try {
+    const resp = await apiFetch(endpoint, {
+      method: "GET",
+      parseJson: false,
+      headers: { Accept: "*/*" },
+    });
+    const disposition =
+      resp && resp.headers && typeof resp.headers.get === "function"
+        ? resp.headers.get("Content-Disposition")
+        : "";
+    const filename = extractCalendarDownloadFilename(
+      disposition,
+      `lich_thi_${activeCalendarExamId}_all.${normalizedFormat}`
+    );
+    const blob = await resp.blob();
+    triggerCalendarBlobDownload(blob, filename);
+    return true;
+  } catch (err) {
+    const errMsg =
+      (err && err.message) ||
+      `Không thể xuất lịch thi định dạng ${normalizedFormat.toUpperCase()} từ máy chủ.`;
+    setCalendarErrorState(errMsg);
+    return false;
+  } finally {
+    isCalendarExporting = false;
+    updateCalendarExportButtons();
+  }
+}
+
 /**
  * Khởi tạo FullCalendar trên phần tử #admin-fullcalendar.
  */
@@ -1368,6 +1482,7 @@ function initExamFullCalendar() {
   if (!calendarEl) return null;
 
   updateCalendarViewButtons(currentCalendarView);
+  updateCalendarExportButtons();
 
   const modalEl = document.getElementById("calendar-event-modal");
   if (modalEl && typeof modalEl.addEventListener === "function") {
@@ -1387,6 +1502,7 @@ function initExamFullCalendar() {
   adminCalendarInstance.render();
   updateCalendarViewButtons(currentCalendarView);
   updateCalendarEmptyNotice(activeFilteredEvents);
+  updateCalendarExportButtons();
   scheduleCalendarLayoutSync(activeFilteredEvents);
   loadCalendarScheduleFromApi();
   return adminCalendarInstance;

@@ -2897,13 +2897,143 @@ function sanitizeCsvCell(value) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-function exportSelectedEntityData() {
+let isCrudExporting = false;
+
+const EXPORTABLE_CRUD_ENTITIES = new Set([
+  "ky_thi",
+  "mon_hoc",
+  "sinh_vien",
+  "phong_thi",
+  "dang_ky_thi",
+]);
+
+function extractCrudDownloadFilename(contentDisposition, fallbackName) {
+  const disp = String(contentDisposition || "");
+  const quotedMatch = disp.match(/filename="([^"]+)"/i);
+  const rawName = quotedMatch
+    ? quotedMatch[1]
+    : (disp.match(/filename=([^;\s]+)/i) || [])[1] || "";
+  const cleaned = String(rawName || "")
+    .replace(/^["']|["']$/g, "")
+    .replace(/[\\/]/g, "")
+    .trim();
+  return cleaned || fallbackName;
+}
+
+function triggerCrudBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  if (document.body && typeof document.body.appendChild === "function") {
+    document.body.appendChild(link);
+  }
+  if (typeof link.click === "function") {
+    link.click();
+  }
+  if (typeof link.remove === "function") {
+    link.remove();
+  }
+  if (typeof setTimeout === "function") {
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } else if (typeof URL.revokeObjectURL === "function") {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function setCrudExportButtonsDisabled(disabled, activeFormat = "") {
+  const xlsxBtn = document.getElementById("btn-export-excel");
+  const csvBtn = document.getElementById("btn-export-csv");
+  [
+    [xlsxBtn, "xlsx"],
+    [csvBtn, "csv"],
+  ].forEach(([btn, fmt]) => {
+    if (!btn) return;
+    btn.disabled = Boolean(disabled);
+    if (disabled && activeFormat === fmt && typeof btn.setAttribute === "function") {
+      btn.setAttribute("aria-busy", "true");
+    } else if (!disabled && typeof btn.removeAttribute === "function") {
+      btn.removeAttribute("aria-busy");
+    }
+  });
+}
+
+async function exportSelectedEntityData(format = "xlsx") {
   const selectEl = document.getElementById("import-entity-select");
   const statusEl = document.getElementById("import-form-status");
   const errEl = document.getElementById("import-form-error");
   if (errEl) errEl.textContent = "";
 
   const entity = (selectEl && selectEl.value) || activeCrudEntity || "mon_hoc";
+  const normalizedFormat = String(format || "xlsx").trim().toLowerCase() === "csv" ? "csv" : "xlsx";
+
+  if (!EXPORTABLE_CRUD_ENTITIES.has(entity)) {
+    if (errEl) {
+      errEl.textContent = "Danh mục dữ liệu không hợp lệ để xuất tệp.";
+    }
+    if (statusEl && statusEl.classList) {
+      statusEl.classList.add("hidden");
+    }
+    return false;
+  }
+
+  if (isCrudApiEnabled() && hasAdminSessionForCrud()) {
+    if (isCrudExporting) return false;
+    isCrudExporting = true;
+    setCrudExportButtonsDisabled(true, normalizedFormat);
+    try {
+      const endpoint = `/export/${encodeURIComponent(entity)}?format=${encodeURIComponent(normalizedFormat)}`;
+      const resp = await apiFetch(endpoint, {
+        method: "GET",
+        parseJson: false,
+        headers: { Accept: "*/*" },
+      });
+      const disposition =
+        resp && resp.headers && typeof resp.headers.get === "function"
+          ? resp.headers.get("Content-Disposition")
+          : "";
+      const filename = extractCrudDownloadFilename(
+        disposition,
+        `${entity}_backup.${normalizedFormat}`
+      );
+      const blob = await resp.blob();
+      triggerCrudBlobDownload(blob, filename);
+
+      if (statusEl) {
+        const formatLabel = normalizedFormat === "xlsx" ? "Excel (.xlsx)" : "CSV (.csv)";
+        statusEl.textContent = `Đã xuất tệp ${filename} định dạng ${formatLabel}.`;
+        if (statusEl.classList) {
+          statusEl.classList.remove("hidden");
+        }
+      }
+      return true;
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = extractCrudErrorMessage(
+          err,
+          `Không thể xuất tệp ${normalizedFormat.toUpperCase()} từ máy chủ.`
+        );
+      }
+      if (statusEl && statusEl.classList) {
+        statusEl.classList.add("hidden");
+      }
+      return false;
+    } finally {
+      isCrudExporting = false;
+      setCrudExportButtonsDisabled(false);
+    }
+  }
+
+  if (normalizedFormat === "xlsx") {
+    if (errEl) {
+      errEl.textContent = "Cần đăng nhập quản trị viên và kết nối máy chủ để xuất tệp Excel (.xlsx).";
+    }
+    if (statusEl && statusEl.classList) {
+      statusEl.classList.add("hidden");
+    }
+    return false;
+  }
+
   let headers = [];
   let rows = [];
 
@@ -2938,29 +3068,19 @@ function exportSelectedEntityData() {
       const item = enrichRegistrationRecord(r);
       return [item.ma_ky_thi, item.ma_mon, item.ten_mon, item.mssv, item.ho_ten, item.lop_sinh_hoat];
     });
-  } else {
-    if (statusEl) {
-      statusEl.textContent = "Đã sẵn sàng xuất file Excel khi đồng bộ dữ liệu từ máy chủ.";
-      statusEl.classList.remove("hidden");
-    }
-    return;
   }
 
   const csvLines = [headers, ...rows].map((row) => row.map(sanitizeCsvCell).join(",")).join("\r\n");
   const blob = new Blob(["\uFEFF" + csvLines], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${entity}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  triggerCrudBlobDownload(blob, `${entity}.csv`);
 
   if (statusEl) {
     statusEl.textContent = `Đã xuất tệp ${entity}.csv (${rows.length} bản ghi).`;
-    statusEl.classList.remove("hidden");
+    if (statusEl.classList) {
+      statusEl.classList.remove("hidden");
+    }
   }
+  return true;
 }
 
 document.addEventListener("keydown", (event) => {
