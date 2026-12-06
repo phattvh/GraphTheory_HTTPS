@@ -1,6 +1,7 @@
 """Auth router: POST /api/v1/auth/login và GET /api/v1/auth/me (UC01)."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
@@ -22,17 +23,25 @@ from backend.schemas.auth import (
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth (UC01)"])
 
-INVALID_CREDENTIALS_MSG = "Tên đăng nhập hoặc mật khẩu không chính xác."
+INVALID_CREDENTIALS_MSG = "MSSV/Email hoặc mật khẩu không chính xác."
 # Hash bcrypt cost 12 giả lập dùng khi user không tồn tại để cân bằng thời gian phản hồi (chống timing attack)
 _DUMMY_BCRYPT_HASH = "$2b$12$000000000000000000000u6M0f2Q8nP5kS3xZ1vJ4wL7rT9yB2eG."
 
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    """Xác thực tài khoản (bcrypt) và phát hành JWT HS256."""
+    """Xác thực tài khoản bằng MSSV, Email hoặc tên đăng nhập (bcrypt) và phát hành JWT HS256."""
+    identifier = payload.ten_dang_nhap.strip()
+    identifier_lower = identifier.lower()
     user = (
         db.query(NguoiDung)
-        .filter(NguoiDung.ten_dang_nhap == payload.ten_dang_nhap)
+        .filter(
+            or_(
+                NguoiDung.ten_dang_nhap == identifier,
+                func.lower(NguoiDung.mssv) == identifier_lower,
+                func.lower(NguoiDung.email) == identifier_lower,
+            )
+        )
         .first()
     )
     if user is None:

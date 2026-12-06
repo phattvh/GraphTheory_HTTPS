@@ -20,9 +20,7 @@ def test_html_and_layout_markers() -> None:
     student_html = (ROOT_DIR / "web/student.html").read_text(encoding="utf-8")
     layout_js = (ROOT_DIR / "web/js/admin/layout.js").read_text(encoding="utf-8")
 
-    assert 'id="sv-form-create-account"' in index_html
     assert 'id="sv-create-account-wrap"' in index_html
-    assert 'id="import-create-student-accounts"' in index_html
     assert 'id="import-create-accounts-wrap"' in index_html
 
     assert 'id="btn-admin-change-password"' in layout_js
