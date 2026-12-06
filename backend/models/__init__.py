@@ -1,4 +1,5 @@
 from backend.models.models import (
+    AuditLog,
     NguoiDung,
     KyThi,
     MonHoc,
@@ -10,6 +11,7 @@ from backend.models.models import (
 )
 
 __all__ = [
+    "AuditLog",
     "NguoiDung",
     "KyThi",
     "MonHoc",

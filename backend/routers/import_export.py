@@ -113,6 +113,16 @@ async def import_entity_data(
             out["message"] = (
                 f"{out['message']} Đã tự động tạo {created_accounts_count} tài khoản sinh viên (mật khẩu mặc định = MSSV)."
             )
+        from backend.services.audit_service import record_audit_log
+
+        record_audit_log(
+            db,
+            actor=_admin,
+            action="IMPORT_DATA",
+            target_entity=parse_result.entity,
+            summary=f"Import {out['imported_count']} dòng ({parse_result.file_format}) vào {parse_result.entity}.",
+            commit=True,
+        )
         return out
     except ImportValidationError as exc:
         raise HTTPException(

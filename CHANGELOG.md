@@ -7,6 +7,14 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 ## [Chưa phát hành]
 
 ### Thêm & Cải tiến (2026-12-06)
+- **Bảo vệ vòng đời kỳ thi & Nhật ký thao tác Audit Log (Mục 2):**
+  - Bổ sung nút **Hủy công bố** (`cong_bo` → `da_xep_lich`) trên bảng Kỳ thi (`web/js/admin/crud.js`) và Đồ thị xung đột (`web/graph.html`, `web/js/admin/graph.js`).
+  - Khóa chỉnh sửa/xóa kỳ thi, thay đổi đăng ký thi và chạy xếp lịch lại khi kỳ thi đang ở trạng thái `cong_bo` (`409 Conflict`).
+  - Thêm bảng `audit_log`, `GET /api/v1/audit-logs` (`require_admin`, phân trang/tìm kiếm), ghi log tự động cho các thao tác quan trọng và modal **Nhật ký** trên thanh điều hướng Admin (`web/js/admin/layout.js`).
+- **Phân trang & tìm kiếm phía Server (Mục 3):**
+  - Bổ sung header `X-Total-Count` trên cả 5 endpoint danh mục (`ky-thi`, `mon-hoc`, `sinh-vien`, `phong-thi`, `dang-ky-thi`) và thêm các PostgreSQL index cho cột lọc/tìm kiếm trong `db/init/init.sql` + startup migration (`backend/main.py`).
+  - Thay bỏ tải cứng `limit=500` trong `web/js/admin/crud.js` bằng phân trang thật (`skip`, `limit`, tổng số bản ghi, thanh điều hướng trang & tìm kiếm debounce `q` xuống PostgreSQL).
+  - Thêm bộ kiểm thử `tests/lifecycle_audit_pagination_test.py` (nâng tổng lên **51 bộ test**: `24 test-host` + `27 test-backend`).
 - **Quản lý tài khoản & Đổi/Reset mật khẩu (Mục 1):**
   - Thêm tùy chọn `tao_tai_khoan` khi thêm sinh viên (`POST /api/v1/sinh-vien`) hoặc import CSV/Excel (`POST /api/v1/import/sinh_vien?tao_tai_khoan=true`) để tự động tạo tài khoản sinh viên (`username = MSSV`, mật khẩu mặc định = `MSSV`).
   - Thêm `POST /api/v1/auth/change-password` và modal **Đổi mật khẩu** thuần DOM dùng chung cho cả Admin và Sinh viên.

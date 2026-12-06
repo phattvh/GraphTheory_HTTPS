@@ -100,5 +100,15 @@ def change_password(
             detail="Không tìm thấy tài khoản.",
         )
     db_user.mat_khau_hash = get_password_hash(payload.mat_khau_moi)
+    from backend.services.audit_service import record_audit_log
+
+    record_audit_log(
+        db,
+        actor=current_user,
+        action="PASSWORD_CHANGE",
+        target_entity="nguoi_dung",
+        target_id=db_user.id,
+        summary=f"Tài khoản '{db_user.ten_dang_nhap}' đã tự đổi mật khẩu.",
+    )
     db.commit()
     return ChangePasswordResponse(message="Đổi mật khẩu thành công.")

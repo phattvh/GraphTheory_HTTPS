@@ -229,6 +229,7 @@ def _query_registrations(
     q: Optional[str],
     skip: int,
     limit: int,
+    response: Optional[Response] = None,
 ) -> List[DangKyThiDetailOut]:
     """Truy vấn danh sách đăng ký thi bằng một câu JOIN duy nhất (không phát sinh N+1)."""
     query = (
@@ -258,6 +259,8 @@ def _query_registrations(
         MonHoc.ma_mon,
         MonHoc.ten_mon,
     )
+    if response is not None:
+        response.headers["X-Total-Count"] = str(query.count())
     records = (
         query.order_by(MonHoc.ma_mon.asc(), SinhVien.mssv.asc(), DangKyThi.id.asc())
         .offset(skip)
@@ -272,6 +275,7 @@ def _query_registrations(
 # ===========================================================================
 @router.get("/ky-thi", response_model=List[KyThiOut], tags=["Kỳ thi (UC02)"])
 def list_ky_thi(
+    response: Response,
     q: Optional[str] = Query(
         default=None, max_length=100, description="Tìm theo mã hoặc tên kỳ thi"
     ),
@@ -287,11 +291,13 @@ def list_ky_thi(
     query = db.query(KyThi)
     if current_user.vai_tro != "admin":
         if trang_thai is not None and trang_thai != "cong_bo":
+            response.headers["X-Total-Count"] = "0"
             return []
         query = query.filter(KyThi.trang_thai == "cong_bo")
     elif trang_thai is not None:
         query = query.filter(KyThi.trang_thai == trang_thai)
     query = _apply_text_search(query, q, KyThi.ma_ky_thi, KyThi.ten_ky_thi)
+    response.headers["X-Total-Count"] = str(query.count())
     return query.order_by(KyThi.id.desc()).offset(skip).limit(limit).all()
 
 
@@ -375,12 +381,25 @@ def _validate_exam_schedule_dates(
 def update_ky_thi(
     ky_thi_id: PositiveBigIntId,
     payload: KyThiUpdate,
-    _admin: NguoiDung = Depends(require_admin),
+    admin_user: NguoiDung = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Cập nhật thông tin kỳ thi và kiểm tra vòng đời trạng thái / khung ngày (chỉ admin)."""
+    from backend.services.audit_service import record_audit_log
+
     exam = _get_or_404(db, KyThi, ky_thi_id, "Không tìm thấy kỳ thi.")
+    prev_status = exam.trang_thai
     update_data = payload.model_dump(exclude_unset=True)
+
+    # Khóa chỉnh sửa thông tin kỳ thi khi đang ở trạng thái Công bố (chỉ cho phép Hủy công bố về da_xep_lich)
+    if prev_status == "cong_bo":
+        non_status_fields = set(update_data.keys()) - {"trang_thai"}
+        target_status = update_data.get("trang_thai")
+        if non_status_fields or (target_status is not None and target_status != "da_xep_lich"):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Kỳ thi đang ở trạng thái Công bố. Vui lòng Hủy công bố về 'Đã xếp lịch' trước khi chỉnh sửa.",
+            )
 
     # Đối chiếu chéo với ngày hiện có trong DB khi chỉ cập nhật một đầu ngày
     effective_start = update_data.get("ngay_bat_dau", exam.ngay_bat_dau)
@@ -400,6 +419,27 @@ def update_ky_thi(
     for key, value in update_data.items():
         setattr(exam, key, value)
 
+    if "trang_thai" in update_data and update_data["trang_thai"] != prev_status:
+        new_st = update_data["trang_thai"]
+        if new_st == "cong_bo":
+            record_audit_log(
+                db,
+                actor=admin_user,
+                action="EXAM_PUBLISH",
+                target_entity="ky_thi",
+                target_id=exam.id,
+                summary=f"Công bố kỳ thi {exam.ma_ky_thi} ({exam.ten_ky_thi}).",
+            )
+        elif prev_status == "cong_bo" and new_st == "da_xep_lich":
+            record_audit_log(
+                db,
+                actor=admin_user,
+                action="EXAM_UNPUBLISH",
+                target_entity="ky_thi",
+                target_id=exam.id,
+                summary=f"Hủy công bố kỳ thi {exam.ma_ky_thi} ({exam.ten_ky_thi}) về Đã xếp lịch.",
+            )
+
     _commit_or_409(db, "Cập nhật kỳ thi thất bại do xung đột dữ liệu.")
     db.refresh(exam)
     return exam
@@ -409,13 +449,36 @@ def update_ky_thi(
 def update_ky_thi_lifecycle_status(
     ky_thi_id: PositiveBigIntId,
     payload: ExamStatusUpdate,
-    _admin: NguoiDung = Depends(require_admin),
+    admin_user: NguoiDung = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Chuyển trạng thái vòng đời kỳ thi: khoi_tao -> da_xep_lich -> cong_bo (chỉ admin)."""
+    """Chuyển trạng thái vòng đời kỳ thi: khoi_tao -> da_xep_lich <-> cong_bo (chỉ admin)."""
+    from backend.services.audit_service import record_audit_log
+
     exam = _get_or_404(db, KyThi, ky_thi_id, "Không tìm thấy kỳ thi.")
-    _validate_exam_lifecycle_transition(exam.trang_thai, payload.trang_thai)
+    prev_status = exam.trang_thai
+    _validate_exam_lifecycle_transition(prev_status, payload.trang_thai)
     exam.trang_thai = payload.trang_thai
+
+    if payload.trang_thai == "cong_bo" and prev_status != "cong_bo":
+        record_audit_log(
+            db,
+            actor=admin_user,
+            action="EXAM_PUBLISH",
+            target_entity="ky_thi",
+            target_id=exam.id,
+            summary=f"Công bố kỳ thi {exam.ma_ky_thi} ({exam.ten_ky_thi}).",
+        )
+    elif prev_status == "cong_bo" and payload.trang_thai == "da_xep_lich":
+        record_audit_log(
+            db,
+            actor=admin_user,
+            action="EXAM_UNPUBLISH",
+            target_entity="ky_thi",
+            target_id=exam.id,
+            summary=f"Hủy công bố kỳ thi {exam.ma_ky_thi} ({exam.ten_ky_thi}) về Đã xếp lịch.",
+        )
+
     _commit_or_409(db, "Cập nhật trạng thái kỳ thi thất bại.")
     db.refresh(exam)
     return exam
@@ -431,7 +494,13 @@ def delete_ky_thi(
     _admin: NguoiDung = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Xóa kỳ thi (chỉ admin; CASCADE dọn sạch dang_ky_thi, ca_thi, lich_thi)."""
+    """Xóa kỳ thi (chỉ admin; chặn nếu kỳ thi đang Công bố; CASCADE dọn sạch dang_ky_thi, ca_thi, lich_thi)."""
+    exam = _get_or_404(db, KyThi, ky_thi_id, "Không tìm thấy kỳ thi.")
+    if exam.trang_thai == "cong_bo":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Kỳ thi đang ở trạng thái Công bố. Vui lòng Hủy công bố trước khi xóa kỳ thi.",
+        )
     return _delete_record(
         db,
         KyThi,
@@ -467,6 +536,7 @@ def bulk_delete_ky_thi(
 # ===========================================================================
 @router.get("/mon-hoc", response_model=List[MonHocOut], tags=["Môn học (UC04)"])
 def list_mon_hoc(
+    response: Response,
     q: Optional[str] = Query(
         default=None, max_length=100, description="Tìm theo mã môn hoặc tên môn"
     ),
@@ -477,6 +547,7 @@ def list_mon_hoc(
 ):
     """Lấy danh sách môn học (chỉ admin)."""
     query = _apply_text_search(db.query(MonHoc), q, MonHoc.ma_mon, MonHoc.ten_mon)
+    response.headers["X-Total-Count"] = str(query.count())
     return (
         query.order_by(MonHoc.ma_mon.asc(), MonHoc.id.asc())
         .offset(skip)
@@ -581,6 +652,7 @@ def bulk_delete_mon_hoc(
 # ===========================================================================
 @router.get("/sinh-vien", response_model=List[SinhVienOut], tags=["Sinh viên (UC03)"])
 def list_sinh_vien(
+    response: Response,
     q: Optional[str] = Query(
         default=None,
         max_length=100,
@@ -600,6 +672,7 @@ def list_sinh_vien(
         SinhVien.email,
         SinhVien.lop_sinh_hoat,
     )
+    response.headers["X-Total-Count"] = str(query.count())
     return (
         query.order_by(SinhVien.mssv.asc(), SinhVien.id.asc())
         .offset(skip)
@@ -713,6 +786,16 @@ def reset_sinh_vien_password(
         if not user.mssv:
             user.mssv = sv.mssv
 
+    from backend.services.audit_service import record_audit_log
+
+    record_audit_log(
+        db,
+        actor=_admin,
+        action="PASSWORD_RESET",
+        target_entity="sinh_vien",
+        target_id=sv.mssv,
+        summary=f"Admin đặt lại mật khẩu tài khoản sinh viên {sv.mssv} ({sv.ho_ten}) về MSSV.",
+    )
     db.commit()
     msg = (
         f"Đã tạo tài khoản '{user.ten_dang_nhap}' với mật khẩu mặc định là MSSV ({sv.mssv})."
@@ -793,6 +876,7 @@ def bulk_delete_sinh_vien(
 # ===========================================================================
 @router.get("/phong-thi", response_model=List[PhongThiOut], tags=["Phòng thi (UC06)"])
 def list_phong_thi(
+    response: Response,
     q: Optional[str] = Query(
         default=None, max_length=100, description="Tìm theo mã phòng, tên phòng hoặc tòa nhà"
     ),
@@ -811,6 +895,7 @@ def list_phong_thi(
     query = _apply_text_search(
         query, q, PhongThi.ma_phong, PhongThi.ten_phong, PhongThi.toa_nha
     )
+    response.headers["X-Total-Count"] = str(query.count())
     return (
         query.order_by(PhongThi.ma_phong.asc(), PhongThi.id.asc())
         .offset(skip)
@@ -923,6 +1008,7 @@ def bulk_delete_phong_thi(
     tags=["Đăng ký thi (UC05)"],
 )
 def list_dang_ky_thi(
+    response: Response,
     ky_thi_id: Optional[PositiveBigIntQuery] = Query(
         default=None, description="Lọc danh sách đăng ký theo ID kỳ thi"
     ),
@@ -943,7 +1029,9 @@ def list_dang_ky_thi(
     db: Session = Depends(get_db),
 ):
     """Lấy danh sách sinh viên đăng ký dự thi theo kỳ thi / môn học (chỉ admin)."""
-    return _query_registrations(db, ky_thi_id, mon_hoc_id, sinh_vien_id, q, skip, limit)
+    return _query_registrations(
+        db, ky_thi_id, mon_hoc_id, sinh_vien_id, q, skip, limit, response=response
+    )
 
 
 @router.get(
@@ -952,6 +1040,7 @@ def list_dang_ky_thi(
     tags=["Đăng ký thi (UC05)"],
 )
 def list_dang_ky_by_ky_thi(
+    response: Response,
     ky_thi_id: PositiveBigIntId,
     mon_hoc_id: Optional[PositiveBigIntQuery] = Query(
         default=None, description="Lọc theo ID môn học trong kỳ thi"
@@ -971,7 +1060,9 @@ def list_dang_ky_by_ky_thi(
 ):
     """Lấy danh sách đăng ký thi của một kỳ thi cụ thể (chỉ admin)."""
     _get_or_404(db, KyThi, ky_thi_id, "Không tìm thấy kỳ thi.")
-    return _query_registrations(db, ky_thi_id, mon_hoc_id, sinh_vien_id, q, skip, limit)
+    return _query_registrations(
+        db, ky_thi_id, mon_hoc_id, sinh_vien_id, q, skip, limit, response=response
+    )
 
 
 @router.get(
@@ -1017,8 +1108,13 @@ def create_dang_ky_thi(
     _admin: NguoiDung = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Thêm sinh viên đăng ký môn thi trong kỳ thi (chỉ admin; chống đăng ký trùng)."""
+    """Thêm sinh viên đăng ký môn thi trong kỳ thi (chỉ admin; chống đăng ký trùng; chặn nếu kỳ thi đã công bố)."""
     exam = _get_or_404(db, KyThi, payload.ky_thi_id, "Không tìm thấy kỳ thi.")
+    if exam.trang_thai == "cong_bo":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Kỳ thi đang ở trạng thái Công bố. Vui lòng Hủy công bố trước khi thay đổi đăng ký thi.",
+        )
     student = _get_or_404(
         db, SinhVien, payload.sinh_vien_id, "Không tìm thấy sinh viên."
     )
@@ -1057,7 +1153,14 @@ def delete_dang_ky_thi(
     _admin: NguoiDung = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Xóa sinh viên khỏi danh sách đăng ký môn thi (chỉ admin)."""
+    """Xóa sinh viên khỏi danh sách đăng ký môn thi (chỉ admin; chặn nếu kỳ thi đã công bố)."""
+    reg = _get_or_404(db, DangKyThi, dang_ky_id, "Không tìm thấy bản ghi đăng ký thi.")
+    exam = db.query(KyThi).filter(KyThi.id == reg.ky_thi_id).first()
+    if exam is not None and exam.trang_thai == "cong_bo":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Kỳ thi đang ở trạng thái Công bố. Vui lòng Hủy công bố trước khi xóa đăng ký thi.",
+        )
     return _delete_record(
         db,
         DangKyThi,
