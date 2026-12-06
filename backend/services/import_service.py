@@ -1155,22 +1155,18 @@ def export_entity_bytes(
         content_bytes = ("\ufeff" + text_buf.getvalue()).encode("utf-8")
         return content_bytes, "text/csv; charset=utf-8", f"{spec.entity}_backup.csv"
 
-    workbook = openpyxl.Workbook()
-    try:
-        sheet = workbook.active
-        sheet.title = spec.label[:31]
-        sheet.append(headers)
-        for row in rows:
-            sheet.append(row)
-        out_buf = io.BytesIO()
-        workbook.save(out_buf)
-        return (
-            out_buf.getvalue(),
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            f"{spec.entity}_backup.xlsx",
-        )
-    finally:
-        workbook.close()
+    from backend.services.excel_style import build_styled_xlsx_bytes
+
+    xlsx_bytes = build_styled_xlsx_bytes(
+        headers,
+        rows,
+        sheet_title=spec.label[:31],
+    )
+    return (
+        xlsx_bytes,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        f"{spec.entity}_backup.xlsx",
+    )
 
 
 __all__ = [

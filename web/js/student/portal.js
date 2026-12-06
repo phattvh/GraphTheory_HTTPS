@@ -827,15 +827,53 @@ function retryLoadStudentSchedule() {
 }
 
 /**
- * Hỗ trợ xuất lịch thi cá nhân CSV (UC12 — sẽ kết nối đầy đủ khi backend mở GET /exams/{id}/export/lich_thi).
+ * Xuất lịch thi cá nhân định dạng Excel (.xlsx, font Times New Roman, căn lề & kẻ bảng rõ ràng) (UC12).
  */
-function handleExportStudentSchedule() {
+async function handleExportStudentSchedule() {
   if (!studentActiveExamId || studentScheduleEvents.length === 0) return false;
-  const exportUrl = `/api/v1/exams/${encodeURIComponent(studentActiveExamId)}/export/lich_thi`;
-  if (typeof window !== "undefined" && typeof window.open === "function") {
-    window.open(exportUrl, "_blank", "noopener");
+  const exportUrl = `/api/v1/exams/${encodeURIComponent(studentActiveExamId)}/export/lich_thi?format=xlsx`;
+
+  if (typeof fetch !== "function" || typeof document === "undefined") {
+    if (typeof window !== "undefined" && typeof window.open === "function") {
+      window.open(exportUrl, "_blank", "noopener");
+    }
+    return true;
   }
-  return true;
+
+  try {
+    const token = typeof getAccessToken === "function" ? getAccessToken() : "";
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const res = await fetch(exportUrl, { method: "GET", headers });
+    if (!res.ok) {
+      let detail = "Không thể tải tệp lịch thi Excel.";
+      try {
+        const errJson = await res.json();
+        if (errJson && errJson.detail) detail = String(errJson.detail);
+      } catch (_ignore) {
+        // ignore JSON parse error on non-JSON response
+      }
+      setStudentPortalError(detail);
+      return false;
+    }
+
+    const blob = await res.blob();
+    const disp = res.headers.get("Content-Disposition") || "";
+    const nameMatch = disp.match(/filename="([^"]+)"/);
+    const filename = nameMatch ? nameMatch[1] : `lich_thi_${studentActiveExamId}.xlsx`;
+
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    return true;
+  } catch (_err) {
+    setStudentPortalError("Không thể kết nối máy chủ để tải tệp lịch thi Excel.");
+    return false;
+  }
 }
 
 function getStudentCalendarViewConfig(initialView = "timeGridWeek") {

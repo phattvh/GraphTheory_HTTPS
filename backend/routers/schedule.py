@@ -366,10 +366,16 @@ def export_exam_schedule_csv(
     stt_ca: Optional[int] = Query(default=None, ge=1, le=1000),
     ngay_thi: Optional[date] = Query(default=None),
     q: Optional[str] = Query(default=None, max_length=100),
+    file_format: str = Query(
+        default="csv",
+        alias="format",
+        pattern="^(csv|xlsx)$",
+        description="Định dạng xuất: 'csv' (UTF-8 BOM) hoặc 'xlsx' (Excel Times New Roman).",
+    ),
     db: Session = Depends(get_db),
     current_user: NguoiDung = Depends(get_current_user),
 ):
-    """Xuất file CSV lịch thi hỗ trợ UTF-8 BOM (UC12 - TV3 Ngày 13).
+    """Xuất lịch thi định dạng CSV (UTF-8 BOM) hoặc Excel (.xlsx, Times New Roman) (UC12).
 
     - `sinh_vien`: bắt buộc `ky_thi.trang_thai == 'cong_bo'`, lấy `mssv` trực tiếp từ JWT
       (chống IDOR) và chỉ xuất các môn sinh viên đó đã đăng ký.
@@ -452,25 +458,22 @@ def export_exam_schedule_csv(
         LichThi.id.asc(),
     ).all()
 
-    buf = io.StringIO(newline="")
-    writer = csv.writer(buf, lineterminator="\r\n")
-    writer.writerow(
-        [
-            "STT",
-            "Mã kỳ thi",
-            "Mã môn",
-            "Tên môn",
-            "Ca thi",
-            "Ngày thi",
-            "Giờ bắt đầu",
-            "Giờ kết thúc",
-            "Mã phòng",
-            "Tên phòng",
-            "Tòa nhà",
-            "Sĩ số phòng",
-            "Ghi chú",
-        ]
-    )
+    headers = [
+        "STT",
+        "Mã kỳ thi",
+        "Mã môn",
+        "Tên môn",
+        "Ca thi",
+        "Ngày thi",
+        "Giờ bắt đầu",
+        "Giờ kết thúc",
+        "Mã phòng",
+        "Tên phòng",
+        "Tòa nhà",
+        "Sĩ số phòng",
+        "Ghi chú",
+    ]
+    sanitized_rows = []
     for idx, (lich, ca, mon, phong) in enumerate(rows, start=1):
         raw_row = [
             idx,
@@ -487,11 +490,45 @@ def export_exam_schedule_csv(
             lich.so_luong_sv,
             lich.ghi_chu or "",
         ]
-        writer.writerow(sanitize_export_row(raw_row))
+        sanitized_rows.append(sanitize_export_row(raw_row))
 
-    csv_bytes = buf.getvalue().encode("utf-8-sig")
     safe_exam = _safe_csv_filename_part(exam.ma_ky_thi, fallback=f"exam_{exam.id}")
     safe_scope = _safe_csv_filename_part(student_mssv, fallback="sv") if is_student else "all"
+
+    if file_format == "xlsx":
+        from backend.services.excel_style import build_styled_xlsx_bytes
+
+        doc_title = "LỊCH THI CÁ NHÂN" if is_student else "LỊCH THI TOÀN TRƯỜNG"
+        subtitle_parts = [f"Kỳ thi: {exam.ten_ky_thi} ({exam.ma_ky_thi})"]
+        if is_student:
+            ho_ten = (current_user.ho_ten or "").strip()
+            sv_label = f"{ho_ten} | MSSV: {student_mssv}" if ho_ten else f"MSSV: {student_mssv}"
+            subtitle_parts.append(f"Sinh viên: {sv_label}")
+
+        xlsx_bytes = build_styled_xlsx_bytes(
+            headers,
+            sanitized_rows,
+            sheet_title="Lịch thi",
+            title=doc_title,
+            subtitle=" — ".join(subtitle_parts),
+        )
+        filename = f"lich_thi_{safe_exam}_{safe_scope}.xlsx"
+        return Response(
+            content=xlsx_bytes,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    buf = io.StringIO(newline="")
+    writer = csv.writer(buf, lineterminator="\r\n")
+    writer.writerow(headers)
+    writer.writerows(sanitized_rows)
+
+    csv_bytes = buf.getvalue().encode("utf-8-sig")
     filename = f"lich_thi_{safe_exam}_{safe_scope}.csv"
 
     return Response(

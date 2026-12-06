@@ -310,7 +310,37 @@ def test_export_schedule_csv_sqlite():
             code_i3, _, raw_i3 = _request_raw(base_url, "/api/v1/exams/2/export/lich_thi", token=forged_tok)
             assert code_i3 == 200 and [r[2] for r in _parse_utf8_bom_csv(raw_i3)[1:]] == ["INT101", "INT102"]
 
-        print("[PASS] Test 1-5 (SQLite): GET /api/v1/exams/{id}/export/lich_thi (UTF-8 BOM, RBAC, cong_bo, chống IDOR & Formula Injection) đạt 100%.")
+            # 5. Xuất Excel (.xlsx) chuẩn định dạng Times New Roman, căn lề, kẻ khung & độ rộng cột
+            import openpyxl
+
+            code_x, headers_x, raw_x = _request_raw(
+                base_url,
+                "/api/v1/exams/2/export/lich_thi",
+                token=sv_a_tok,
+                params={"format": "xlsx"},
+            )
+            assert code_x == 200
+            assert "spreadsheetml.sheet" in headers_x.get("content-type", "")
+            assert 'filename="lich_thi_KT_PUB12_SV001.xlsx"' in headers_x.get("content-disposition", "")
+            wb = openpyxl.load_workbook(io.BytesIO(raw_x))
+            try:
+                ws = wb.active
+                assert ws["A1"].value == "LỊCH THI CÁ NHÂN"
+                assert ws["A1"].font.name == "Times New Roman" and ws["A1"].font.bold is True
+                assert ws["A2"].font.name == "Times New Roman" and ws["A2"].font.italic is True
+                assert ws["A4"].value == "STT"
+                assert ws["A4"].font.name == "Times New Roman" and ws["A4"].font.bold is True
+                assert ws["A4"].alignment.horizontal == "center"
+                assert ws["A5"].font.name == "Times New Roman"
+                assert ws["A5"].alignment.horizontal == "center"
+                assert ws["D5"].alignment.horizontal == "left"
+                assert ws["L5"].alignment.horizontal == "right"
+                assert ws["A5"].border.left.style == "thin"
+                assert ws.column_dimensions["D"].width >= 10
+            finally:
+                wb.close()
+
+        print("[PASS] Test 1-5 (SQLite): GET /api/v1/exams/{id}/export/lich_thi (CSV UTF-8 BOM & XLSX Times New Roman, RBAC, cong_bo, chống IDOR & Formula Injection) đạt 100%.")
     finally:
         app.dependency_overrides.clear()
 
