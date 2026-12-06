@@ -61,6 +61,7 @@ test-host:
 	$(PYTHON) tests/account_lifecycle_ui_test.py
 	$(PYTHON) tests/lifecycle_audit_pagination_test.py
 	$(PYTHON) tests/stats_ui_test.py
+	$(PYTHON) tests/performance_optimization_test.py
 	$(PYTHON) tests/day8_frontend_e2e_test.py
 	$(PYTHON) tests/docs_test.py
 

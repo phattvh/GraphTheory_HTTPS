@@ -34,7 +34,7 @@ def test_stats_html_chartjs_cdn_and_canvases():
     js = STATS_JS.read_text(encoding="utf-8")
 
     for required_marker in [
-        "https://cdn.tailwindcss.com",
+        "/css/tailwind.min.css",
         "chart.js@4.4.7/dist/chart.umd.min.js",
         'data-admin-page="stats"',
         'id="tab-stats"',
