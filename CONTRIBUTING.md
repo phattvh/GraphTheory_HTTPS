@@ -80,10 +80,10 @@ Tiêu chuẩn chất lượng được kiểm chứng bằng tự động hóa, 
 make test
 ```
 
-Lệnh `make test` chạy toàn bộ **48 bộ kiểm thử** chia thành 2 nhóm trong [Makefile](Makefile):
+Lệnh `make test` chạy toàn bộ **50 bộ kiểm thử** chia thành 2 nhóm trong [Makefile](Makefile):
 
-- **`make test-host` (21 bộ):** Kiểm thử Docker/Caddy HTTPS & security headers, API xác thực, CRUD/Bulk-Delete & vòng đời kỳ thi, giao diện & runtime JS (`layout`, `login`, `api_client`, `student_room_ui`, `bulk_delete_ui`, `import_ui`, `graph_ui`, `graph_api_ui`, `graph_node_modal_ui`, `graph_layout_legend_ui`, `publish_exam_ui`, `schedule_ui`, `calendar_ui`, `student_portal`, `stats_ui`, E2E) và kiểm thử tính toàn vẹn tài liệu (`tests/docs_test.py`).
-- **`make test-backend` (27 bộ):** Chạy trong container `fastapi` để kiểm thử lược đồ 8 bảng PostgreSQL, CASCADE QA (`ky_thi_cascade_qa`), ORM/schemas, `import_service`/`import_api` (Import ACID & Export backup), `seed.py`, thuật toán đồ thị & phân phòng (`graph_builder`, `dsatur`, `welsh_powell`, `room_allocator`, `overflow_allocator`, `verifier`, `graph_sql`, `graph_analytics`, `scheduler_pipeline`, `shift_time_mapping`, `schedule_persistence`, `schedule_compare_api`, `scheduling_edge_cases`), API lịch thi/UC11/UC12 CSV/đồ thị/thống kê (`schedule_api`, `student_schedule_api`, `export_schedule_csv`, `exam_graph_api`, `exam_stats_api`), RBAC và bảo mật mật khẩu/JWT (`-W error`).
+- **`make test-host` (23 bộ):** Kiểm thử Docker/Caddy HTTPS & security headers, API xác thực, CRUD/Bulk-Delete & vòng đời kỳ thi, giao diện & runtime JS (`layout`, `login`, `api_client`, `student_room_ui`, `bulk_delete_ui`, `import_ui`, `graph_ui`, `graph_api_ui`, `graph_node_modal_ui`, `graph_layout_legend_ui`, `publish_exam_ui`, `schedule_ui`, `calendar_ui`, `student_portal`, `print_schedule_ui`, `account_lifecycle_ui`, `stats_ui`, E2E) và kiểm thử tính toàn vẹn tài liệu (`tests/docs_test.py`).
+- **`make test-backend` (27 bộ):** Chạy trong container `fastapi` để kiểm thử lược đồ 8 bảng PostgreSQL, CASCADE QA (`ky_thi_cascade_qa`), ORM/schemas, `import_service`/`import_api` (Import ACID & Export backup), `seed.py`, thuật toán đồ thị & phân phòng (`graph_builder`, `dsatur`, `welsh_powell`, `room_allocator`, `overflow_allocator`, `verifier`, `graph_sql`, `graph_analytics`, `scheduler_pipeline`, `shift_time_mapping`, `schedule_persistence`, `schedule_compare_api`, `scheduling_edge_cases`), API lịch thi/UC11/UC12 CSV/XLSX/đồ thị/thống kê (`schedule_api`, `student_schedule_api`, `export_schedule_csv`, `exam_graph_api`, `exam_stats_api`), RBAC và bảo mật mật khẩu/JWT (`-W error`).
 
 **Yêu cầu khi thêm hoặc sửa mã:**
 
