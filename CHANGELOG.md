@@ -6,6 +6,20 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ## [Chưa phát hành]
 
+### Thêm & Cải tiến (2026-12-06)
+- **Quản lý tài khoản & Đổi/Reset mật khẩu (Mục 1):**
+  - Thêm tùy chọn `tao_tai_khoan` khi thêm sinh viên (`POST /api/v1/sinh-vien`) hoặc import CSV/Excel (`POST /api/v1/import/sinh_vien?tao_tai_khoan=true`) để tự động tạo tài khoản sinh viên (`username = MSSV`, mật khẩu mặc định = `MSSV`).
+  - Thêm `POST /api/v1/auth/change-password` và modal **Đổi mật khẩu** thuần DOM dùng chung cho cả Admin và Sinh viên.
+  - Thêm `POST /api/v1/sinh-vien/{id}/reset-password` và nút **Reset MK** trên bảng Sinh viên phía Admin.
+  - Thêm bộ kiểm thử `tests/account_lifecycle_ui_test.py` (nâng tổng lên **50 bộ test**: `23 test-host` + `27 test-backend`).
+- **Xuất Excel (`.xlsx`) chuẩn Times New Roman, Mẫu Excel & Bản in PDF A4:**
+  - Thêm `backend/services/excel_style.py` định dạng font **Times New Roman**, căn lề theo ngữ nghĩa cột, kẻ khung, zebra rows và auto-fit cột cho cả xuất sao lưu danh mục, tải tệp mẫu (`?template=true`) và xuất lịch thi (`?format=xlsx`).
+  - Bổ sung chọn xuất cả **Excel (`.xlsx`)** & **CSV (`.csv`)** trên Admin Danh mục (`web/index.html`) và Admin Lịch thi toàn trường (`web/calendar.html`), nối upload `FormData` thật cho cả `.csv` và `.xlsx`, nới rộng modal Import/Export cân đối 1 hàng.
+  - Bổ sung bản in PDF chuyên dụng chuẩn A4 **Times New Roman** (`#calendar-print-sheet` A4 ngang & `#student-print-sheet` A4 dọc Phiếu dự thi cá nhân), kết hợp handler in của TV4 (`tests/print_schedule_ui_test.py`).
+- **Khung giờ ca thi chuẩn của Trường & Đồ thị xung đột:**
+  - Cập nhật khung giờ ca thi chuẩn (`Ca 1: 6h30–9h00`, `Ca 2: 9h10–11h40`, `Ca 3: 12h30–15h00`, `Ca 4: 15h10–17h40`) và tự động bỏ qua Chủ nhật khi xếp lịch.
+  - Cải thiện đồ thị Cytoscape.js: hiển thị trọng số cạnh thẳng đứng vuông góc và tăng giãn cách bố cục.
+
 ---
 
 ## [1.0.0] - 2026-12-04
