@@ -828,7 +828,7 @@ function renderStudentTable() {
     btnReset.setAttribute("data-reset-password", String(sv.mssv || ""));
     btnReset.className =
       "px-2.5 py-1 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-xs transition cursor-pointer";
-    btnReset.textContent = "Reset MK";
+    btnReset.textContent = "Đổi mật khẩu";
     btnReset.onclick = () => resetStudentPassword(sv);
     btnGroup.append(btnReset);
     tr.append(tdSelect, tdMssv, tdName, tdEmail, tdClass, tdAct);
@@ -865,10 +865,8 @@ function resetStudentForm() {
   const mssvInput = document.getElementById("sv-form-mssv");
   const errEl = document.getElementById("student-form-error");
   const createAccWrap = document.getElementById("sv-create-account-wrap");
-  const createAccInput = document.getElementById("sv-form-create-account");
   if (form) form.reset();
   if (createAccWrap && createAccWrap.classList) createAccWrap.classList.remove("hidden");
-  if (createAccInput) createAccInput.checked = true;
   setInputLockedState(mssvInput, false);
   if (errEl) errEl.textContent = "";
 }
@@ -893,7 +891,6 @@ async function saveStudentForm(event) {
   const nameInput = document.getElementById("sv-form-hoten");
   const emailInput = document.getElementById("sv-form-email");
   const classInput = document.getElementById("sv-form-lop");
-  const createAccInput = document.getElementById("sv-form-create-account");
   const errEl = document.getElementById("student-form-error");
   const submitBtn = document.getElementById("student-modal-submit");
   if (errEl) errEl.textContent = "";
@@ -902,7 +899,7 @@ async function saveStudentForm(event) {
   const ho_ten = nameInput.value.trim();
   const email = emailInput.value.trim();
   const lop_sinh_hoat = classInput.value.trim().toUpperCase();
-  const tao_tai_khoan = Boolean(createAccInput && createAccInput.checked);
+  const tao_tai_khoan = true;
   if (!mssv || !ho_ten) {
     if (errEl) errEl.textContent = "Vui lòng nhập đầy đủ MSSV và họ tên sinh viên.";
     return;
@@ -2937,11 +2934,7 @@ async function submitImportForm(event) {
     try {
       const formData = new FormData();
       formData.append("file", selectedImportFile);
-      const createAccEl = document.getElementById("import-create-student-accounts");
-      const querySuffix =
-        entity === "sinh_vien" && createAccEl && createAccEl.checked
-          ? "?tao_tai_khoan=true"
-          : "";
+      const querySuffix = entity === "sinh_vien" ? "?tao_tai_khoan=true" : "";
       const res = await apiFetch(`/import/${encodeURIComponent(entity)}${querySuffix}`, {
         method: "POST",
         body: formData,

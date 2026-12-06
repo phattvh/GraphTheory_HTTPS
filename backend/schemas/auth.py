@@ -11,8 +11,8 @@ class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ten_dang_nhap: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
-    ] = Field(..., examples=["admin"])
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ] = Field(..., examples=["22110001"])
     mat_khau: str = Field(..., min_length=1, max_length=128, examples=["admin123"])
 
 
