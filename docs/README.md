@@ -18,7 +18,7 @@ Thư mục `docs/` lưu trữ toàn bộ tài liệu cài đặt, hướng dẫn
 ## Kiến trúc, CSDL & Bảo mật
 
 - [03. Kiến trúc & Thuật toán đồ thị (DSatur, Welsh–Powell, FFD)](03.%20Architecture%20and%20algorithms.md)
-- [04. Thiết kế Cơ sở dữ liệu PostgreSQL (3NF — 8 bảng)](04.%20Database%20design.md)
+- [04. Thiết kế Cơ sở dữ liệu PostgreSQL (3NF — 9 bảng)](04.%20Database%20design.md)
 - [06. Bảo mật & Phân quyền RBAC / Chống IDOR](06.%20Security%20and%20authorization.md)
 - [07. Ngăn xếp công nghệ (Technology Stack)](07.%20Technology%20stack.md)
 

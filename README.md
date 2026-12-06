@@ -16,7 +16,7 @@ Tài liệu thiết kế chi tiết nằm trong thư mục [docs](docs/README.md
 | ------------------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Reverse Proxy & Web**  | `caddy:2-alpine`                                                                 | Auto HTTPS (`local_certs`), Security Headers (HSTS, `X-Frame-Options`, `nosniff`), phục vụ giao diện tĩnh `web/` và proxy `/api/*`, `/docs*` |
 | **Backend & Thuật toán** | `python:3.12-slim` (FastAPI, NetworkX, SQLAlchemy, PyJWT, bcrypt)                | Xác thực Native JWT + RBAC, CRUD dữ liệu danh mục, dựng đồ thị xung đột $G=(V,E,W)$, tô màu DSatur/Welsh–Powell & phân phòng FFD             |
-| **Cơ sở dữ liệu**        | `postgres:16-alpine`                                                             | Lưu trữ chuẩn 3NF gồm 8 bảng, ràng buộc toàn vẹn `CHECK`/`UNIQUE`/`FK`, chỉ mục B-tree và giao dịch ACID                                     |
+| **Cơ sở dữ liệu**        | `postgres:16-alpine`                                                             | Lưu trữ chuẩn 3NF gồm 9 bảng (bao gồm `audit_log`), ràng buộc toàn vẹn `CHECK`/`UNIQUE`/`FK`, 12 chỉ mục B-tree và giao dịch ACID             |
 | **Giao diện người dùng** | HTML5, Tailwind CSS CDN, Vanilla JS (`Cytoscape.js`, `FullCalendar`, `Chart.js`) | Cổng Quản trị (CRUD modal nổi, đồ thị tương tác, lịch toàn trường, thống kê) và Cổng Sinh viên tra cứu lịch cá nhân                          |
 
 ## Khởi chạy nhanh (100% Docker Images)
