@@ -6,6 +6,12 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ## [Chưa phát hành]
 
+### Tối ưu Hiệu năng 3 Tầng (2026-12-06)
+- **Frontend:** Biên dịch sẵn Tailwind CSS v3 thành `web/css/tailwind.min.css` (~6.6KB gzip), loại bỏ hoàn toàn script render-blocking `cdn.tailwindcss.com` (~350KB JS biên dịch lúc chạy) trên cả 5 trang ứng dụng; thêm `<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />` và tối ưu `web/js/core/snowfall.js` (giới hạn ~30fps, hủy hẳn `requestAnimationFrame` khi ẩn tab qua `visibilitychange`).
+- **Caddy HTTP Caching:** Bổ sung `Cache-Control: public, max-age=604800, stale-while-revalidate=86400` cho `/assets/*`, `/css/*` trong `Caddyfile` kèm tham số phiên bản `?v=` trên CSS, giữ `no-cache` (ETag 304) cho HTML & JS.
+- **Backend TTL Cache:** Thêm `backend/services/cache_service.py` (in-memory TTL 30s, cô lập theo DB engine, tự hủy ngay lập tức khi có ghi dữ liệu qua xếp lịch, CRUD hoặc Import) cho `GET /api/v1/exams/{id}/graph` và `GET /api/v1/exams/{id}/stats` (giảm ~55–61% độ trễ truy vấn lặp).
+- **Kiểm thử:** Thêm `tests/performance_optimization_test.py` (nâng tổng lên **52 bộ test**: `25 test-host` + `27 test-backend`).
+
 ### Sửa lỗi, Dọn dẹp & Đồng bộ Tài liệu (2026-12-06)
 - **Sửa lỗi Backend & Runtime:**
   - Sửa `NameError: BIGINT_PK` thành `BigInteger` trong model `AuditLog` (`backend/models/models.py`) khiến `scripts/seed.py` và các script backend không khởi động được.

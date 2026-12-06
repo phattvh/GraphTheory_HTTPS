@@ -68,7 +68,7 @@ def test_admin_pages_and_student_structure():
     # Kiểm tra từng trang Admin tách riêng
     for filename, (page_key, section_id) in ADMIN_PAGES.items():
         html = (WEB_DIR / filename).read_text(encoding="utf-8")
-        assert "https://cdn.tailwindcss.com" in html, f"{filename} thiếu Tailwind CSS CDN"
+        assert "/css/tailwind.min.css" in html, f"{filename} thiếu Tailwind CSS CDN"
         assert f'data-admin-page="{page_key}"' in html, f"{filename} thiếu data-admin-page={page_key}"
         assert 'id="admin-layout-shell"' in html, f"{filename} thiếu admin-layout-shell"
         assert 'id="admin-shell-mount"' in html, f"{filename} thiếu admin-shell-mount"
@@ -138,8 +138,8 @@ def test_admin_pages_and_student_structure():
 
     # Kiểm tra khung giao diện Sinh viên nằm tách biệt tại student.html và không kéo thừa JS/link của Admin
     student_html = (WEB_DIR / "student.html").read_text(encoding="utf-8")
-    assert "https://cdn.tailwindcss.com" in student_html
-    assert 'href="/css/layout.css"' in student_html
+    assert "/css/tailwind.min.css" in student_html
+    assert 'href="/css/layout.css' in student_html
     assert 'src="/js/admin/layout.js"' not in student_html
     assert "index.html#tab-crud" not in student_html, "student.html không được chứa link điều hướng sang trang Admin"
     assert "GraphSchedule" not in student_html, "student.html phải đổi tên thành HTTPS"

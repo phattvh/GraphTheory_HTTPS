@@ -101,6 +101,9 @@ def _commit_or_409(db: Session, conflict_detail: str) -> None:
             status_code=status.HTTP_409_CONFLICT,
             detail=conflict_detail,
         )
+    from backend.services.cache_service import invalidate_exam_cache
+
+    invalidate_exam_cache()
 
 
 def _create_unique_record(

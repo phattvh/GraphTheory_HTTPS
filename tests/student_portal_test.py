@@ -26,7 +26,7 @@ def test_student_portal_html_and_security_guards():
     js = (WEB_DIR / "js" / "student" / "portal.js").read_text(encoding="utf-8")
 
     for required_marker in [
-        "https://cdn.tailwindcss.com",
+        "/css/tailwind.min.css",
         "fullcalendar@6.1.15/index.global.min.js",
         "@fullcalendar/core@6.1.15/locales/vi.global.min.js",
         'id="student-header"',
