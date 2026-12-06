@@ -174,6 +174,11 @@ function initAdminShell(activePage) {
             </span>
           </div>
 
+          <button type="button" id="btn-admin-change-password" onclick="openChangePasswordModal()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-xs font-semibold text-slate-700 transition whitespace-nowrap">
+            <span>Đổi mật khẩu</span>
+          </button>
+
           <button type="button" id="btn-admin-logout" onclick="handleLogout()"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-xs font-semibold text-slate-700 transition whitespace-nowrap">
             ${renderLucideIcon("log-out", "w-3.5 h-3.5")}

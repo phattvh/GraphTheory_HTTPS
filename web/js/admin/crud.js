@@ -822,9 +822,40 @@ function renderStudentTable() {
       () => startEditStudent(sv.mssv),
       () => deleteStudent(sv.mssv)
     );
+    const btnGroup = tdAct.firstElementChild || tdAct;
+    const btnReset = document.createElement("button");
+    btnReset.type = "button";
+    btnReset.setAttribute("data-reset-password", String(sv.mssv || ""));
+    btnReset.className =
+      "px-2.5 py-1 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-xs transition cursor-pointer";
+    btnReset.textContent = "Reset MK";
+    btnReset.onclick = () => resetStudentPassword(sv);
+    btnGroup.append(btnReset);
     tr.append(tdSelect, tdMssv, tdName, tdEmail, tdClass, tdAct);
     tbody.appendChild(tr);
   });
+}
+
+function resetStudentPassword(sv) {
+  if (!sv || !sv.mssv) return;
+  const label = `${sv.mssv} - ${sv.ho_ten || ""}`.trim();
+  openDeleteAlert(
+    "Đặt lại mật khẩu sinh viên",
+    `Đặt lại mật khẩu tài khoản sinh viên "${label}" về mặc định (MSSV: ${sv.mssv})? Nếu chưa có tài khoản đăng nhập, hệ thống sẽ tự tạo mới.`,
+    async () => {
+      if (isCrudApiEnabled() && sv.id != null) {
+        const res = await apiFetch(`/sinh-vien/${sv.id}/reset-password`, {
+          method: "POST",
+        });
+        showCrudFeedback(
+          (res && res.message) || `Đã đặt lại mật khẩu tài khoản ${sv.mssv} về MSSV.`,
+          "success"
+        );
+      } else {
+        showCrudFeedback(`Đã đặt lại mật khẩu tài khoản ${sv.mssv} về MSSV.`, "success");
+      }
+    }
+  );
 }
 
 function resetStudentForm() {
@@ -833,7 +864,11 @@ function resetStudentForm() {
   const form = document.getElementById("student-crud-form");
   const mssvInput = document.getElementById("sv-form-mssv");
   const errEl = document.getElementById("student-form-error");
+  const createAccWrap = document.getElementById("sv-create-account-wrap");
+  const createAccInput = document.getElementById("sv-form-create-account");
   if (form) form.reset();
+  if (createAccWrap && createAccWrap.classList) createAccWrap.classList.remove("hidden");
+  if (createAccInput) createAccInput.checked = true;
   setInputLockedState(mssvInput, false);
   if (errEl) errEl.textContent = "";
 }
@@ -858,6 +893,7 @@ async function saveStudentForm(event) {
   const nameInput = document.getElementById("sv-form-hoten");
   const emailInput = document.getElementById("sv-form-email");
   const classInput = document.getElementById("sv-form-lop");
+  const createAccInput = document.getElementById("sv-form-create-account");
   const errEl = document.getElementById("student-form-error");
   const submitBtn = document.getElementById("student-modal-submit");
   if (errEl) errEl.textContent = "";
@@ -866,6 +902,7 @@ async function saveStudentForm(event) {
   const ho_ten = nameInput.value.trim();
   const email = emailInput.value.trim();
   const lop_sinh_hoat = classInput.value.trim().toUpperCase();
+  const tao_tai_khoan = Boolean(createAccInput && createAccInput.checked);
   if (!mssv || !ho_ten) {
     if (errEl) errEl.textContent = "Vui lòng nhập đầy đủ MSSV và họ tên sinh viên.";
     return;
@@ -897,10 +934,15 @@ async function saveStudentForm(event) {
             ho_ten,
             email: email || null,
             lop_sinh_hoat: lop_sinh_hoat || null,
+            tao_tai_khoan,
           },
         });
         studentRecords.unshift(saved);
-        showCrudFeedback(`Đã thêm mới sinh viên ${saved.mssv}.`);
+        showCrudFeedback(
+          tao_tai_khoan
+            ? `Đã thêm sinh viên ${saved.mssv} và tạo tài khoản đăng nhập (mật khẩu = ${saved.mssv}).`
+            : `Đã thêm mới sinh viên ${saved.mssv}.`
+        );
       }
       closeStudentModal();
       renderStudentTable();
@@ -937,6 +979,8 @@ function startEditStudent(mssv) {
   document.getElementById("sv-form-hoten").value = sv.ho_ten || "";
   document.getElementById("sv-form-email").value = sv.email || "";
   document.getElementById("sv-form-lop").value = sv.lop_sinh_hoat || "";
+  const createAccWrap = document.getElementById("sv-create-account-wrap");
+  if (createAccWrap && createAccWrap.classList) createAccWrap.classList.add("hidden");
   const errEl = document.getElementById("student-form-error");
   if (errEl) errEl.textContent = "";
   const titleEl = document.getElementById("student-modal-title");
@@ -2585,8 +2629,12 @@ function renderImportPreview(result) {
 function updateImportEntityGuide() {
   const selectEl = document.getElementById("import-entity-select");
   const guideEl = document.getElementById("import-required-cols");
-  if (!guideEl) return;
+  const createAccWrap = document.getElementById("import-create-accounts-wrap");
   const entity = (selectEl && selectEl.value) || activeCrudEntity || "mon_hoc";
+  if (createAccWrap && createAccWrap.classList) {
+    createAccWrap.classList.toggle("hidden", entity !== "sinh_vien");
+  }
+  if (!guideEl) return;
   const schema = IMPORT_SCHEMAS[entity];
   if (!schema) {
     guideEl.textContent = "";
@@ -2889,22 +2937,31 @@ async function submitImportForm(event) {
     try {
       const formData = new FormData();
       formData.append("file", selectedImportFile);
-      const res = await apiFetch(`/import/${encodeURIComponent(entity)}`, {
+      const createAccEl = document.getElementById("import-create-student-accounts");
+      const querySuffix =
+        entity === "sinh_vien" && createAccEl && createAccEl.checked
+          ? "?tao_tai_khoan=true"
+          : "";
+      const res = await apiFetch(`/import/${encodeURIComponent(entity)}${querySuffix}`, {
         method: "POST",
         body: formData,
       });
-      const total = Number((res && (res.total_rows ?? res.processed_rows)) || 0);
-      const created = Number((res && res.created_count) || 0);
-      const updated = Number((res && res.updated_count) || 0);
+      const total = Number((res && (res.total_rows ?? res.imported_count)) || 0);
+      const created = Number((res && (res.imported_count ?? res.created_count)) || 0);
+      const createdAccs = Number((res && res.created_accounts_count) || 0);
       if (typeof loadCrudEntityFromApi === "function") {
         await loadCrudEntityFromApi(entity, { force: true });
       }
+      const accSuffix =
+        createdAccs > 0
+          ? ` Đã tự động tạo ${createdAccs} tài khoản SV (mật khẩu = MSSV).`
+          : "";
       if (statusEl) {
-        statusEl.textContent = `Đã nạp thành công ${total} dòng vào ${entityLabel} (thêm mới: ${created}, cập nhật: ${updated}).`;
+        statusEl.textContent = `Đã nạp thành công ${created}/${total} dòng vào ${entityLabel}.${accSuffix}`;
         statusEl.classList.remove("hidden");
       }
       if (typeof showCrudFeedback === "function") {
-        showCrudFeedback(`Đã nạp ${total} dòng vào ${entityLabel}.`, "success");
+        showCrudFeedback(`Đã nạp ${created} dòng vào ${entityLabel}.${accSuffix}`, "success");
       }
     } catch (err) {
       const detail = err && err.detail;

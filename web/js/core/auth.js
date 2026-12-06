@@ -411,6 +411,185 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   });
 }
 
+function ensureChangePasswordModal() {
+  if (typeof document === "undefined" || !document.body) return null;
+  let modal = document.getElementById("https-change-password-modal");
+  if (modal) return modal;
+
+  modal = document.createElement("div");
+  modal.id = "https-change-password-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-labelledby", "https-cp-title");
+  modal.className =
+    "hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print";
+  modal.addEventListener("click", (evt) => {
+    if (evt.target === modal) closeChangePasswordModal();
+  });
+
+  const panel = document.createElement("div");
+  panel.className = "w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden";
+
+  const header = document.createElement("div");
+  header.className = "flex items-center justify-between px-6 py-4 border-b border-slate-200";
+  const title = document.createElement("h3");
+  title.id = "https-cp-title";
+  title.className = "text-sm font-bold text-slate-900";
+  title.textContent = "Đổi mật khẩu tài khoản";
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.setAttribute("aria-label", "Đóng cửa sổ đổi mật khẩu");
+  closeBtn.className =
+    "w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition";
+  closeBtn.textContent = "×";
+  closeBtn.onclick = closeChangePasswordModal;
+  header.append(title, closeBtn);
+
+  const form = document.createElement("form");
+  form.id = "https-change-password-form";
+  form.className = "p-6 space-y-4";
+  form.onsubmit = submitChangePasswordForm;
+
+  const makeField = (id, labelText, placeholder) => {
+    const wrap = document.createElement("div");
+    wrap.className = "space-y-1";
+    const lbl = document.createElement("label");
+    lbl.setAttribute("for", id);
+    lbl.className = "block text-xs font-semibold text-slate-700";
+    lbl.textContent = labelText;
+    const inp = document.createElement("input");
+    inp.id = id;
+    inp.type = "password";
+    inp.required = true;
+    inp.autocomplete = id === "cp-current-password" ? "current-password" : "new-password";
+    inp.placeholder = placeholder;
+    inp.className =
+      "w-full px-3 py-2 rounded-lg border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500";
+    wrap.append(lbl, inp);
+    return wrap;
+  };
+
+  const errEl = document.createElement("p");
+  errEl.id = "cp-form-error";
+  errEl.setAttribute("role", "alert");
+  errEl.className = "text-xs font-medium text-red-600 min-h-[1rem]";
+
+  const okEl = document.createElement("p");
+  okEl.id = "cp-form-status";
+  okEl.className =
+    "hidden text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2";
+
+  const footer = document.createElement("div");
+  footer.className = "flex items-center justify-end gap-2 pt-3 border-t border-slate-100";
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className =
+    "px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition";
+  cancelBtn.textContent = "Đóng";
+  cancelBtn.onclick = closeChangePasswordModal;
+
+  const submitBtn = document.createElement("button");
+  submitBtn.id = "cp-submit-btn";
+  submitBtn.type = "submit";
+  submitBtn.className =
+    "px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm disabled:opacity-50 transition";
+  submitBtn.textContent = "Cập nhật mật khẩu";
+  footer.append(cancelBtn, submitBtn);
+
+  form.append(
+    makeField("cp-current-password", "Mật khẩu hiện tại", "Nhập mật khẩu hiện tại"),
+    makeField("cp-new-password", "Mật khẩu mới (tối thiểu 6 ký tự)", "Nhập mật khẩu mới"),
+    makeField("cp-confirm-password", "Xác nhận mật khẩu mới", "Nhập lại mật khẩu mới"),
+    errEl,
+    okEl,
+    footer
+  );
+
+  panel.append(header, form);
+  modal.appendChild(panel);
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function openChangePasswordModal() {
+  const modal = ensureChangePasswordModal();
+  if (!modal) return false;
+  const form = document.getElementById("https-change-password-form");
+  const errEl = document.getElementById("cp-form-error");
+  const okEl = document.getElementById("cp-form-status");
+  if (form) form.reset();
+  if (errEl) errEl.textContent = "";
+  if (okEl) okEl.classList.add("hidden");
+  modal.classList.remove("hidden");
+  const curInput = document.getElementById("cp-current-password");
+  if (curInput && typeof curInput.focus === "function") curInput.focus();
+  return true;
+}
+
+function closeChangePasswordModal() {
+  const modal = document.getElementById("https-change-password-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+async function submitChangePasswordForm(event) {
+  if (event && typeof event.preventDefault === "function") event.preventDefault();
+  const curEl = document.getElementById("cp-current-password");
+  const newEl = document.getElementById("cp-new-password");
+  const cfmEl = document.getElementById("cp-confirm-password");
+  const errEl = document.getElementById("cp-form-error");
+  const okEl = document.getElementById("cp-form-status");
+  const submitBtn = document.getElementById("cp-submit-btn");
+
+  if (errEl) errEl.textContent = "";
+  if (okEl) okEl.classList.add("hidden");
+
+  const mat_khau_hien_tai = curEl ? curEl.value : "";
+  const mat_khau_moi = newEl ? newEl.value : "";
+  const xac_nhan = cfmEl ? cfmEl.value : "";
+
+  if (!mat_khau_hien_tai || !mat_khau_moi) {
+    if (errEl) errEl.textContent = "Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.";
+    return false;
+  }
+  if (mat_khau_moi.length < 6) {
+    if (errEl) errEl.textContent = "Mật khẩu mới phải có tối thiểu 6 ký tự.";
+    return false;
+  }
+  if (mat_khau_moi !== xac_nhan) {
+    if (errEl) errEl.textContent = "Xác nhận mật khẩu mới không khớp.";
+    return false;
+  }
+  if (mat_khau_moi === mat_khau_hien_tai) {
+    if (errEl) errEl.textContent = "Mật khẩu mới phải khác mật khẩu hiện tại.";
+    return false;
+  }
+
+  if (submitBtn) submitBtn.disabled = true;
+  try {
+    const res =
+      typeof apiPost === "function"
+        ? await apiPost("/auth/change-password", { mat_khau_hien_tai, mat_khau_moi })
+        : await apiFetch("/auth/change-password", {
+            method: "POST",
+            body: { mat_khau_hien_tai, mat_khau_moi },
+          });
+    if (okEl) {
+      okEl.textContent = (res && res.message) || "Đổi mật khẩu thành công.";
+      okEl.classList.remove("hidden");
+    }
+    const form = document.getElementById("https-change-password-form");
+    if (form) form.reset();
+    return true;
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent = (err && err.message) || "Không thể đổi mật khẩu. Vui lòng thử lại.";
+    }
+    return false;
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+}
+
 // Bảo vệ toàn bộ trang được phân quyền ngay khi tải trang (Ngày 8: requireAuth = true) và đồng bộ /auth/me
 document.addEventListener("DOMContentLoaded", () => {
   const user = enforceRouteGuard({ requireAuth: true });

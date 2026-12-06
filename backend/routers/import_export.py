@@ -18,8 +18,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
-from backend.core.security import require_admin
-from backend.models.models import NguoiDung
+from backend.core.security import get_password_hash, require_admin
+from backend.models.models import NguoiDung, SinhVien
 from backend.schemas.master_data import MAX_PG_BIGINT
 from backend.services import (
     ImportValidationError,
@@ -41,6 +41,7 @@ class ImportCommitOut(BaseModel):
     total_rows: int
     imported_count: int
     neutralized_count: int = 0
+    created_accounts_count: int = 0
     message: str
 
 
@@ -54,15 +55,65 @@ async def import_entity_data(
     file: UploadFile = File(
         ..., description="Tệp dữ liệu .csv hoặc .xlsx (tối đa 5 MB)"
     ),
+    tao_tai_khoan: bool = Query(
+        default=False,
+        description="Nếu true (áp dụng cho sinh_vien), tự động tạo tài khoản đăng nhập (username = MSSV, mật khẩu = MSSV) cho sinh viên chưa có tài khoản.",
+    ),
     _admin: NguoiDung = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Nạp dữ liệu CSV/Excel hàng loạt theo thực thể trong giao dịch ACID (chỉ admin)."""
     try:
         parse_result = await parse_upload_file(entity, file, raise_on_row_errors=True)
+        created_accounts_count = 0
         with transactional_scope(db):
             commit_result = persist_import_result(db, parse_result)
-        return commit_result.to_dict()
+            if tao_tai_khoan and parse_result.entity == "sinh_vien" and parse_result.rows:
+                imported_mssvs = [
+                    str(r.mssv).strip()
+                    for r in parse_result.rows
+                    if getattr(r, "mssv", None)
+                ]
+                if imported_mssvs:
+                    existing_users = (
+                        db.query(NguoiDung.ten_dang_nhap, NguoiDung.mssv)
+                        .filter(
+                            (NguoiDung.ten_dang_nhap.in_(imported_mssvs))
+                            | (NguoiDung.mssv.in_(imported_mssvs))
+                        )
+                        .all()
+                    )
+                    taken = {u[0] for u in existing_users if u[0]} | {
+                        u[1] for u in existing_users if u[1]
+                    }
+                    sv_rows = (
+                        db.query(SinhVien)
+                        .filter(SinhVien.mssv.in_(imported_mssvs))
+                        .all()
+                    )
+                    for sv in sv_rows:
+                        if sv.mssv in taken:
+                            continue
+                        db.add(
+                            NguoiDung(
+                                ten_dang_nhap=sv.mssv,
+                                mat_khau_hash=get_password_hash(sv.mssv),
+                                vai_tro="sinh_vien",
+                                mssv=sv.mssv,
+                                ho_ten=sv.ho_ten,
+                                email=sv.email,
+                            )
+                        )
+                        taken.add(sv.mssv)
+                        created_accounts_count += 1
+
+        out = commit_result.to_dict()
+        out["created_accounts_count"] = created_accounts_count
+        if created_accounts_count > 0:
+            out["message"] = (
+                f"{out['message']} Đã tự động tạo {created_accounts_count} tài khoản sinh viên (mật khẩu mặc định = MSSV)."
+            )
+        return out
     except ImportValidationError as exc:
         raise HTTPException(
             status_code=exc.status_code,

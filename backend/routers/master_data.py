@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, contains_eager
 
 from backend.core.database import get_db
-from backend.core.security import get_current_user, require_admin
+from backend.core.security import get_current_user, get_password_hash, require_admin
 from backend.models.models import CaThi, DangKyThi, KyThi, MonHoc, NguoiDung, PhongThi, SinhVien
 from backend.schemas.master_data import (
     BulkDeleteFailedItem,
@@ -38,6 +38,7 @@ from backend.schemas.master_data import (
     PhongThiCreate,
     PhongThiOut,
     PhongThiUpdate,
+    ResetPasswordOut,
     SinhVienCreate,
     SinhVienOut,
     SinhVienUpdate,
@@ -630,14 +631,99 @@ def create_sinh_vien(
     _admin: NguoiDung = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Tạo mới một sinh viên (chỉ admin)."""
-    return _create_unique_record(
-        db,
-        SinhVien,
-        payload,
-        SinhVien.mssv,
-        payload.mssv,
-        f"MSSV '{payload.mssv}' đã tồn tại.",
+    """Tạo mới một sinh viên (chỉ admin), tùy chọn tự động tạo tài khoản đăng nhập (username = MSSV, mật khẩu = MSSV)."""
+    existing = db.query(SinhVien).filter(SinhVien.mssv == payload.mssv).first()
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"MSSV '{payload.mssv}' đã tồn tại.",
+        )
+
+    sv_data = payload.model_dump(exclude={"tao_tai_khoan"})
+    record = SinhVien(**sv_data)
+    db.add(record)
+    db.flush()
+
+    if payload.tao_tai_khoan:
+        existing_user = (
+            db.query(NguoiDung)
+            .filter(
+                (NguoiDung.ten_dang_nhap == record.mssv)
+                | (NguoiDung.mssv == record.mssv)
+            )
+            .first()
+        )
+        if existing_user is None:
+            db.add(
+                NguoiDung(
+                    ten_dang_nhap=record.mssv,
+                    mat_khau_hash=get_password_hash(record.mssv),
+                    vai_tro="sinh_vien",
+                    mssv=record.mssv,
+                    ho_ten=record.ho_ten,
+                    email=record.email,
+                )
+            )
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"MSSV '{payload.mssv}' đã tồn tại hoặc xung đột tài khoản.",
+        )
+    db.refresh(record)
+    return record
+
+
+@router.post(
+    "/sinh-vien/{sinh_vien_id}/reset-password",
+    response_model=ResetPasswordOut,
+    tags=["Sinh viên (UC03)"],
+)
+def reset_sinh_vien_password(
+    sinh_vien_id: PositiveBigIntId,
+    _admin: NguoiDung = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Đặt lại mật khẩu tài khoản sinh viên về MSSV (tạo tài khoản nếu chưa có, chỉ admin)."""
+    sv = _get_or_404(db, SinhVien, sinh_vien_id, "Không tìm thấy sinh viên.")
+    user = (
+        db.query(NguoiDung)
+        .filter((NguoiDung.mssv == sv.mssv) | (NguoiDung.ten_dang_nhap == sv.mssv))
+        .first()
+    )
+    created = False
+    if user is None:
+        user = NguoiDung(
+            ten_dang_nhap=sv.mssv,
+            mat_khau_hash=get_password_hash(sv.mssv),
+            vai_tro="sinh_vien",
+            mssv=sv.mssv,
+            ho_ten=sv.ho_ten,
+            email=sv.email,
+        )
+        db.add(user)
+        created = True
+    else:
+        user.mat_khau_hash = get_password_hash(sv.mssv)
+        user.ho_ten = sv.ho_ten
+        user.email = sv.email
+        if not user.mssv:
+            user.mssv = sv.mssv
+
+    db.commit()
+    msg = (
+        f"Đã tạo tài khoản '{user.ten_dang_nhap}' với mật khẩu mặc định là MSSV ({sv.mssv})."
+        if created
+        else f"Đã đặt lại mật khẩu tài khoản '{user.ten_dang_nhap}' về mặc định ({sv.mssv})."
+    )
+    return ResetPasswordOut(
+        ten_dang_nhap=user.ten_dang_nhap,
+        mssv=sv.mssv,
+        created=created,
+        message=msg,
     )
 
 
