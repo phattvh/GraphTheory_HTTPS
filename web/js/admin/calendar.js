@@ -918,7 +918,102 @@ function filterCalendarEvents() {
 
   updateCalendarEmptyNotice(filtered);
   scheduleCalendarLayoutSync(filtered);
+  renderCalendarPrintSheet(filtered);
   return filtered;
+}
+
+function formatPrintIsoDateVi(isoStr) {
+  const s = String(isoStr || "").slice(0, 10);
+  const parts = s.split("-");
+  if (parts.length !== 3) return s || "--";
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+/**
+ * Kết xuất bảng bản in PDF / giấy chuẩn A4 ngang (Times New Roman, 0 chồng đè chữ, thuần DOM API).
+ * @param {Array<Record<string, any>>} eventsList
+ */
+function renderCalendarPrintSheet(eventsList = activeFilteredEvents) {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const tbody = document.getElementById("calendar-print-tbody");
+  const subtitleEl = document.getElementById("calendar-print-subtitle");
+  if (!tbody) return;
+
+  const examSelect = document.getElementById("calendar-select-exam");
+  const examText =
+    examSelect &&
+    examSelect.selectedOptions &&
+    examSelect.selectedOptions[0] &&
+    examSelect.selectedOptions[0].textContent
+      ? examSelect.selectedOptions[0].textContent.trim()
+      : "Kỳ thi hiện tại";
+
+  const list = Array.isArray(eventsList) ? [...eventsList] : [];
+  list.sort((a, b) => {
+    const da = String(a.ngay_thi || "");
+    const db = String(b.ngay_thi || "");
+    if (da !== db) return da.localeCompare(db);
+    const ca = Number(a.stt_ca || 0) - Number(b.stt_ca || 0);
+    if (ca !== 0) return ca;
+    return String(a.ma_mon || "").localeCompare(String(b.ma_mon || ""));
+  });
+
+  if (subtitleEl) {
+    subtitleEl.textContent = `Kỳ thi: ${examText} — Tổng số: ${list.length} ca/phòng thi`;
+  }
+
+  while (tbody.firstChild) {
+    tbody.removeChild(tbody.firstChild);
+  }
+
+  if (list.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 9;
+    td.className = "col-center";
+    td.textContent = "Chưa có dữ liệu lịch thi để in.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
+  list.forEach((item, idx) => {
+    const tr = document.createElement("tr");
+    const palette = SHIFT_COLOR_PALETTE[item.stt_ca] || SHIFT_COLOR_PALETTE[1];
+    const startClock = String(item.gio_bat_dau || "").slice(0, 5);
+    const endClock = String(item.gio_ket_thuc || "").slice(0, 5);
+    const timeText =
+      startClock && endClock ? `${startClock} - ${endClock}` : palette.timeRange || "--";
+    const roomsText = Array.isArray(item.rooms)
+      ? item.rooms.join(", ")
+      : String(item.ma_phong || item.rooms || "--");
+    const buildingsText = Array.isArray(item.buildings)
+      ? Array.from(new Set(item.buildings.filter(Boolean))).join(", ")
+      : String(item.toa_nha || "--");
+
+    const cells = [
+      { text: String(idx + 1), cls: "col-center" },
+      { text: formatPrintIsoDateVi(item.ngay_thi), cls: "col-center" },
+      { text: `Ca ${item.stt_ca || "--"}`, cls: "col-center" },
+      { text: timeText, cls: "col-center" },
+      { text: String(item.ma_mon || "--"), cls: "col-center" },
+      { text: String(item.ten_mon || "--"), cls: "col-left" },
+      { text: roomsText || "--", cls: "col-center" },
+      { text: buildingsText || "--", cls: "col-center" },
+      { text: String(item.so_luong_sv != null ? item.so_luong_sv : "--"), cls: "col-right" },
+    ];
+    cells.forEach((c) => {
+      const td = document.createElement("td");
+      td.className = c.cls;
+      td.textContent = c.text;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("beforeprint", () => renderCalendarPrintSheet(activeFilteredEvents));
 }
 
 /**

@@ -154,6 +154,12 @@
         transform: none;
       }
     }
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col overflow-x-clip">
@@ -191,7 +197,7 @@
   <main id="student-main-content" class="flex-1 w-full px-4 sm:px-6 lg:px-8 py-5 space-y-5">
 
     <!-- Thanh Action Banner (UC11, UC12) -->
-    <div class="bg-white px-6 py-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+    <div class="bg-white px-6 py-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4 no-print">
       <div class="space-y-1">
         <div class="flex flex-wrap items-center gap-2">
           <h2 id="student-exam-period-heading" class="text-sm font-bold text-slate-900">Lịch thi cá nhân</h2>
@@ -242,7 +248,7 @@
     </div>
 
     <!-- Bố cục 2 cột: Danh sách môn thi cá nhân (Trái) + FullCalendar cá nhân (Phải) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch no-print">
 
       <!-- Cột trái (4/12): Danh sách phẳng các môn sinh viên đăng ký dự thi -->
       <section class="lg:col-span-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col">
@@ -343,6 +349,35 @@
       </section>
 
     </div>
+
+    <!-- Phiếu dự thi cá nhân chuẩn A4 dọc (Times New Roman, 0 cắt cột, 0 tràn trang) -->
+    <section id="student-print-sheet" class="print-only https-print-sheet" aria-label="Phiếu dự thi cá nhân">
+      <h1>PHIẾU DỰ THI CÁ NHÂN</h1>
+      <p id="student-print-exam-meta" class="https-print-subtitle">Kỳ thi hiện tại</p>
+      <div class="https-print-meta">
+        <div><strong>Họ và tên:</strong> <span id="student-print-fullname">--</span></div>
+        <div><strong>MSSV:</strong> <span id="student-print-mssv">--</span></div>
+        <div><strong>Tổng số môn dự thi:</strong> <span id="student-print-count">0</span></div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 6%">STT</th>
+            <th style="width: 11%">Mã môn</th>
+            <th style="width: 31%">Tên môn học</th>
+            <th style="width: 13%">Ngày thi</th>
+            <th style="width: 8%">Ca thi</th>
+            <th style="width: 13%">Giờ thi</th>
+            <th style="width: 9%">Phòng</th>
+            <th style="width: 9%">Tòa nhà</th>
+          </tr>
+        </thead>
+        <tbody id="student-print-tbody"></tbody>
+      </table>
+      <p class="https-print-footer">
+        Lưu ý: Sinh viên vui lòng mang theo Thẻ sinh viên / CCCD và có mặt tại phòng thi trước giờ thi tối thiểu 15 phút.
+      </p>
+    </section>
   </main>
 
   <!-- Modal chi tiết môn thi cá nhân (UC11) -->
