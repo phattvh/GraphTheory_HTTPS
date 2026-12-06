@@ -93,16 +93,21 @@ def export_entity_data(
         le=MAX_PG_BIGINT,
         description="Tùy chọn lọc theo ID kỳ thi khi export dang_ky_thi",
     ),
+    template: bool = Query(
+        default=False,
+        description="Nếu true, chỉ xuất dòng tiêu đề và 1 dòng mẫu chuẩn để nhập liệu.",
+    ),
     _admin: NguoiDung = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Xuất dữ liệu danh mục / đăng ký thi ra CSV (UTF-8 BOM) hoặc Excel .xlsx để sao lưu (chỉ admin)."""
+    """Xuất dữ liệu danh mục / đăng ký thi hoặc tệp mẫu ra CSV (UTF-8 BOM) hoặc Excel .xlsx (chỉ admin)."""
     try:
         content_bytes, media_type, filename = export_entity_bytes(
             db,
             entity,
             file_format=file_format,
             ky_thi_id=ky_thi_id,
+            template=template,
         )
     except ImportValidationError as exc:
         raise HTTPException(

@@ -96,6 +96,7 @@ let activeCalendarExamId = null;
 let layoutSyncTimerId = null;
 let isCalendarLoading = false;
 let isCalendarExporting = false;
+let isCalendarLoadFailed = false;
 let calendarErrorMessage = "";
 
 function formatClockRangeVi(startClock = "", endClock = "") {
@@ -1307,6 +1308,7 @@ async function loadCalendarScheduleFromApi(preferredExamId = null, options = {})
     activeCalendarExamId = preferredExamId;
   }
 
+  isCalendarLoadFailed = false;
   setCalendarErrorState("");
   setCalendarLoadingState(true);
 
@@ -1354,6 +1356,7 @@ async function loadCalendarScheduleFromApi(preferredExamId = null, options = {})
     );
     return mappedEvents;
   } catch (err) {
+    isCalendarLoadFailed = true;
     const errMsg =
       (err && err.message) ||
       "Không thể tải lịch thi toàn trường từ máy chủ. Vui lòng kiểm tra kết nối và thử lại.";
@@ -1364,19 +1367,50 @@ async function loadCalendarScheduleFromApi(preferredExamId = null, options = {})
   }
 }
 
-function updateCalendarExportButtons() {
+function updateCalendarExportButtons(activeFormat = "") {
   if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
   const canExport =
     Boolean(activeCalendarExamId) &&
     loadedCalendarEvents.length > 0 &&
     !isCalendarLoading &&
-    !isCalendarExporting;
-  ["btn-export-calendar-xlsx", "btn-export-calendar-csv"].forEach((id) => {
+    !isCalendarExporting &&
+    !isCalendarLoadFailed;
+  [
+    ["btn-export-calendar-xlsx", "xlsx"],
+    ["btn-export-calendar-csv", "csv"],
+  ].forEach(([id, fmt]) => {
     const btn = document.getElementById(id);
-    if (btn) {
-      btn.disabled = !canExport;
+    if (!btn) return;
+    btn.disabled = !canExport;
+    if (isCalendarExporting && activeFormat === fmt && typeof btn.setAttribute === "function") {
+      btn.setAttribute("aria-busy", "true");
+    } else if (!isCalendarExporting && typeof btn.removeAttribute === "function") {
+      btn.removeAttribute("aria-busy");
     }
   });
+}
+
+function buildCalendarExportQueryParams(format = "xlsx", rawSearch = "") {
+  const normalizedFormat = String(format || "xlsx").trim().toLowerCase() === "csv" ? "csv" : "xlsx";
+  const params = new URLSearchParams({ format: normalizedFormat });
+  const searchQuery = String(rawSearch || "").trim();
+  if (!searchQuery) {
+    return params;
+  }
+
+  // Ô tìm kiếm lịch hỗ trợ từ khóa "Ca 1".."Ca 4" (kể cả gợi ý datalist "Ca 1: 7h30 - 9h00"),
+  // trong khi backend /export/lich_thi lọc ca thi bằng tham số stt_ca thay vì q.
+  const shiftMatch = searchQuery.match(/^ca\s+([1-9]\d*)(?:\s*:.*)?$/i);
+  if (shiftMatch) {
+    const shiftNumber = Number(shiftMatch[1]);
+    if (Number.isInteger(shiftNumber) && shiftNumber >= 1 && shiftNumber <= 1000) {
+      params.set("stt_ca", String(shiftNumber));
+      return params;
+    }
+  }
+
+  params.set("q", searchQuery.slice(0, 100));
+  return params;
 }
 
 function extractCalendarDownloadFilename(contentDisposition, fallbackName) {
@@ -1418,7 +1452,13 @@ function triggerCalendarBlobDownload(blob, filename) {
  * @param {"xlsx" | "csv"} format
  */
 async function handleExportAdminCalendarSchedule(format = "xlsx") {
-  if (!activeCalendarExamId || loadedCalendarEvents.length === 0 || isCalendarLoading || isCalendarExporting) {
+  if (
+    !activeCalendarExamId ||
+    loadedCalendarEvents.length === 0 ||
+    isCalendarLoading ||
+    isCalendarExporting ||
+    isCalendarLoadFailed
+  ) {
     return false;
   }
 
@@ -1429,20 +1469,17 @@ async function handleExportAdminCalendarSchedule(format = "xlsx") {
     return false;
   }
 
-  const params = new URLSearchParams({ format: normalizedFormat });
   const searchInput =
     typeof document !== "undefined" && typeof document.getElementById === "function"
       ? document.getElementById("calendar-search-input")
       : null;
   const searchQuery = searchInput ? String(searchInput.value || "").trim() : "";
-  if (searchQuery) {
-    params.set("q", searchQuery);
-  }
+  const params = buildCalendarExportQueryParams(normalizedFormat, searchQuery);
 
   const endpoint = `/exams/${encodeURIComponent(activeCalendarExamId)}/export/lich_thi?${params.toString()}`;
 
   isCalendarExporting = true;
-  updateCalendarExportButtons();
+  updateCalendarExportButtons(normalizedFormat);
   setCalendarErrorState("");
 
   try {

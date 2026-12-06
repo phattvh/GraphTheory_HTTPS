@@ -2609,15 +2609,54 @@ function handleImportEntityChange() {
   }
 }
 
-function downloadImportTemplate() {
+async function downloadImportTemplate(format = "csv") {
   const selectEl = document.getElementById("import-entity-select");
   const statusEl = document.getElementById("import-form-status");
   const errEl = document.getElementById("import-form-error");
   if (errEl) errEl.textContent = "";
+  if (statusEl) statusEl.classList.add("hidden");
 
   const entity = (selectEl && selectEl.value) || activeCrudEntity || "mon_hoc";
   const schema = IMPORT_SCHEMAS[entity];
   if (!schema) return;
+
+  const fmt = String(format || "csv").trim().toLowerCase() === "xlsx" ? "xlsx" : "csv";
+
+  if (fmt === "xlsx" && isCrudApiEnabled() && hasAdminSessionForCrud()) {
+    try {
+      const resp = await apiFetch(
+        `/export/${encodeURIComponent(entity)}?format=xlsx&template=true`,
+        {
+          method: "GET",
+          parseJson: false,
+          headers: { Accept: "*/*" },
+        }
+      );
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${entity}_template.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      if (statusEl) {
+        statusEl.textContent = `Đã tải tệp mẫu ${entity}_template.xlsx (font Times New Roman).`;
+        statusEl.classList.remove("hidden");
+      }
+      return;
+    } catch (err) {
+      if (errEl) {
+        const msg =
+          (err && err.detail && typeof err.detail === "object" && err.detail.message) ||
+          (err && err.message) ||
+          "Không thể tải tệp mẫu Excel (.xlsx).";
+        errEl.textContent = String(msg);
+      }
+      return;
+    }
+  }
 
   const csvLines = [schema.headers, schema.sampleRow]
     .map((row) => row.map(sanitizeCsvCell).join(","))
@@ -2821,7 +2860,7 @@ function handleImportFileInputChange(event) {
   selectImportFile(file);
 }
 
-function submitImportForm(event) {
+async function submitImportForm(event) {
   if (event && typeof event.preventDefault === "function") {
     event.preventDefault();
   }
@@ -2843,6 +2882,50 @@ function submitImportForm(event) {
     (selectEl && selectEl.selectedOptions && selectEl.selectedOptions[0]
       ? selectEl.selectedOptions[0].textContent
       : "Dữ liệu");
+
+  if (isCrudApiEnabled() && hasAdminSessionForCrud() && typeof FormData === "function") {
+    const submitBtn = document.querySelector("#import-data-form button[type='submit']");
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedImportFile);
+      const res = await apiFetch(`/import/${encodeURIComponent(entity)}`, {
+        method: "POST",
+        body: formData,
+      });
+      const total = Number((res && (res.total_rows ?? res.processed_rows)) || 0);
+      const created = Number((res && res.created_count) || 0);
+      const updated = Number((res && res.updated_count) || 0);
+      if (typeof loadCrudEntityFromApi === "function") {
+        await loadCrudEntityFromApi(entity, { force: true });
+      }
+      if (statusEl) {
+        statusEl.textContent = `Đã nạp thành công ${total} dòng vào ${entityLabel} (thêm mới: ${created}, cập nhật: ${updated}).`;
+        statusEl.classList.remove("hidden");
+      }
+      if (typeof showCrudFeedback === "function") {
+        showCrudFeedback(`Đã nạp ${total} dòng vào ${entityLabel}.`, "success");
+      }
+    } catch (err) {
+      const detail = err && err.detail;
+      let msg =
+        (detail && typeof detail === "object" && detail.message) ||
+        (typeof detail === "string" && detail) ||
+        (err && err.message) ||
+        "Nạp dữ liệu thất bại. Đã rollback toàn bộ lô.";
+      if (detail && typeof detail === "object" && Array.isArray(detail.errors) && detail.errors.length > 0) {
+        const previewErrs = detail.errors
+          .slice(0, 3)
+          .map((e) => `Dòng ${e.row}: ${e.message}`)
+          .join(" | ");
+        msg = `${msg} (${previewErrs})`;
+      }
+      if (errEl) errEl.textContent = String(msg);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+    return;
+  }
 
   const lowerName = String(selectedImportFile.name || "").toLowerCase();
   if (lowerName.endsWith(".xlsx")) {

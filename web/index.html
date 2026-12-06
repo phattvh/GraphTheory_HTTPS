@@ -1444,7 +1444,7 @@
         class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print"
       >
         <div
-          class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
+          class="w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden"
         >
           <div
             class="flex items-center justify-between px-6 py-4 border-b border-slate-200"
@@ -1485,7 +1485,7 @@
             class="p-6 space-y-4"
           >
             <div class="space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 text-xs">
                   <span class="font-semibold text-slate-700"
                     >Danh mục hiện tại:</span
@@ -1496,33 +1496,62 @@
                     >Môn học</span
                   >
                 </div>
-                <button
-                  id="btn-download-import-template"
-                  type="button"
-                  onclick="downloadImportTemplate()"
-                  class="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline transition"
-                >
-                  <svg
-                    class="w-3.5 h-3.5 shrink-0"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
+                <div class="flex items-center gap-2">
+                  <button
+                    id="btn-download-import-template-xlsx"
+                    type="button"
+                    onclick="downloadImportTemplate('xlsx')"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-800 transition"
                   >
-                    <path
-                      d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"
-                    ></path>
-                    <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
-                    <path d="M8 13h2"></path>
-                    <path d="M14 13h2"></path>
-                    <path d="M8 17h2"></path>
-                    <path d="M14 17h2"></path>
-                  </svg>
-                  <span>Tải file mẫu (.csv)</span>
-                </button>
+                    <svg
+                      class="w-3.5 h-3.5 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"
+                      ></path>
+                      <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                      <path d="M8 13h2"></path>
+                      <path d="M14 13h2"></path>
+                      <path d="M8 17h2"></path>
+                      <path d="M14 17h2"></path>
+                    </svg>
+                    <span>Mẫu Excel (.xlsx)</span>
+                  </button>
+                  <button
+                    id="btn-download-import-template"
+                    type="button"
+                    onclick="downloadImportTemplate()"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition"
+                  >
+                    <svg
+                      class="w-3.5 h-3.5 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"
+                      ></path>
+                      <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                      <path d="M8 13h2"></path>
+                      <path d="M14 13h2"></path>
+                      <path d="M8 17h2"></path>
+                      <path d="M14 17h2"></path>
+                    </svg>
+                    <span>Mẫu CSV (.csv)</span>
+                  </button>
+                </div>
               </div>
               <input id="import-entity-select" type="hidden" value="mon_hoc" />
             </div>
