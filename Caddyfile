@@ -31,6 +31,13 @@ https://localhost, http://localhost:80 {
         reverse_proxy fastapi:8000
     }
 
+    @static_assets path /assets/* /css/*
+    handle @static_assets {
+        header Cache-Control "public, max-age=604800, stale-while-revalidate=86400"
+        root * /srv/web
+        file_server
+    }
+
     handle {
         header Cache-Control "no-cache"
         root * /srv/web

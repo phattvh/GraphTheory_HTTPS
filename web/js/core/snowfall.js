@@ -202,11 +202,19 @@
     window.addEventListener("resize", handleResize, { passive: true });
 
     let rafId = null;
-    function drawFrame() {
+    let lastFrameTs = 0;
+    const FRAME_INTERVAL_MS = 33; // ~30fps đủ mượt cho tuyết rơi nền, giảm 50% tải CPU/GPU
+
+    function drawFrame(ts) {
       if (document.hidden) {
+        rafId = null;
+        return;
+      }
+      if (ts && lastFrameTs && ts - lastFrameTs < FRAME_INTERVAL_MS) {
         rafId = window.requestAnimationFrame(drawFrame);
         return;
       }
+      lastFrameTs = ts || 0;
       ctx.clearRect(0, 0, width, height);
       for (let i = 0; i < particles.length; i += 1) {
         const p = particles[i];
@@ -232,7 +240,22 @@
       rafId = window.requestAnimationFrame(drawFrame);
     }
 
-    if (typeof window.requestAnimationFrame === "function") {
+    function handleVisibilityChange() {
+      if (document.hidden) {
+        if (rafId !== null && typeof window.cancelAnimationFrame === "function") {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      } else if (rafId === null && typeof window.requestAnimationFrame === "function") {
+        lastFrameTs = 0;
+        rafId = window.requestAnimationFrame(drawFrame);
+      }
+    }
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
+    if (typeof window.requestAnimationFrame === "function" && !document.hidden) {
       rafId = window.requestAnimationFrame(drawFrame);
     }
 
@@ -241,6 +264,9 @@
         window.cancelAnimationFrame(rafId);
       }
       window.removeEventListener("resize", handleResize);
+      if (typeof document.removeEventListener === "function") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     };
 
