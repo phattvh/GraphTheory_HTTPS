@@ -6,6 +6,17 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ## [Chưa phát hành]
 
+### Sửa lỗi, Dọn dẹp & Đồng bộ Tài liệu (2026-12-06)
+- **Sửa lỗi Backend & Runtime:**
+  - Sửa `NameError: BIGINT_PK` thành `BigInteger` trong model `AuditLog` (`backend/models/models.py`) khiến `scripts/seed.py` và các script backend không khởi động được.
+  - Sửa `_build_master_orm_rows` trong `backend/services/import_service.py` lọc theo đúng cột ORM của bảng (`model_cls.__table__.columns`) để tránh `TypeError` với trường `tao_tai_khoan` khi import hàng loạt Sinh viên.
+  - Sửa tham chiếu biến đã xóa `CRUD_FETCH_LIMIT` thành `CRUD_PAGE_SIZE_DEFAULT` trong `web/js/admin/crud.js`.
+  - Chỉnh khoảng đệm thẻ ca thi và mở rộng dropdown chọn kỳ thi trên Cổng Sinh viên (`web/student.html`) để không cắt tên kỳ thi và không dính viền giữa các ca liền kề.
+- **Loại bỏ mã nguồn dư thừa:**
+  - Xóa import không dùng (`NguoiDung`, `KyThi`) trong `backend/main.py`, hàm thừa `switchAdminTab` trong `web/js/admin/layout.js`, 4 lớp CSS không dùng trong `web/css/login.css`, và 2 tệp `.gitkeep` thừa (`db/init/.gitkeep`, `scripts/.gitkeep`).
+  - Loại bỏ 2 khối header in cũ bị ẩn/trùng ID (`#calendar-print-header`, `#student-print-header`, `prepare*PrintHeader`, `format*PrintTimestamp`) trong `calendar.html`, `student.html`, `layout.css`, `calendar.js`, `portal.js`; nối thẳng `beforeprint` vào `renderCalendarPrintSheet` / `renderStudentPrintSheet` và cập nhật `tests/print_schedule_ui_test.py`.
+- **Đồng bộ toàn bộ tài liệu:** Cập nhật `README.md`, `CONTRIBUTING.md`, `docs/README.md`, `docs/04`, `docs/06`, `docs/08`, `docs/09`, `docs/10`, `docs/11` đồng nhất với 9 bảng DB (`audit_log`), 12 chỉ mục, khung giờ ca thi 6h30 (bỏ Chủ nhật), đăng nhập MSSV/Email và đủ 51 bộ test.
+
 ### Thêm & Cải tiến (2026-12-06)
 - **Bảo vệ vòng đời kỳ thi & Nhật ký thao tác Audit Log (Mục 2):**
   - Bổ sung nút **Hủy công bố** (`cong_bo` → `da_xep_lich`) trên bảng Kỳ thi (`web/js/admin/crud.js`) và Đồ thị xung đột (`web/graph.html`, `web/js/admin/graph.js`).

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 from backend.core.database import Base, engine, get_db
 from backend.core.config import settings
-from backend.models import AuditLog, NguoiDung, KyThi
+from backend.models import AuditLog
 from backend.routers import audit as audit_router
 from backend.routers import auth as auth_router
 from backend.routers import import_export as import_export_router

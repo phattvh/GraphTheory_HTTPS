@@ -921,7 +921,11 @@ def _build_master_orm_rows(
                     row_errors=email_conflicts,
                 )
 
-    return [model_cls(**record.model_dump()) for record in parse_result.records]
+    valid_cols = set(model_cls.__table__.columns.keys())
+    return [
+        model_cls(**{k: v for k, v in record.model_dump().items() if k in valid_cols})
+        for record in parse_result.records
+    ]
 
 
 def _build_registration_orm_rows(

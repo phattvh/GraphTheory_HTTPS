@@ -182,7 +182,7 @@ def test_orm_crud_and_pydantic_from_attributes():
             email="svtest@univ.edu.vn",
             lop_sinh_hoat="22CNTT-TEST",
         )
-        sv_orm = SinhVien(**sv_payload.model_dump())
+        sv_orm = SinhVien(**sv_payload.model_dump(exclude={"tao_tai_khoan"}))
         db.add(sv_orm)
         db.flush()
 

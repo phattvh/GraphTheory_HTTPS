@@ -39,7 +39,7 @@ EMOJI_RE = re.compile(
 
 
 def test_print_buttons_and_headers_in_html():
-    """Kiểm tra nút In lịch thi / Lưu PDF và header bản in (.print-only) ở cả Admin và Sinh viên."""
+    """Kiểm tra nút In lịch thi / Lưu PDF và bản in chuẩn A4 (.print-only.https-print-sheet) ở cả Admin và Sinh viên."""
     cal_html = CALENDAR_HTML.read_text(encoding="utf-8")
     stu_html = STUDENT_HTML.read_text(encoding="utf-8")
 
@@ -51,10 +51,12 @@ def test_print_buttons_and_headers_in_html():
     assert "In lịch thi / Lưu PDF" in cal_html, (
         "calendar.html phải có nhãn nút 'In lịch thi / Lưu PDF'"
     )
-    assert 'id="calendar-print-header"' in cal_html, "calendar.html thiếu #calendar-print-header"
-    assert "print-only" in cal_html, "calendar.html phải dùng class print-only cho header bản in"
-    assert 'id="calendar-print-exam-meta"' in cal_html, "calendar.html thiếu #calendar-print-exam-meta"
-    assert 'id="calendar-print-timestamp"' in cal_html, "calendar.html thiếu #calendar-print-timestamp"
+    assert 'id="calendar-print-sheet"' in cal_html, "calendar.html thiếu #calendar-print-sheet"
+    assert "print-only" in cal_html, "calendar.html phải dùng class print-only cho bản in"
+    assert "https-print-sheet" in cal_html, "calendar.html phải dùng class https-print-sheet"
+    assert 'id="calendar-print-subtitle"' in cal_html, "calendar.html thiếu #calendar-print-subtitle"
+    assert 'id="calendar-print-tbody"' in cal_html, "calendar.html thiếu #calendar-print-tbody"
+    assert 'id="calendar-print-header"' not in cal_html, "calendar.html không còn chứa header in cũ bị trùng"
     assert not EMOJI_RE.search(cal_html), "calendar.html không được chứa Unicode emoji thô"
 
     # Student student.html
@@ -67,11 +69,16 @@ def test_print_buttons_and_headers_in_html():
     assert "In lịch thi / Lưu PDF" in stu_html, (
         "student.html phải có nhãn nút 'In lịch thi / Lưu PDF'"
     )
-    assert 'id="student-print-header"' in stu_html, "student.html thiếu #student-print-header"
-    assert "print-only" in stu_html, "student.html phải dùng class print-only cho header bản in"
-    assert 'id="student-print-title"' in stu_html, "student.html thiếu #student-print-title"
-    assert 'id="student-print-identity"' in stu_html, "student.html thiếu #student-print-identity"
+    assert 'id="student-print-sheet"' in stu_html, "student.html thiếu #student-print-sheet"
+    assert "print-only" in stu_html, "student.html phải dùng class print-only cho bản in"
+    assert "https-print-sheet" in stu_html, "student.html phải dùng class https-print-sheet"
+    assert 'id="student-print-fullname"' in stu_html, "student.html thiếu #student-print-fullname"
+    assert 'id="student-print-mssv"' in stu_html, "student.html thiếu #student-print-mssv"
+    assert 'id="student-print-count"' in stu_html, "student.html thiếu #student-print-count"
     assert 'id="student-print-exam-meta"' in stu_html, "student.html thiếu #student-print-exam-meta"
+    assert 'id="student-print-tbody"' in stu_html, "student.html thiếu #student-print-tbody"
+    assert 'id="student-print-header"' not in stu_html, "student.html không còn chứa header in cũ bị trùng"
+    assert stu_html.count('id="student-print-exam-meta"') == 1, "student.html không được trùng id student-print-exam-meta"
     assert not EMOJI_RE.search(stu_html), "student.html không được chứa Unicode emoji thô"
 
 
@@ -80,6 +87,8 @@ def test_print_css_rules():
     css = LAYOUT_CSS.read_text(encoding="utf-8")
 
     assert ".print-only" in css, "layout.css thiếu class .print-only"
+    assert ".https-print-sheet" in css, "layout.css thiếu class .https-print-sheet"
+    assert "Times New Roman" in css, "layout.css phải cấu hình font Times New Roman cho bản in"
     assert "@page" in css, "layout.css thiếu quy tắc @page"
     assert "A4 landscape" in css, "layout.css phải cấu hình @page size: A4 landscape"
     assert "@media print" in css, "layout.css thiếu khối @media print"
@@ -103,12 +112,12 @@ def test_js_static_print_handlers_and_xss_safety():
     assert not EMOJI_RE.search(admin_js), "calendar.js không được chứa Unicode emoji thô"
     assert not EMOJI_RE.search(student_js), "portal.js không được chứa Unicode emoji thô"
 
-    for fn in ["prepareAdminCalendarPrintHeader", "printAdminCalendarSchedule"]:
+    for fn in ["renderCalendarPrintSheet", "printAdminCalendarSchedule"]:
         assert f"function {fn}" in admin_js, f"calendar.js thiếu hàm {fn}"
     assert "beforeprint" in admin_js, "calendar.js phải lắng nghe sự kiện beforeprint"
     assert "window.print()" in admin_js, "calendar.js phải gọi window.print()"
 
-    for fn in ["prepareStudentPrintHeader", "printStudentExamSchedule"]:
+    for fn in ["renderStudentPrintSheet", "printStudentExamSchedule"]:
         assert f"function {fn}" in student_js, f"portal.js thiếu hàm {fn}"
     assert "beforeprint" in student_js, "portal.js phải lắng nghe sự kiện beforeprint"
     assert "window.print()" in student_js, "portal.js phải gọi window.print()"
@@ -148,11 +157,20 @@ function makeEl(id, initialClasses = []) {
     value: "",
     disabled: false,
     options: [],
+    selectedOptions: [],
     selectedIndex: -1,
+    className: "",
+    colSpan: 1,
     classList: makeClassList(initialClasses),
     style: {},
     children: [],
+    get firstChild() { return this.children.length ? this.children[0] : null; },
     appendChild(child) { this.children.push(child); return child; },
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx >= 0) this.children.splice(idx, 1);
+      return child;
+    },
     replaceChildren(...nodes) { this.children = nodes; },
     addEventListener() {},
     setAttribute() {},
@@ -166,11 +184,13 @@ function makeEl(id, initialClasses = []) {
 {
   const elements = {
     "calendar-event-modal": makeEl("calendar-event-modal", []), // đang mở (không có hidden)
-    "calendar-print-exam-meta": makeEl("calendar-print-exam-meta"),
-    "calendar-print-timestamp": makeEl("calendar-print-timestamp"),
+    "calendar-print-subtitle": makeEl("calendar-print-subtitle"),
+    "calendar-print-tbody": makeEl("calendar-print-tbody"),
     "calendar-select-exam": makeEl("calendar-select-exam"),
   };
-  elements["calendar-select-exam"].options = [{ textContent: "HK1 2026-2027 (Đã công bố)" }];
+  const opt = { textContent: "HK1 2026-2027 (Đã công bố)" };
+  elements["calendar-select-exam"].options = [opt];
+  elements["calendar-select-exam"].selectedOptions = [opt];
   elements["calendar-select-exam"].selectedIndex = 0;
 
   let printCount = 0;
@@ -211,7 +231,11 @@ function makeEl(id, initialClasses = []) {
     calendarExamsCache = [{ id: 1, ten_ky_thi: "Kỳ thi Cuối kỳ 1 2026-2027", trang_thai: "cong_bo" }];
     activeCalendarExamId = 1;
     currentCalendarView = "timeGridWeek";
-    activeFilteredEvents = [{ id: "e1" }, { id: "e2" }, { id: "e3" }];
+    activeFilteredEvents = [
+      { id: "e1", ngay_thi: "2026-12-15", stt_ca: 1, ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", rooms: ["A101"] },
+      { id: "e2", ngay_thi: "2026-12-16", stt_ca: 2, ma_mon: "IT002", ten_mon: "CTDL", rooms: ["A102"] },
+      { id: "e3", ngay_thi: "2026-12-17", stt_ca: 3, ma_mon: "IT003", ten_mon: "CSDL", rooms: ["B201"] }
+    ];
     adminCalendarInstance = { updateSize: () => { __incUpdateSize(); } };
   `, Object.assign(sandbox, { __incUpdateSize: () => { updateSizeCount += 1; } }));
 
@@ -225,23 +249,21 @@ function makeEl(id, initialClasses = []) {
     "Modal chi tiết ca thi phải được đóng trước khi in"
   );
   assert.ok(
-    elements["calendar-print-exam-meta"].textContent.includes("Kỳ thi Cuối kỳ 1 2026-2027"),
-    "Header in Admin phải chứa tên kỳ thi"
+    elements["calendar-print-subtitle"].textContent.includes("HK1 2026-2027") &&
+    elements["calendar-print-subtitle"].textContent.includes("3 ca/phòng thi"),
+    "Subtitle bản in Admin phải chứa tên kỳ thi và tổng số ca/phòng thi"
   );
-  assert.ok(
-    elements["calendar-print-exam-meta"].textContent.includes("3 ca thi"),
-    "Header in Admin phải chứa số ca thi đang hiển thị"
-  );
-  assert.ok(
-    elements["calendar-print-timestamp"].textContent.includes("Thời gian in:"),
-    "Header in Admin phải có thời gian in"
+  assert.strictEqual(
+    elements["calendar-print-tbody"].children.length,
+    3,
+    "Bảng bản in Admin phải kết xuất đủ 3 dòng"
   );
   assert.strictEqual(typeof windowListeners.beforeprint, "function", "Phải đăng ký listener beforeprint cho Admin");
-  elements["calendar-print-timestamp"].textContent = "";
+  elements["calendar-print-subtitle"].textContent = "";
   windowListeners.beforeprint();
   assert.ok(
-    elements["calendar-print-timestamp"].textContent.includes("Thời gian in:"),
-    "beforeprint phải tự cập nhật tiêu đề bản in Admin khi người dùng bấm Ctrl+P"
+    elements["calendar-print-subtitle"].textContent.includes("3 ca/phòng thi"),
+    "beforeprint phải tự kết xuất lại bản in Admin khi người dùng bấm Ctrl+P"
   );
 }
 
@@ -249,14 +271,13 @@ function makeEl(id, initialClasses = []) {
 {
   const elements = {
     "student-event-modal": makeEl("student-event-modal", []), // đang mở
-    "student-print-identity": makeEl("student-print-identity"),
+    "student-print-fullname": makeEl("student-print-fullname"),
+    "student-print-mssv": makeEl("student-print-mssv"),
+    "student-print-count": makeEl("student-print-count"),
     "student-print-exam-meta": makeEl("student-print-exam-meta"),
-    "student-user-display": makeEl("student-user-display"),
-    "student-mssv-badge": makeEl("student-mssv-badge"),
+    "student-print-tbody": makeEl("student-print-tbody"),
     "student-select-exam": makeEl("student-select-exam"),
   };
-  elements["student-user-display"].textContent = "Nguyễn Văn An";
-  elements["student-mssv-badge"].textContent = "MSSV: 22520001";
 
   let printCount = 0;
   let updateSizeCount = 0;
@@ -293,9 +314,12 @@ function makeEl(id, initialClasses = []) {
   vm.runInContext(fs.readFileSync("web/js/student/portal.js", "utf8"), sandbox);
 
   vm.runInContext(`
-    studentPublishedExams = [{ id: 2, ten_ky_thi: "Kỳ thi Cuối kỳ 2 2026-2027", trang_thai: "cong_bo" }];
+    studentPublishedExams = [{ id: 2, ma_ky_thi: "KTHK2_2026", ten_ky_thi: "Kỳ thi Cuối kỳ 2 2026-2027", trang_thai: "cong_bo" }];
     studentActiveExamId = 2;
-    studentScheduleEvents = [{ id: "s1" }, { id: "s2" }];
+    studentScheduleEvents = [
+      { id: "s1", ngay_thi: "2026-12-16", stt_ca: 1, ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", rooms: ["A101"] },
+      { id: "s2", ngay_thi: "2026-12-17", stt_ca: 2, ma_mon: "IT002", ten_mon: "CTDL", rooms: ["A102"] }
+    ];
     studentCalendarInstance = { updateSize: () => { __incUpdateSize(); } };
   `, Object.assign(sandbox, { __incUpdateSize: () => { updateSizeCount += 1; } }));
 
@@ -308,22 +332,37 @@ function makeEl(id, initialClasses = []) {
     true,
     "Modal chi tiết môn thi của Sinh viên phải được đóng trước khi in"
   );
-  assert.ok(
-    elements["student-print-identity"].textContent.includes("Nguyễn Văn An") &&
-    elements["student-print-identity"].textContent.includes("22520001"),
-    "Header in Sinh viên phải chứa họ tên và MSSV"
+  assert.strictEqual(
+    elements["student-print-fullname"].textContent,
+    "Nguyễn Văn An",
+    "Phiếu dự thi phải chứa họ tên sinh viên"
+  );
+  assert.strictEqual(
+    elements["student-print-mssv"].textContent,
+    "22520001",
+    "Phiếu dự thi phải chứa MSSV"
+  );
+  assert.strictEqual(
+    elements["student-print-count"].textContent,
+    "2",
+    "Phiếu dự thi phải chứa tổng số môn dự thi"
   );
   assert.ok(
-    elements["student-print-exam-meta"].textContent.includes("Kỳ thi Cuối kỳ 2 2026-2027") &&
-    elements["student-print-exam-meta"].textContent.includes("Tổng số môn dự thi: 2"),
-    "Header in Sinh viên phải chứa tên kỳ thi và tổng số môn dự thi"
+    elements["student-print-exam-meta"].textContent.includes("Kỳ thi Cuối kỳ 2 2026-2027"),
+    "Phiếu dự thi phải chứa tên kỳ thi"
+  );
+  assert.strictEqual(
+    elements["student-print-tbody"].children.length,
+    2,
+    "Bảng phiếu dự thi phải kết xuất đủ 2 môn thi"
   );
   assert.strictEqual(typeof windowListeners.beforeprint, "function", "Phải đăng ký listener beforeprint cho Sinh viên");
-  elements["student-print-identity"].textContent = "";
+  elements["student-print-mssv"].textContent = "";
   windowListeners.beforeprint();
-  assert.ok(
-    elements["student-print-identity"].textContent.includes("22520001"),
-    "beforeprint phải tự cập nhật tiêu đề bản in Sinh viên khi bấm Ctrl+P"
+  assert.strictEqual(
+    elements["student-print-mssv"].textContent,
+    "22520001",
+    "beforeprint phải tự kết xuất lại phiếu dự thi Sinh viên khi bấm Ctrl+P"
   );
 }
 """

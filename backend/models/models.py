@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM Models for 8 database tables.
+"""SQLAlchemy ORM Models for 9 database tables.
 
 Phụ trách: TV2 (Backend: CSDL & Dữ liệu đầu vào)
 Tham chiếu: docs/04. Database design.md & db/init/init.sql
@@ -234,7 +234,7 @@ class AuditLog(Base):
 
     __tablename__ = "audit_log"
 
-    id = Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
     actor_username = Column(String(50), nullable=False)
     actor_role = Column(String(20), nullable=False)
     action = Column(String(50), nullable=False)

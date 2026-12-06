@@ -1138,7 +1138,7 @@ function deleteStudent(mssv) {
     `Bạn có chắc chắn muốn xóa sinh viên "${label}"? Hành động này không thể hoàn tác.`,
     async () => {
       if (isCrudApiEnabled() && sv && sv.id != null) {
-        await apiFetch(`/sinh-vien/${sv.id}`, { method: "DELETE" });
+        await apiFetch(`/sinh-vien/${sv.id}?xoa_tai_khoan=true`, { method: "DELETE" });
         showCrudFeedback(`Đã xóa sinh viên ${sv.mssv}.`);
       }
       studentRecords = studentRecords.filter((s) => s.mssv !== mssv);
@@ -2327,7 +2327,7 @@ async function saveRegistrationForm(event) {
           }
           editingRegistrationId = created.id != null ? created.id : prevId;
           try {
-            const refreshed = await apiFetch(`${CRUD_API_ENDPOINTS.dang_ky_thi}?limit=${CRUD_FETCH_LIMIT}`, { method: "GET" });
+            const refreshed = await apiFetch(`${CRUD_API_ENDPOINTS.dang_ky_thi}?limit=${CRUD_PAGE_SIZE_DEFAULT}`, { method: "GET" });
             if (Array.isArray(refreshed)) {
               registrationRecords = refreshed;
             }
