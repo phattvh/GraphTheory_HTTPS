@@ -218,15 +218,40 @@ class SchedulingBusinessError(ValueError):
 
 MAX_SO_CA_MOI_NGAY = 20
 
-# Khung giờ ca thi chuẩn trong ngày đồng bộ với giao diện Lịch thi & Thống kê (calendar.js / stats.js)
+# Khung giờ ca thi chuẩn trong ngày theo quy định của Trường (đồng bộ calendar.js / portal.js)
 DEFAULT_DAILY_SHIFT_SLOTS: Tuple[Tuple[dt_time, dt_time], ...] = (
-    (dt_time(7, 30), dt_time(9, 0)),    # Ca 1: 07:30 - 09:00
-    (dt_time(9, 30), dt_time(11, 0)),   # Ca 2: 09:30 - 11:00
-    (dt_time(13, 30), dt_time(15, 0)),  # Ca 3: 13:30 - 15:00
-    (dt_time(15, 30), dt_time(17, 0)),  # Ca 4: 15:30 - 17:00
-    (dt_time(18, 0), dt_time(19, 30)),  # Ca 5: 18:00 - 19:30
-    (dt_time(20, 0), dt_time(21, 30)),  # Ca 6: 20:00 - 21:30
+    (dt_time(6, 30), dt_time(9, 0)),    # Ca 1 (Tiết 1-3): 06:30 - 09:00
+    (dt_time(9, 10), dt_time(11, 40)),  # Ca 2 (Tiết 4-6): 09:10 - 11:40
+    (dt_time(12, 30), dt_time(15, 0)),  # Ca 3 (Tiết 7-9): 12:30 - 15:00
+    (dt_time(15, 10), dt_time(17, 40)), # Ca 4 (Tiết 10-12): 15:10 - 17:40
+    (dt_time(18, 0), dt_time(19, 30)),  # Ca 5 (Tối): 18:00 - 19:30
+    (dt_time(20, 0), dt_time(21, 30)),  # Ca 6 (Tối): 20:00 - 21:30
 )
+
+
+def _advance_exam_day_skipping_sunday(start_date: date, day_offset: int) -> date:
+    """Tính ngày thi thứ `day_offset` (0-indexed) từ `start_date`, tự động bỏ qua Chủ nhật (Thứ 2..Thứ 7)."""
+    current = start_date
+    if current.weekday() == 6:
+        current += timedelta(days=1)
+    full_weeks, rem_days = divmod(day_offset, 6)
+    current += timedelta(days=full_weeks * 7)
+    for _ in range(rem_days):
+        current += timedelta(days=1)
+        if current.weekday() == 6:
+            current += timedelta(days=1)
+    return current
+
+
+def _count_non_sunday_days(start_date: date, end_date: date) -> int:
+    """Đếm số ngày thi hợp lệ (Thứ 2..Thứ 7, bỏ qua Chủ nhật) trong đoạn [start_date, end_date]."""
+    total_days = (end_date - start_date).days + 1
+    if total_days <= 0:
+        return 0
+    full_weeks, rem = divmod(total_days, 7)
+    start_wd = start_date.weekday()
+    sundays = full_weeks + sum(1 for i in range(rem) if (start_wd + i) % 7 == 6)
+    return total_days - sundays
 
 
 def _coerce_date(value: Any, field_name: str) -> date:
@@ -302,9 +327,9 @@ def build_daily_shift_slots(
     if n <= len(DEFAULT_DAILY_SHIFT_SLOTS):
         return DEFAULT_DAILY_SHIFT_SLOTS[:n]
 
-    # Chia đều cửa sổ 07:00 (420 phút) -> 22:00 (1320 phút) = 900 phút cho 7..20 ca/ngày
-    day_start_min = 7 * 60
-    window_minutes = (22 - 7) * 60
+    # Chia đều cửa sổ 06:30 (390 phút) -> 22:00 (1320 phút) = 930 phút cho 7..20 ca/ngày
+    day_start_min = 6 * 60 + 30
+    window_minutes = (22 * 60) - day_start_min
     step = window_minutes // n
     gap = min(10, max(5, step // 6))
     duration = step - gap
@@ -350,10 +375,10 @@ def map_shift_index_to_datetime(
     slots = build_daily_shift_slots(n, custom_slots=custom_slots)
     day_offset = (stt_ca - 1) // n
     ca_trong_ngay = ((stt_ca - 1) % n) + 1
-    ngay_thi = start_date + timedelta(days=day_offset)
+    ngay_thi = _advance_exam_day_skipping_sunday(start_date, day_offset)
 
     if end_date is not None and ngay_thi > end_date:
-        max_days = (end_date - start_date).days + 1
+        max_days = _count_non_sunday_days(start_date, end_date)
         max_shifts = max_days * n
         raise SchedulingBusinessError(
             f"Số ca thi cần xếp (ca thứ {stt_ca} rơi vào ngày {ngay_thi.isoformat()}) vượt quá thời gian tổ chức "
