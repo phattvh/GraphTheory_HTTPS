@@ -124,6 +124,12 @@
     #student-fullcalendar.is-shift-axis .fc-timegrid-event-harness {
       left: 4px !important;
       right: 4px !important;
+      padding: 3px 0;
+    }
+    #student-fullcalendar.is-shift-axis .fc-timegrid-event {
+      height: 100%;
+      margin: 0 !important;
+      box-sizing: border-box;
     }
     #student-fullcalendar .fc-event {
       border-width: 1.5px;
@@ -213,7 +219,7 @@
         <div class="inline-flex items-center gap-2">
           <label for="student-select-exam" class="text-xs font-semibold text-slate-600">Kỳ thi:</label>
           <select id="student-select-exam" onchange="handleStudentExamChange()" aria-label="Chọn kỳ thi đã công bố"
-            class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 min-w-[190px] max-w-[260px]">
+            class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 min-w-[220px] max-w-[340px]">
             <option value="">Đang tải kỳ thi…</option>
           </select>
         </div>
@@ -230,13 +236,6 @@
           <span>In lịch thi / Lưu PDF</span>
         </button>
       </div>
-    </div>
-
-    <!-- Tiêu đề phiếu dự thi khi in / lưu PDF (chỉ hiển thị trong @media print) -->
-    <div id="student-print-header" class="print-only border-b border-slate-300 pb-3">
-      <div id="student-print-title" class="text-sm font-bold text-slate-900">PHIẾU DỰ THI CÁ NHÂN — HỆ THỐNG HTTPS</div>
-      <div id="student-print-identity" class="text-xs font-semibold text-slate-700 mt-1">Sinh viên: --</div>
-      <div id="student-print-exam-meta" class="text-[11px] text-slate-600 mt-0.5">Kỳ thi: --</div>
     </div>
 
     <!-- Trạng thái Loading & Error toàn trang Sinh viên -->

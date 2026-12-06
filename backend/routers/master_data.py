@@ -837,10 +837,36 @@ def update_sinh_vien(
 )
 def delete_sinh_vien(
     sinh_vien_id: PositiveBigIntId,
+    xoa_tai_khoan: bool = Query(
+        default=False,
+        description="Nếu true, xóa kèm tài khoản đăng nhập (vai_tro='sinh_vien') gắn với MSSV này trong cùng giao dịch.",
+    ),
     _admin: NguoiDung = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """Xóa sinh viên theo ID (chỉ admin; trả 409 nếu còn tài khoản sinh viên gắn MSSV)."""
+    """Xóa sinh viên theo ID (chỉ admin; mặc định trả 409 nếu còn tài khoản gắn MSSV trừ khi xoa_tai_khoan=true)."""
+    if xoa_tai_khoan:
+        sv = db.query(SinhVien).filter(SinhVien.id == sinh_vien_id).first()
+        if not sv:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Không tìm thấy sinh viên.",
+            )
+        try:
+            db.query(NguoiDung).filter(
+                NguoiDung.mssv == sv.mssv,
+                NguoiDung.vai_tro == "sinh_vien",
+            ).delete(synchronize_session=False)
+            db.delete(sv)
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Không thể xóa sinh viên do còn tài khoản hoặc dữ liệu liên quan.",
+            )
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
     return _delete_record(
         db,
         SinhVien,
