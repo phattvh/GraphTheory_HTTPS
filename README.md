@@ -16,7 +16,7 @@ Tài liệu thiết kế chi tiết nằm trong thư mục [docs](docs/README.md
 | ------------------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Reverse Proxy & Web**  | `caddy:2-alpine`                                                                 | Auto HTTPS (`local_certs`), Security Headers (HSTS, `X-Frame-Options`, `nosniff`), phục vụ giao diện tĩnh `web/` và proxy `/api/*`, `/docs*` |
 | **Backend & Thuật toán** | `python:3.12-slim` (FastAPI, NetworkX, SQLAlchemy, PyJWT, bcrypt)                | Xác thực Native JWT + RBAC, CRUD dữ liệu danh mục, dựng đồ thị xung đột $G=(V,E,W)$, tô màu DSatur/Welsh–Powell & phân phòng FFD             |
-| **Cơ sở dữ liệu**        | `postgres:16-alpine`                                                             | Lưu trữ chuẩn 3NF gồm 8 bảng, ràng buộc toàn vẹn `CHECK`/`UNIQUE`/`FK`, chỉ mục B-tree và giao dịch ACID                                     |
+| **Cơ sở dữ liệu**        | `postgres:16-alpine`                                                             | Lưu trữ chuẩn 3NF gồm 9 bảng (bao gồm `audit_log`), ràng buộc toàn vẹn `CHECK`/`UNIQUE`/`FK`, 12 chỉ mục B-tree và giao dịch ACID             |
 | **Giao diện người dùng** | HTML5, Tailwind CSS CDN, Vanilla JS (`Cytoscape.js`, `FullCalendar`, `Chart.js`) | Cổng Quản trị (CRUD modal nổi, đồ thị tương tác, lịch toàn trường, thống kê) và Cổng Sinh viên tra cứu lịch cá nhân                          |
 
 ## Khởi chạy nhanh (100% Docker Images)
@@ -39,7 +39,7 @@ Sau khi khởi chạy thành công:
 
 ## Lệnh vận hành & Kiểm thử (`Makefile`)
 
-Dự án chuẩn hóa toàn bộ thao tác Docker, nạp dữ liệu mẫu và **48 bộ kiểm thử tự động** thông qua [Makefile](Makefile). Chạy `make help` (hoặc `make`) để xem nhanh danh sách lệnh:
+Dự án chuẩn hóa toàn bộ thao tác Docker, nạp dữ liệu mẫu và **51 bộ kiểm thử tự động** thông qua [Makefile](Makefile). Chạy `make help` (hoặc `make`) để xem nhanh danh sách lệnh:
 
 | Lệnh                | Mô tả                                                                                                                                                                            |
 | :------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,9 +50,9 @@ Dự án chuẩn hóa toàn bộ thao tác Docker, nạp dữ liệu mẫu và *
 | `make seed`         | Nạp dữ liệu mẫu idempotent vào PostgreSQL (1 kỳ thi, 15 môn, 100 SV, 10 phòng, 300 đăng ký)                                                                                      |
 | `make seed-demo`    | Nạp dữ liệu mẫu + tự chạy xếp lịch DSatur + công bố kỳ thi (`cong_bo`) để demo ngay cả Admin & Sinh viên                                                                         |
 | `make db-reset`     | Dựng lại toàn bộ volume PostgreSQL (chạy lại `init.sql`) và nạp lại dữ liệu mẫu *(chỉ dùng cho dev)*                                                                             |
-| `make test`         | Chạy toàn bộ **48 bộ kiểm thử** (`test-host` + `test-backend`)                                                                                                                   |
-| `make test-host`    | Chạy 21 bộ test HTTP HTTPS, CRUD/bulk-delete/vòng đời kỳ thi, giao diện/runtime JS (`layout`, `login`, `api_client`, `graph_*`, `calendar_ui`, `student_portal`, `stats_ui`, E2E & docs) |
-| `make test-backend` | Chạy 27 bộ test CSDL/CASCADE QA, ORM/Schemas/Import-Export ACID, Seed, thuật toán đồ thị/FFD/Verifier/Edge-Cases/Analytics, API lịch thi/UC11/UC12 CSV/đồ thị/thống kê, RBAC & JWT |
+| `make test`         | Chạy toàn bộ **51 bộ kiểm thử** (`test-host` + `test-backend`)                                                                                                                   |
+| `make test-host`    | Chạy 24 bộ test HTTP HTTPS, CRUD/bulk-delete/vòng đời kỳ thi, giao diện/runtime JS (`layout`, `login`, `api_client`, `graph_*`, `calendar_ui`, `student_portal`, `print_schedule_ui`, `account_lifecycle_ui`, `lifecycle_audit_pagination`, `stats_ui`, E2E & docs) |
+| `make test-backend` | Chạy 27 bộ test CSDL/CASCADE QA, ORM/Schemas/Import-Export ACID, Seed, thuật toán đồ thị/FFD/Verifier/Edge-Cases/Analytics, API lịch thi/UC11/UC12 CSV/XLSX/đồ thị/thống kê, RBAC & JWT |
 | `make clean`        | Dọn thư mục cache (`__pycache__`, `.pytest_cache`, `.ruff_cache`, `htmlcov`)                                                                                                     |
 
 ## Tài liệu hướng dẫn & Tham gia phát triển

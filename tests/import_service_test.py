@@ -466,7 +466,7 @@ def test_formula_injection_prevention_and_db_roundtrip():
 
     db = SessionLocal()
     try:
-        orm_row = SinhVien(**xlsx_res.records[0].model_dump())
+        orm_row = SinhVien(**xlsx_res.records[0].model_dump(exclude={"tao_tai_khoan"}))
         db.add(orm_row)
         db.flush()
         fetched = db.query(SinhVien).filter(SinhVien.mssv == "22119106").first()

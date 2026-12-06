@@ -6,6 +6,39 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ## [Chưa phát hành]
 
+### Sửa lỗi, Dọn dẹp & Đồng bộ Tài liệu (2026-12-06)
+- **Sửa lỗi Backend & Runtime:**
+  - Sửa `NameError: BIGINT_PK` thành `BigInteger` trong model `AuditLog` (`backend/models/models.py`) khiến `scripts/seed.py` và các script backend không khởi động được.
+  - Sửa `_build_master_orm_rows` trong `backend/services/import_service.py` lọc theo đúng cột ORM của bảng (`model_cls.__table__.columns`) để tránh `TypeError` với trường `tao_tai_khoan` khi import hàng loạt Sinh viên.
+  - Sửa tham chiếu biến đã xóa `CRUD_FETCH_LIMIT` thành `CRUD_PAGE_SIZE_DEFAULT` trong `web/js/admin/crud.js`.
+  - Chỉnh khoảng đệm thẻ ca thi và mở rộng dropdown chọn kỳ thi trên Cổng Sinh viên (`web/student.html`) để không cắt tên kỳ thi và không dính viền giữa các ca liền kề.
+- **Loại bỏ mã nguồn dư thừa:**
+  - Xóa import không dùng (`NguoiDung`, `KyThi`) trong `backend/main.py`, hàm thừa `switchAdminTab` trong `web/js/admin/layout.js`, 4 lớp CSS không dùng trong `web/css/login.css`, và 2 tệp `.gitkeep` thừa (`db/init/.gitkeep`, `scripts/.gitkeep`).
+  - Loại bỏ 2 khối header in cũ bị ẩn/trùng ID (`#calendar-print-header`, `#student-print-header`, `prepare*PrintHeader`, `format*PrintTimestamp`) trong `calendar.html`, `student.html`, `layout.css`, `calendar.js`, `portal.js`; nối thẳng `beforeprint` vào `renderCalendarPrintSheet` / `renderStudentPrintSheet` và cập nhật `tests/print_schedule_ui_test.py`.
+- **Đồng bộ toàn bộ tài liệu:** Cập nhật `README.md`, `CONTRIBUTING.md`, `docs/README.md`, `docs/04`, `docs/06`, `docs/08`, `docs/09`, `docs/10`, `docs/11` đồng nhất với 9 bảng DB (`audit_log`), 12 chỉ mục, khung giờ ca thi 6h30 (bỏ Chủ nhật), đăng nhập MSSV/Email và đủ 51 bộ test.
+
+### Thêm & Cải tiến (2026-12-06)
+- **Bảo vệ vòng đời kỳ thi & Nhật ký thao tác Audit Log (Mục 2):**
+  - Bổ sung nút **Hủy công bố** (`cong_bo` → `da_xep_lich`) trên bảng Kỳ thi (`web/js/admin/crud.js`) và Đồ thị xung đột (`web/graph.html`, `web/js/admin/graph.js`).
+  - Khóa chỉnh sửa/xóa kỳ thi, thay đổi đăng ký thi và chạy xếp lịch lại khi kỳ thi đang ở trạng thái `cong_bo` (`409 Conflict`).
+  - Thêm bảng `audit_log`, `GET /api/v1/audit-logs` (`require_admin`, phân trang/tìm kiếm), ghi log tự động cho các thao tác quan trọng và modal **Nhật ký** trên thanh điều hướng Admin (`web/js/admin/layout.js`).
+- **Phân trang & tìm kiếm phía Server (Mục 3):**
+  - Bổ sung header `X-Total-Count` trên cả 5 endpoint danh mục (`ky-thi`, `mon-hoc`, `sinh-vien`, `phong-thi`, `dang-ky-thi`) và thêm các PostgreSQL index cho cột lọc/tìm kiếm trong `db/init/init.sql` + startup migration (`backend/main.py`).
+  - Thay bỏ tải cứng `limit=500` trong `web/js/admin/crud.js` bằng phân trang thật (`skip`, `limit`, tổng số bản ghi, thanh điều hướng trang & tìm kiếm debounce `q` xuống PostgreSQL).
+  - Thêm bộ kiểm thử `tests/lifecycle_audit_pagination_test.py` (nâng tổng lên **51 bộ test**: `24 test-host` + `27 test-backend`).
+- **Quản lý tài khoản & Đổi/Reset mật khẩu (Mục 1):**
+  - Thêm tùy chọn `tao_tai_khoan` khi thêm sinh viên (`POST /api/v1/sinh-vien`) hoặc import CSV/Excel (`POST /api/v1/import/sinh_vien?tao_tai_khoan=true`) để tự động tạo tài khoản sinh viên (`username = MSSV`, mật khẩu mặc định = `MSSV`).
+  - Thêm `POST /api/v1/auth/change-password` và modal **Đổi mật khẩu** thuần DOM dùng chung cho cả Admin và Sinh viên.
+  - Thêm `POST /api/v1/sinh-vien/{id}/reset-password` và nút **Reset MK** trên bảng Sinh viên phía Admin.
+  - Thêm bộ kiểm thử `tests/account_lifecycle_ui_test.py` (nâng tổng lên **50 bộ test**: `23 test-host` + `27 test-backend`).
+- **Xuất Excel (`.xlsx`) chuẩn Times New Roman, Mẫu Excel & Bản in PDF A4:**
+  - Thêm `backend/services/excel_style.py` định dạng font **Times New Roman**, căn lề theo ngữ nghĩa cột, kẻ khung, zebra rows và auto-fit cột cho cả xuất sao lưu danh mục, tải tệp mẫu (`?template=true`) và xuất lịch thi (`?format=xlsx`).
+  - Bổ sung chọn xuất cả **Excel (`.xlsx`)** & **CSV (`.csv`)** trên Admin Danh mục (`web/index.html`) và Admin Lịch thi toàn trường (`web/calendar.html`), nối upload `FormData` thật cho cả `.csv` và `.xlsx`, nới rộng modal Import/Export cân đối 1 hàng.
+  - Bổ sung bản in PDF chuyên dụng chuẩn A4 **Times New Roman** (`#calendar-print-sheet` A4 ngang & `#student-print-sheet` A4 dọc Phiếu dự thi cá nhân), kết hợp handler in của TV4 (`tests/print_schedule_ui_test.py`).
+- **Khung giờ ca thi chuẩn của Trường & Đồ thị xung đột:**
+  - Cập nhật khung giờ ca thi chuẩn (`Ca 1: 6h30–9h00`, `Ca 2: 9h10–11h40`, `Ca 3: 12h30–15h00`, `Ca 4: 15h10–17h40`) và tự động bỏ qua Chủ nhật khi xếp lịch.
+  - Cải thiện đồ thị Cytoscape.js: hiển thị trọng số cạnh thẳng đứng vuông góc và tăng giãn cách bố cục.
+
 ---
 
 ## [1.0.0] - 2026-12-04

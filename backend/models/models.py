@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM Models for 8 database tables.
+"""SQLAlchemy ORM Models for 9 database tables.
 
 Phụ trách: TV2 (Backend: CSDL & Dữ liệu đầu vào)
 Tham chiếu: docs/04. Database design.md & db/init/init.sql
@@ -227,3 +227,20 @@ class LichThi(Base):
     ca_thi = relationship("CaThi", back_populates="lich_this")
     mon_hoc = relationship("MonHoc", back_populates="lich_this")
     phong_thi = relationship("PhongThi", back_populates="lich_this")
+
+
+class AuditLog(Base):
+    """Bảng `audit_log`: Nhật ký thao tác quản trị & vòng đời kỳ thi."""
+
+    __tablename__ = "audit_log"
+
+    id = Column(BigInteger, primary_key=True, index=True, autoincrement=True)
+    actor_username = Column(String(50), nullable=False)
+    actor_role = Column(String(20), nullable=False)
+    action = Column(String(50), nullable=False)
+    target_entity = Column(String(50), nullable=False)
+    target_id = Column(String(64), nullable=True)
+    summary = Column(String(1000), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

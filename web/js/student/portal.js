@@ -1134,6 +1134,37 @@ function renderStudentScheduleState({ exams = [], scheduleItems = [] } = {}) {
   return { publishedCount: publishedExams.length, renderedItems: visibleItems.length };
 }
 
+/**
+ * Mở hộp thoại In lịch thi / Lưu PDF cho Sinh viên (Phiếu dự thi cá nhân A4 Times New Roman).
+ * Tự động đóng modal chi tiết môn thi nếu đang mở và kết xuất phiếu dự thi mới nhất.
+ */
+function printStudentExamSchedule() {
+  if (typeof closeStudentEventModal === "function") {
+    closeStudentEventModal();
+  }
+  const activeExam = Array.isArray(studentPublishedExams)
+    ? studentPublishedExams.find((ex) => ex && String(ex.id) === String(studentActiveExamId)) || null
+    : null;
+  renderStudentPrintSheet(studentScheduleEvents, activeExam);
+  if (studentCalendarInstance && typeof studentCalendarInstance.updateSize === "function") {
+    studentCalendarInstance.updateSize();
+  }
+  if (typeof window !== "undefined" && typeof window.print === "function") {
+    window.print();
+    return true;
+  }
+  return false;
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("beforeprint", () => {
+    const activeExam = Array.isArray(studentPublishedExams)
+      ? studentPublishedExams.find((ex) => ex && String(ex.id) === String(studentActiveExamId)) || null
+      : null;
+    renderStudentPrintSheet(studentScheduleEvents, activeExam);
+  });
+}
+
 document.addEventListener("keydown", (evt) => {
   if (evt && evt.key === "Escape") {
     closeStudentEventModal();

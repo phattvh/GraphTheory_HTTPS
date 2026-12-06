@@ -693,7 +693,7 @@ function renderCustomEventContent(arg) {
 
 /**
  * Trả về cấu hình khởi tạo FullCalendar với chế độ xem Tuần (timeGridWeek), Ngày (timeGridDay) & Tháng (dayGridMonth)
- * cùng 4 hàng Ca thi cố định (Ca 1: 7h30-9h00, Ca 2: 9h30-11h00, Ca 3: 13h30-15h00, Ca 4: 15h30-17h00).
+ * cùng 4 hàng Ca thi cố định (Ca 1: 6h30-9h00, Ca 2: 9h10-11h40, Ca 3: 12h30-15h00, Ca 4: 15h10-17h40).
  * @param {string} initialView
  */
 function normalizeCalendarViewName(viewName) {
@@ -1501,7 +1501,7 @@ function buildCalendarExportQueryParams(format = "xlsx", rawSearch = "") {
     return params;
   }
 
-  // Ô tìm kiếm lịch hỗ trợ từ khóa "Ca 1".."Ca 4" (kể cả gợi ý datalist "Ca 1: 7h30 - 9h00"),
+  // Ô tìm kiếm lịch hỗ trợ từ khóa "Ca 1".."Ca 4" (kể cả gợi ý datalist "Ca 1: 6h30 - 9h00"),
   // trong khi backend /export/lich_thi lọc ca thi bằng tham số stt_ca thay vì q.
   const shiftMatch = searchQuery.match(/^ca\s+([1-9]\d*)(?:\s*:.*)?$/i);
   if (shiftMatch) {
@@ -1646,6 +1646,31 @@ function initExamFullCalendar() {
   scheduleCalendarLayoutSync(activeFilteredEvents);
   loadCalendarScheduleFromApi();
   return adminCalendarInstance;
+}
+
+/**
+ * Mở hộp thoại In lịch thi / Lưu PDF của trình duyệt (bản in A4 ngang Times New Roman).
+ * Tự động đóng modal chi tiết ca thi nếu đang mở và kết xuất bảng bản in mới nhất.
+ */
+function printAdminCalendarSchedule() {
+  if (typeof closeCalendarEventModal === "function") {
+    closeCalendarEventModal();
+  }
+  renderCalendarPrintSheet(activeFilteredEvents);
+  if (adminCalendarInstance && typeof adminCalendarInstance.updateSize === "function") {
+    adminCalendarInstance.updateSize();
+  }
+  if (typeof window !== "undefined" && typeof window.print === "function") {
+    window.print();
+    return true;
+  }
+  return false;
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("beforeprint", () => {
+    renderCalendarPrintSheet(activeFilteredEvents);
+  });
 }
 
 document.addEventListener("keydown", (evt) => {

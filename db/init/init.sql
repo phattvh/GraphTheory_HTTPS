@@ -116,6 +116,18 @@ CREATE TABLE IF NOT EXISTS lich_thi (
     CONSTRAINT uq_lich_phong UNIQUE (ca_thi_id, phong_thi_id)
 );
 
+-- 3.2. Bảng audit_log: Nhật ký thao tác quản trị & vòng đời kỳ thi (Mục 2)
+CREATE TABLE IF NOT EXISTS audit_log (
+    id BIGSERIAL PRIMARY KEY,
+    actor_username VARCHAR(50) NOT NULL,
+    actor_role VARCHAR(20) NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    target_entity VARCHAR(50) NOT NULL,
+    target_id VARCHAR(64),
+    summary TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- =============================================================================
 -- 4. ĐÁNH CHỈ MỤC BỔ SUNG (INDEXING STRATEGY)
 -- =============================================================================
@@ -128,6 +140,15 @@ CREATE INDEX IF NOT EXISTS idx_dang_ky_thi_ky_thi_sv  ON dang_ky_thi(ky_thi_id, 
 CREATE INDEX IF NOT EXISTS idx_ca_thi_ky_thi          ON ca_thi(ky_thi_id);
 CREATE INDEX IF NOT EXISTS idx_lich_thi_ca_thi        ON lich_thi(ca_thi_id);
 CREATE INDEX IF NOT EXISTS idx_lich_thi_mon_hoc       ON lich_thi(mon_hoc_id);
+
+-- 4.3. Tối ưu phân trang & tìm kiếm phía Server (Mục 3) và Nhật ký thao tác (Mục 2)
+CREATE INDEX IF NOT EXISTS idx_mon_hoc_ten_mon        ON mon_hoc(ten_mon);
+CREATE INDEX IF NOT EXISTS idx_sinh_vien_ho_ten       ON sinh_vien(ho_ten);
+CREATE INDEX IF NOT EXISTS idx_sinh_vien_lop          ON sinh_vien(lop_sinh_hoat);
+CREATE INDEX IF NOT EXISTS idx_ky_thi_trang_thai      ON ky_thi(trang_thai);
+CREATE INDEX IF NOT EXISTS idx_phong_thi_ten_phong    ON phong_thi(ten_phong);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created_at   ON audit_log(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_log_action       ON audit_log(action);
 
 -- =============================================================================
 -- 5. SEED TÀI KHOẢN ADMIN MẶC ĐỊNH CHO MÔI TRƯỜNG DEV/DEMO

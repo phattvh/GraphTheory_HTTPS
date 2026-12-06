@@ -12,7 +12,7 @@ const CRUD_API_ENDPOINTS = {
   dang_ky_thi: "/dang-ky-thi",
 };
 
-const CRUD_FETCH_LIMIT = 500;
+const CRUD_DEFAULT_PAGE_SIZE = 25;
 
 let studentRecords = [];
 let editingMssv = null;
@@ -28,6 +28,16 @@ const crudEntityState = {
   phong_thi: { loading: false, loaded: false, error: "" },
   dang_ky_thi: { loading: false, loaded: false, error: "" },
 };
+
+const crudPaginationState = {
+  ky_thi: { page: 1, pageSize: CRUD_DEFAULT_PAGE_SIZE, total: 0, q: "" },
+  mon_hoc: { page: 1, pageSize: CRUD_DEFAULT_PAGE_SIZE, total: 0, q: "" },
+  sinh_vien: { page: 1, pageSize: CRUD_DEFAULT_PAGE_SIZE, total: 0, q: "" },
+  phong_thi: { page: 1, pageSize: CRUD_DEFAULT_PAGE_SIZE, total: 0, q: "" },
+  dang_ky_thi: { page: 1, pageSize: CRUD_DEFAULT_PAGE_SIZE, total: 0, q: "" },
+};
+
+const crudSearchDebounceTimers = {};
 
 const CRUD_MODAL_IDS = [
   "course-crud-modal",
@@ -204,8 +214,21 @@ async function loadCrudEntity(entity, options = {}) {
   }
 
   const state = crudEntityState[entity];
+  const pg = crudPaginationState[entity];
   if (state.loading && !options.force) {
     return [];
+  }
+
+  if (options.page != null) {
+    pg.page = Math.max(1, Number(options.page) || 1);
+  }
+  if (options.pageSize != null) {
+    pg.pageSize = Math.max(1, Number(options.pageSize) || CRUD_DEFAULT_PAGE_SIZE);
+    pg.page = 1;
+  }
+  if (options.q !== undefined) {
+    pg.q = String(options.q || "").trim();
+    pg.page = 1;
   }
 
   state.loading = true;
@@ -214,8 +237,34 @@ async function loadCrudEntity(entity, options = {}) {
   renderEntityByKey(entity);
 
   try {
-    const data = await apiFetch(`${endpoint}?limit=${CRUD_FETCH_LIMIT}`, { method: "GET" });
-    const rows = Array.isArray(data) ? data : [];
+    const skip = (pg.page - 1) * pg.pageSize;
+    const params = new URLSearchParams({
+      skip: String(skip),
+      limit: String(pg.pageSize),
+    });
+    if (pg.q) params.set("q", pg.q);
+
+    const rawResp = await apiFetch(`${endpoint}?${params.toString()}`, {
+      method: "GET",
+      parseJson: false,
+    });
+    let rows = [];
+    let totalHeader = null;
+    if (Array.isArray(rawResp)) {
+      rows = rawResp;
+    } else if (rawResp && typeof rawResp.json === "function") {
+      if (rawResp.headers && typeof rawResp.headers.get === "function") {
+        const hdr = rawResp.headers.get("X-Total-Count");
+        if (hdr !== null && hdr !== "") {
+          const parsedTotal = Number.parseInt(hdr, 10);
+          if (Number.isFinite(parsedTotal) && parsedTotal >= 0) totalHeader = parsedTotal;
+        }
+      }
+      const parsed = await rawResp.json();
+      rows = Array.isArray(parsed) ? parsed : [];
+    }
+
+    pg.total = totalHeader !== null ? totalHeader : skip + rows.length;
 
     if (entity === "mon_hoc") courseRecords = rows;
     else if (entity === "sinh_vien") studentRecords = rows;
@@ -239,10 +288,104 @@ async function loadCrudEntity(entity, options = {}) {
     state.loading = false;
     setPanelBusyAttr(entity, false);
     renderEntityByKey(entity);
+    renderCrudPaginationBar(entity);
     if (entity === "mon_hoc" || entity === "sinh_vien" || entity === "ky_thi") {
       renderRegistrationTable();
     }
   }
+}
+
+function loadCrudEntityFromApi(entity, options = {}) {
+  return loadCrudEntity(entity, options);
+}
+
+function renderCrudPaginationBar(entity) {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const panel = document.getElementById(`crud-panel-${entity}`);
+  if (!panel) return;
+
+  const pg = crudPaginationState[entity];
+  if (!pg) return;
+
+  const barId = `crud-pagination-${entity}`;
+  let bar = document.getElementById(barId);
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = barId;
+    bar.className =
+      "mt-3 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 no-print";
+    panel.appendChild(bar);
+  }
+  while (bar.firstChild) bar.removeChild(bar.firstChild);
+
+  const total = Math.max(0, Number(pg.total) || 0);
+  const totalPages = Math.max(1, Math.ceil(total / pg.pageSize));
+  const startIdx = total === 0 ? 0 : (pg.page - 1) * pg.pageSize + 1;
+  const endIdx = Math.min(total, pg.page * pg.pageSize);
+
+  const infoSpan = document.createElement("span");
+  infoSpan.className = "tabular-nums";
+  infoSpan.textContent =
+    total === 0
+      ? "Hiển thị 0 bản ghi"
+      : `Hiển thị ${startIdx}–${endIdx} / tổng ${total} bản ghi`;
+
+  const controls = document.createElement("div");
+  controls.className = "flex items-center gap-2";
+
+  const sizeSelect = document.createElement("select");
+  sizeSelect.setAttribute("aria-label", `Số dòng mỗi trang (${entity})`);
+  sizeSelect.className =
+    "px-2 py-1 rounded-md border border-slate-300 bg-white text-xs text-slate-700";
+  [25, 50, 100].forEach((sz) => {
+    const opt = document.createElement("option");
+    opt.value = String(sz);
+    opt.textContent = `${sz} / trang`;
+    if (sz === pg.pageSize) opt.selected = true;
+    sizeSelect.appendChild(opt);
+  });
+  sizeSelect.onchange = () => {
+    loadCrudEntity(entity, { pageSize: Number(sizeSelect.value), force: true });
+  };
+
+  const prevBtn = document.createElement("button");
+  prevBtn.type = "button";
+  prevBtn.disabled = pg.page <= 1;
+  prevBtn.className =
+    "px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition";
+  prevBtn.textContent = "Trước";
+  prevBtn.onclick = () => {
+    if (pg.page > 1) loadCrudEntity(entity, { page: pg.page - 1, force: true });
+  };
+
+  const pageLabel = document.createElement("span");
+  pageLabel.className = "font-semibold text-slate-800 tabular-nums px-1";
+  pageLabel.textContent = `Trang ${pg.page} / ${totalPages}`;
+
+  const nextBtn = document.createElement("button");
+  nextBtn.type = "button";
+  nextBtn.disabled = pg.page >= totalPages;
+  nextBtn.className =
+    "px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition";
+  nextBtn.textContent = "Sau";
+  nextBtn.onclick = () => {
+    if (pg.page < totalPages) loadCrudEntity(entity, { page: pg.page + 1, force: true });
+  };
+
+  controls.append(sizeSelect, prevBtn, pageLabel, nextBtn);
+  bar.append(infoSpan, controls);
+}
+
+function scheduleServerSearch(entity, rawQuery) {
+  if (!isCrudApiEnabled() || !hasAdminSessionForCrud()) return;
+  const pg = crudPaginationState[entity];
+  if (!pg) return;
+  const q = String(rawQuery || "").trim();
+  if (pg.q === q && crudEntityState[entity] && crudEntityState[entity].loaded) return;
+  clearTimeout(crudSearchDebounceTimers[entity]);
+  crudSearchDebounceTimers[entity] = setTimeout(() => {
+    loadCrudEntity(entity, { q, page: 1, force: true });
+  }, 250);
 }
 
 /**
@@ -822,9 +965,40 @@ function renderStudentTable() {
       () => startEditStudent(sv.mssv),
       () => deleteStudent(sv.mssv)
     );
+    const btnGroup = tdAct.firstElementChild || tdAct;
+    const btnReset = document.createElement("button");
+    btnReset.type = "button";
+    btnReset.setAttribute("data-reset-password", String(sv.mssv || ""));
+    btnReset.className =
+      "px-2.5 py-1 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-xs transition cursor-pointer";
+    btnReset.textContent = "Đổi mật khẩu";
+    btnReset.onclick = () => resetStudentPassword(sv);
+    btnGroup.append(btnReset);
     tr.append(tdSelect, tdMssv, tdName, tdEmail, tdClass, tdAct);
     tbody.appendChild(tr);
   });
+}
+
+function resetStudentPassword(sv) {
+  if (!sv || !sv.mssv) return;
+  const label = `${sv.mssv} - ${sv.ho_ten || ""}`.trim();
+  openDeleteAlert(
+    "Đặt lại mật khẩu sinh viên",
+    `Đặt lại mật khẩu tài khoản sinh viên "${label}" về mặc định (MSSV: ${sv.mssv})? Nếu chưa có tài khoản đăng nhập, hệ thống sẽ tự tạo mới.`,
+    async () => {
+      if (isCrudApiEnabled() && sv.id != null) {
+        const res = await apiFetch(`/sinh-vien/${sv.id}/reset-password`, {
+          method: "POST",
+        });
+        showCrudFeedback(
+          (res && res.message) || `Đã đặt lại mật khẩu tài khoản ${sv.mssv} về MSSV.`,
+          "success"
+        );
+      } else {
+        showCrudFeedback(`Đã đặt lại mật khẩu tài khoản ${sv.mssv} về MSSV.`, "success");
+      }
+    }
+  );
 }
 
 function resetStudentForm() {
@@ -833,7 +1007,9 @@ function resetStudentForm() {
   const form = document.getElementById("student-crud-form");
   const mssvInput = document.getElementById("sv-form-mssv");
   const errEl = document.getElementById("student-form-error");
+  const createAccWrap = document.getElementById("sv-create-account-wrap");
   if (form) form.reset();
+  if (createAccWrap && createAccWrap.classList) createAccWrap.classList.remove("hidden");
   setInputLockedState(mssvInput, false);
   if (errEl) errEl.textContent = "";
 }
@@ -866,6 +1042,7 @@ async function saveStudentForm(event) {
   const ho_ten = nameInput.value.trim();
   const email = emailInput.value.trim();
   const lop_sinh_hoat = classInput.value.trim().toUpperCase();
+  const tao_tai_khoan = true;
   if (!mssv || !ho_ten) {
     if (errEl) errEl.textContent = "Vui lòng nhập đầy đủ MSSV và họ tên sinh viên.";
     return;
@@ -897,10 +1074,15 @@ async function saveStudentForm(event) {
             ho_ten,
             email: email || null,
             lop_sinh_hoat: lop_sinh_hoat || null,
+            tao_tai_khoan,
           },
         });
         studentRecords.unshift(saved);
-        showCrudFeedback(`Đã thêm mới sinh viên ${saved.mssv}.`);
+        showCrudFeedback(
+          tao_tai_khoan
+            ? `Đã thêm sinh viên ${saved.mssv} và tạo tài khoản đăng nhập (mật khẩu = ${saved.mssv}).`
+            : `Đã thêm mới sinh viên ${saved.mssv}.`
+        );
       }
       closeStudentModal();
       renderStudentTable();
@@ -937,6 +1119,8 @@ function startEditStudent(mssv) {
   document.getElementById("sv-form-hoten").value = sv.ho_ten || "";
   document.getElementById("sv-form-email").value = sv.email || "";
   document.getElementById("sv-form-lop").value = sv.lop_sinh_hoat || "";
+  const createAccWrap = document.getElementById("sv-create-account-wrap");
+  if (createAccWrap && createAccWrap.classList) createAccWrap.classList.add("hidden");
   const errEl = document.getElementById("student-form-error");
   if (errEl) errEl.textContent = "";
   const titleEl = document.getElementById("student-modal-title");
@@ -954,7 +1138,7 @@ function deleteStudent(mssv) {
     `Bạn có chắc chắn muốn xóa sinh viên "${label}"? Hành động này không thể hoàn tác.`,
     async () => {
       if (isCrudApiEnabled() && sv && sv.id != null) {
-        await apiFetch(`/sinh-vien/${sv.id}`, { method: "DELETE" });
+        await apiFetch(`/sinh-vien/${sv.id}?xoa_tai_khoan=true`, { method: "DELETE" });
         showCrudFeedback(`Đã xóa sinh viên ${sv.mssv}.`);
       }
       studentRecords = studentRecords.filter((s) => s.mssv !== mssv);
@@ -1075,6 +1259,7 @@ function renderExamTable() {
       () => startEditExam(kt.ma_ky_thi),
       () => deleteExam(kt.ma_ky_thi)
     );
+    const btnGroup = tdAct.firstElementChild || tdAct;
     if (kt.trang_thai !== "cong_bo") {
       const pubBtn = document.createElement("button");
       pubBtn.type = "button";
@@ -1083,12 +1268,45 @@ function renderExamTable() {
         "px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs transition cursor-pointer";
       pubBtn.textContent = "Công bố";
       pubBtn.onclick = () => publishExamFromCrud(kt);
-      const btnGroup = tdAct.firstElementChild || tdAct;
       btnGroup.append(pubBtn);
+    } else {
+      const unpubBtn = document.createElement("button");
+      unpubBtn.type = "button";
+      unpubBtn.setAttribute("data-unpublish-exam", String(kt.ma_ky_thi || ""));
+      unpubBtn.className =
+        "px-2.5 py-1 rounded-md border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-xs transition cursor-pointer";
+      unpubBtn.textContent = "Hủy công bố";
+      unpubBtn.onclick = () => unpublishExamFromCrud(kt);
+      btnGroup.append(unpubBtn);
     }
     tr.append(tdSelect, tdCode, tdName, tdRange, tdShifts, tdStatus, tdAct);
     tbody.appendChild(tr);
   });
+}
+
+function unpublishExamFromCrud(kt) {
+  if (!kt) return;
+  openDeleteAlert(
+    "Xác nhận hủy công bố kỳ thi",
+    `Hủy công bố kỳ thi "${kt.ma_ky_thi} - ${kt.ten_ky_thi}" về trạng thái "Đã xếp lịch"? Sinh viên sẽ tạm thời không thấy lịch thi này cho tới khi công bố lại.`,
+    async () => {
+      if (isCrudApiEnabled() && kt.id != null) {
+        const updated = await apiFetch(`/ky-thi/${kt.id}/trang-thai`, {
+          method: "PATCH",
+          body: { trang_thai: "da_xep_lich" },
+        });
+        const idx = examRecords.findIndex((e) => e.id === kt.id || e.ma_ky_thi === kt.ma_ky_thi);
+        if (idx >= 0) examRecords[idx] = updated || { ...examRecords[idx], trang_thai: "da_xep_lich" };
+      } else {
+        kt.trang_thai = "da_xep_lich";
+      }
+      renderExamTable();
+      if (typeof renderSidebarRecentExams === "function") {
+        renderSidebarRecentExams(examRecords);
+      }
+      showCrudFeedback(`Đã hủy công bố kỳ thi ${kt.ma_ky_thi} về trạng thái Đã xếp lịch.`, "success");
+    }
+  );
 }
 
 function resetExamForm() {
@@ -2109,7 +2327,7 @@ async function saveRegistrationForm(event) {
           }
           editingRegistrationId = created.id != null ? created.id : prevId;
           try {
-            const refreshed = await apiFetch(`${CRUD_API_ENDPOINTS.dang_ky_thi}?limit=${CRUD_FETCH_LIMIT}`, { method: "GET" });
+            const refreshed = await apiFetch(`${CRUD_API_ENDPOINTS.dang_ky_thi}?limit=${CRUD_PAGE_SIZE_DEFAULT}`, { method: "GET" });
             if (Array.isArray(refreshed)) {
               registrationRecords = refreshed;
             }
@@ -2585,8 +2803,12 @@ function renderImportPreview(result) {
 function updateImportEntityGuide() {
   const selectEl = document.getElementById("import-entity-select");
   const guideEl = document.getElementById("import-required-cols");
-  if (!guideEl) return;
+  const createAccWrap = document.getElementById("import-create-accounts-wrap");
   const entity = (selectEl && selectEl.value) || activeCrudEntity || "mon_hoc";
+  if (createAccWrap && createAccWrap.classList) {
+    createAccWrap.classList.toggle("hidden", entity !== "sinh_vien");
+  }
+  if (!guideEl) return;
   const schema = IMPORT_SCHEMAS[entity];
   if (!schema) {
     guideEl.textContent = "";
@@ -2889,22 +3111,27 @@ async function submitImportForm(event) {
     try {
       const formData = new FormData();
       formData.append("file", selectedImportFile);
-      const res = await apiFetch(`/import/${encodeURIComponent(entity)}`, {
+      const querySuffix = entity === "sinh_vien" ? "?tao_tai_khoan=true" : "";
+      const res = await apiFetch(`/import/${encodeURIComponent(entity)}${querySuffix}`, {
         method: "POST",
         body: formData,
       });
-      const total = Number((res && (res.total_rows ?? res.processed_rows)) || 0);
-      const created = Number((res && res.created_count) || 0);
-      const updated = Number((res && res.updated_count) || 0);
+      const total = Number((res && (res.total_rows ?? res.imported_count)) || 0);
+      const created = Number((res && (res.imported_count ?? res.created_count)) || 0);
+      const createdAccs = Number((res && res.created_accounts_count) || 0);
       if (typeof loadCrudEntityFromApi === "function") {
         await loadCrudEntityFromApi(entity, { force: true });
       }
+      const accSuffix =
+        createdAccs > 0
+          ? ` Đã tự động tạo ${createdAccs} tài khoản SV (mật khẩu = MSSV).`
+          : "";
       if (statusEl) {
-        statusEl.textContent = `Đã nạp thành công ${total} dòng vào ${entityLabel} (thêm mới: ${created}, cập nhật: ${updated}).`;
+        statusEl.textContent = `Đã nạp thành công ${created}/${total} dòng vào ${entityLabel}.${accSuffix}`;
         statusEl.classList.remove("hidden");
       }
       if (typeof showCrudFeedback === "function") {
-        showCrudFeedback(`Đã nạp ${total} dòng vào ${entityLabel}.`, "success");
+        showCrudFeedback(`Đã nạp ${created} dòng vào ${entityLabel}.${accSuffix}`, "success");
       }
     } catch (err) {
       const detail = err && err.detail;
@@ -3187,6 +3414,20 @@ document.addEventListener("DOMContentLoaded", () => {
   if (isCrudApiEnabled() && hasAdminSessionForCrud()) {
     loadAllCrudEntities();
   }
+
+  const serverSearchBindings = [
+    ["mon_hoc", "course-search-input"],
+    ["sinh_vien", "student-search-input"],
+    ["ky_thi", "exam-search-input"],
+    ["phong_thi", "room-search-input"],
+    ["dang_ky_thi", "registration-search-input"],
+  ];
+  serverSearchBindings.forEach(([entityKey, inputId]) => {
+    const inp = document.getElementById(inputId);
+    if (inp) {
+      inp.addEventListener("input", () => scheduleServerSearch(entityKey, inp.value));
+    }
+  });
 
   const dropzone = document.getElementById("import-dropzone");
   if (dropzone) {

@@ -11,8 +11,8 @@ class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ten_dang_nhap: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)
-    ] = Field(..., examples=["admin"])
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ] = Field(..., examples=["22110001"])
     mat_khau: str = Field(..., min_length=1, max_length=128, examples=["admin123"])
 
 
@@ -31,3 +31,14 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+
+
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mat_khau_hien_tai: str = Field(..., min_length=1, max_length=128)
+    mat_khau_moi: str = Field(..., min_length=6, max_length=128)
+
+
+class ChangePasswordResponse(BaseModel):
+    message: str

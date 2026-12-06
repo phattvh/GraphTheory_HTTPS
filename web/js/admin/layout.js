@@ -60,18 +60,6 @@ const ADMIN_PAGES = {
   },
 };
 
-function switchAdminTab(tabId) {
-  const map = {
-    "tab-crud": "/index.html",
-    "tab-graph": "/graph.html",
-    "tab-calendar": "/calendar.html",
-    "tab-stats": "/stats.html",
-  };
-  if (map[tabId]) {
-    window.location.href = map[tabId];
-  }
-}
-
 function openRightDrawer() {
   const sidebar = document.getElementById("admin-sidebar");
   const backdrop = document.getElementById("right-drawer-backdrop");
@@ -173,6 +161,16 @@ function initAdminShell(activePage) {
               Quản trị viên
             </span>
           </div>
+
+          <button type="button" id="btn-admin-audit-log" onclick="openAuditLogModal()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition whitespace-nowrap">
+            <span>Nhật ký</span>
+          </button>
+
+          <button type="button" id="btn-admin-change-password" onclick="openChangePasswordModal()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-xs font-semibold text-slate-700 transition whitespace-nowrap">
+            <span>Đổi mật khẩu</span>
+          </button>
 
           <button type="button" id="btn-admin-logout" onclick="handleLogout()"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-xs font-semibold text-slate-700 transition whitespace-nowrap">
@@ -290,8 +288,227 @@ async function loadSidebarRecentExams() {
   }
 }
 
+const auditLogState = { page: 1, pageSize: 15, total: 0, q: "" };
+
+function ensureAuditLogModal() {
+  if (typeof document === "undefined" || !document.body) return null;
+  let modal = document.getElementById("https-audit-log-modal");
+  if (modal) return modal;
+
+  modal = document.createElement("div");
+  modal.id = "https-audit-log-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-labelledby", "https-audit-title");
+  modal.className =
+    "hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print";
+  modal.addEventListener("click", (evt) => {
+    if (evt.target === modal) closeAuditLogModal();
+  });
+
+  const panel = document.createElement("div");
+  panel.className =
+    "w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]";
+
+  const header = document.createElement("div");
+  header.className = "flex items-center justify-between px-6 py-4 border-b border-slate-200";
+  const title = document.createElement("h3");
+  title.id = "https-audit-title";
+  title.className = "text-sm font-bold text-slate-900";
+  title.textContent = "Nhật ký thao tác hệ thống (Audit Log)";
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.setAttribute("aria-label", "Đóng nhật ký thao tác");
+  closeBtn.className =
+    "w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition";
+  closeBtn.textContent = "×";
+  closeBtn.onclick = closeAuditLogModal;
+  header.append(title, closeBtn);
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "px-6 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2";
+  const searchInput = document.createElement("input");
+  searchInput.id = "audit-log-search";
+  searchInput.type = "search";
+  searchInput.placeholder = "Tìm theo người thao tác, hành động, nội dung...";
+  searchInput.className =
+    "flex-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500";
+  let timer = null;
+  searchInput.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      auditLogState.q = searchInput.value.trim();
+      auditLogState.page = 1;
+      loadAuditLogsPage();
+    }, 250);
+  });
+  const refreshBtn = document.createElement("button");
+  refreshBtn.type = "button";
+  refreshBtn.className =
+    "px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition";
+  refreshBtn.textContent = "Làm mới";
+  refreshBtn.onclick = () => loadAuditLogsPage();
+  toolbar.append(searchInput, refreshBtn);
+
+  const body = document.createElement("div");
+  body.className = "flex-1 overflow-y-auto px-6 py-3";
+  const table = document.createElement("table");
+  table.className = "w-full text-xs border-collapse";
+  const thead = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  headRow.className = "border-b border-slate-200 text-slate-600 text-left";
+  ["Thời gian", "Tài khoản", "Hành động", "Đối tượng", "Chi tiết"].forEach((lbl) => {
+    const th = document.createElement("th");
+    th.className = "py-2 px-2 font-semibold";
+    th.textContent = lbl;
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+  const tbody = document.createElement("tbody");
+  tbody.id = "audit-log-tbody";
+  tbody.className = "divide-y divide-slate-100";
+  table.append(thead, tbody);
+  body.appendChild(table);
+
+  const footer = document.createElement("div");
+  footer.className =
+    "px-6 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-600";
+  const infoEl = document.createElement("span");
+  infoEl.id = "audit-log-page-info";
+  infoEl.textContent = "Đang tải...";
+  const nav = document.createElement("div");
+  nav.className = "flex items-center gap-2";
+  const prevBtn = document.createElement("button");
+  prevBtn.id = "audit-log-prev";
+  prevBtn.type = "button";
+  prevBtn.className =
+    "px-3 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold disabled:opacity-50";
+  prevBtn.textContent = "Trước";
+  prevBtn.onclick = () => {
+    if (auditLogState.page > 1) {
+      auditLogState.page -= 1;
+      loadAuditLogsPage();
+    }
+  };
+  const nextBtn = document.createElement("button");
+  nextBtn.id = "audit-log-next";
+  nextBtn.type = "button";
+  nextBtn.className =
+    "px-3 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold disabled:opacity-50";
+  nextBtn.textContent = "Sau";
+  nextBtn.onclick = () => {
+    const maxPage = Math.max(1, Math.ceil(auditLogState.total / auditLogState.pageSize));
+    if (auditLogState.page < maxPage) {
+      auditLogState.page += 1;
+      loadAuditLogsPage();
+    }
+  };
+  nav.append(prevBtn, nextBtn);
+  footer.append(infoEl, nav);
+
+  panel.append(header, toolbar, body, footer);
+  modal.appendChild(panel);
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function openAuditLogModal() {
+  const modal = ensureAuditLogModal();
+  if (!modal) return false;
+  auditLogState.page = 1;
+  modal.classList.remove("hidden");
+  loadAuditLogsPage();
+  return true;
+}
+
+function closeAuditLogModal() {
+  const modal = document.getElementById("https-audit-log-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+async function loadAuditLogsPage() {
+  const tbody = document.getElementById("audit-log-tbody");
+  const infoEl = document.getElementById("audit-log-page-info");
+  const prevBtn = document.getElementById("audit-log-prev");
+  const nextBtn = document.getElementById("audit-log-next");
+  if (!tbody) return;
+
+  while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+  const loadingTr = document.createElement("tr");
+  const loadingTd = document.createElement("td");
+  loadingTd.colSpan = 5;
+  loadingTd.className = "py-6 text-center text-slate-500";
+  loadingTd.textContent = "Đang tải nhật ký thao tác...";
+  loadingTr.appendChild(loadingTd);
+  tbody.appendChild(loadingTr);
+
+  try {
+    const skip = (auditLogState.page - 1) * auditLogState.pageSize;
+    const params = new URLSearchParams({
+      skip: String(skip),
+      limit: String(auditLogState.pageSize),
+    });
+    if (auditLogState.q) params.set("q", auditLogState.q);
+    const data =
+      typeof apiGet === "function"
+        ? await apiGet(`/audit-logs?${params.toString()}`)
+        : await apiFetch(`/audit-logs?${params.toString()}`);
+    const items = Array.isArray(data && data.items) ? data.items : [];
+    auditLogState.total = Number((data && data.total) || 0);
+
+    while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+    if (items.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 5;
+      td.className = "py-6 text-center text-slate-500";
+      td.textContent = "Chưa có bản ghi nhật ký nào.";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    } else {
+      items.forEach((row) => {
+        const tr = document.createElement("tr");
+        const dt = row.created_at ? new Date(row.created_at).toLocaleString("vi-VN") : "--";
+        const cols = [
+          dt,
+          `${row.actor_username || "--"} (${row.actor_role || ""})`,
+          row.action || "--",
+          row.target_id ? `${row.target_entity}#${row.target_id}` : row.target_entity || "--",
+          row.summary || "",
+        ];
+        cols.forEach((val, idx) => {
+          const td = document.createElement("td");
+          td.className = idx === 2 ? "py-2 px-2 font-mono font-semibold text-blue-700" : "py-2 px-2 text-slate-700";
+          td.textContent = val;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    const totalPages = Math.max(1, Math.ceil(auditLogState.total / auditLogState.pageSize));
+    if (infoEl) {
+      infoEl.textContent = `Trang ${auditLogState.page} / ${totalPages} (tổng ${auditLogState.total} bản ghi)`;
+    }
+    if (prevBtn) prevBtn.disabled = auditLogState.page <= 1;
+    if (nextBtn) nextBtn.disabled = auditLogState.page >= totalPages;
+  } catch (err) {
+    while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 5;
+    td.className = "py-6 text-center text-red-600";
+    td.textContent = (err && err.message) || "Không thể tải nhật ký thao tác.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+}
+
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeRightDrawer();
+  if (e.key === "Escape") {
+    closeRightDrawer();
+    closeAuditLogModal();
+  }
 });
 
 document.addEventListener("DOMContentLoaded", () => {

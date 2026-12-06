@@ -195,6 +195,15 @@ class SinhVienBase(BaseModel):
 class SinhVienCreate(SinhVienBase):
     model_config = ConfigDict(extra="forbid")
 
+    tao_tai_khoan: bool = False
+
+
+class ResetPasswordOut(BaseModel):
+    ten_dang_nhap: str
+    mssv: str
+    created: bool
+    message: str
+
 
 class SinhVienUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
