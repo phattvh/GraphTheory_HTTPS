@@ -72,12 +72,108 @@ textarea:disabled {
   }
 }
 
+.print-only {
+  display: none;
+}
+
 @media print {
   .no-print {
     display: none !important;
   }
+  .print-only {
+    display: block !important;
+  }
   body {
     background: var(--https-paper) !important;
+    color: var(--https-ink) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .https-print-sheet {
+    font-family: "Times New Roman", Times, serif !important;
+    color: #0f172a !important;
+    background: #ffffff !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .https-print-sheet h1 {
+    font-size: 16pt !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    color: #1e3a5f !important;
+    margin: 0 0 4pt 0 !important;
+    letter-spacing: 0.02em !important;
+  }
+  .https-print-sheet .https-print-subtitle {
+    font-size: 11pt !important;
+    font-style: italic !important;
+    text-align: center !important;
+    color: #334155 !important;
+    margin: 0 0 10pt 0 !important;
+  }
+  .https-print-sheet .https-print-meta {
+    display: flex !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 8pt !important;
+    font-size: 11pt !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 4pt !important;
+    padding: 8pt 10pt !important;
+    margin-bottom: 10pt !important;
+    background: #f8fafc !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .https-print-sheet table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 10.5pt !important;
+    line-height: 1.35 !important;
+  }
+  .https-print-sheet thead {
+    display: table-header-group !important;
+  }
+  .https-print-sheet tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .https-print-sheet th {
+    background: #1e3a5f !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+    padding: 6pt 6pt !important;
+    border: 1px solid #1e3a5f !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .https-print-sheet td {
+    padding: 5.5pt 6pt !important;
+    border: 1px solid #cbd5e1 !important;
+    vertical-align: middle !important;
+    color: #0f172a !important;
+  }
+  .https-print-sheet tbody tr:nth-child(even) td {
+    background: #f8fafc !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .https-print-sheet .col-center {
+    text-align: center !important;
+  }
+  .https-print-sheet .col-right {
+    text-align: right !important;
+  }
+  .https-print-sheet .col-left {
+    text-align: left !important;
+  }
+  .https-print-sheet .https-print-footer {
+    margin-top: 12pt !important;
+    font-size: 10pt !important;
+    font-style: italic !important;
+    color: #334155 !important;
   }
 }
 

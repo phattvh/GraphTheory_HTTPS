@@ -531,7 +531,118 @@ function setStudentScheduleEvents(eventsList = [], exam = null, emptyMessage = "
 
   renderStudentExamList(studentScheduleEvents, emptyMessage);
   updateStudentPortalSummary(exam, studentScheduleEvents, emptyMessage);
+  renderStudentPrintSheet(studentScheduleEvents, exam);
   return studentScheduleEvents;
+}
+
+function formatStudentPrintDateVi(isoStr) {
+  const s = String(isoStr || "").slice(0, 10);
+  const parts = s.split("-");
+  if (parts.length !== 3) return s || "--";
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+/**
+ * Kết xuất Phiếu dự thi cá nhân chuẩn A4 dọc (Times New Roman, 0 cắt cột, thuần DOM API).
+ * @param {Array<Record<string, any>>} eventsList
+ * @param {Record<string, any>|null} exam
+ */
+function renderStudentPrintSheet(eventsList = studentScheduleEvents, exam = null) {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  const tbody = document.getElementById("student-print-tbody");
+  if (!tbody) return;
+
+  const user = typeof getCurrentUser === "function" ? getCurrentUser() : null;
+  const fullNameEl = document.getElementById("student-print-fullname");
+  const mssvEl = document.getElementById("student-print-mssv");
+  const countEl = document.getElementById("student-print-count");
+  const examMetaEl = document.getElementById("student-print-exam-meta");
+
+  const list = Array.isArray(eventsList) ? [...eventsList] : [];
+  list.sort((a, b) => {
+    const da = String(a.ngay_thi || "");
+    const db = String(b.ngay_thi || "");
+    if (da !== db) return da.localeCompare(db);
+    const ca = Number(a.stt_ca || 0) - Number(b.stt_ca || 0);
+    if (ca !== 0) return ca;
+    return String(a.ma_mon || "").localeCompare(String(b.ma_mon || ""));
+  });
+
+  if (fullNameEl) {
+    fullNameEl.textContent = (user && (user.ho_ten || user.ten_dang_nhap)) || "--";
+  }
+  if (mssvEl) {
+    mssvEl.textContent = (user && (user.mssv || user.ten_dang_nhap)) || "--";
+  }
+  if (countEl) {
+    countEl.textContent = String(list.length);
+  }
+  if (examMetaEl) {
+    if (exam && (exam.ten_ky_thi || exam.ma_ky_thi)) {
+      examMetaEl.textContent = exam.ma_ky_thi
+        ? `Kỳ thi: ${exam.ten_ky_thi || exam.ma_ky_thi} (${exam.ma_ky_thi})`
+        : `Kỳ thi: ${exam.ten_ky_thi}`;
+    } else {
+      const selectEl = document.getElementById("student-select-exam");
+      const selectedText =
+        selectEl && selectEl.selectedOptions && selectEl.selectedOptions[0]
+          ? selectEl.selectedOptions[0].textContent.trim()
+          : "";
+      examMetaEl.textContent = selectedText ? `Kỳ thi: ${selectedText}` : "Lịch thi cá nhân";
+    }
+  }
+
+  while (tbody.firstChild) {
+    tbody.removeChild(tbody.firstChild);
+  }
+
+  if (list.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 8;
+    td.className = "col-center";
+    td.textContent = "Chưa có môn thi nào được công bố cho tài khoản sinh viên này.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
+  list.forEach((item, idx) => {
+    const tr = document.createElement("tr");
+    const palette = STUDENT_SHIFT_PALETTE[item.stt_ca] || STUDENT_SHIFT_PALETTE[1];
+    const startClock = String(item.gio_bat_dau || "").slice(0, 5);
+    const endClock = String(item.gio_ket_thuc || "").slice(0, 5);
+    const timeText =
+      startClock && endClock ? `${startClock} - ${endClock}` : palette.timeRange || "--";
+    const roomsText = Array.isArray(item.rooms)
+      ? item.rooms.join(", ")
+      : String(item.ma_phong || item.rooms || "--");
+    const buildingsText = Array.isArray(item.buildings)
+      ? Array.from(new Set(item.buildings.filter(Boolean))).join(", ")
+      : String(item.toa_nha || "--");
+
+    const cells = [
+      { text: String(idx + 1), cls: "col-center" },
+      { text: String(item.ma_mon || "--"), cls: "col-center" },
+      { text: String(item.ten_mon || "--"), cls: "col-left" },
+      { text: formatStudentPrintDateVi(item.ngay_thi), cls: "col-center" },
+      { text: `Ca ${item.stt_ca || "--"}`, cls: "col-center" },
+      { text: timeText, cls: "col-center" },
+      { text: roomsText || "--", cls: "col-center" },
+      { text: buildingsText || "--", cls: "col-center" },
+    ];
+    cells.forEach((c) => {
+      const td = document.createElement("td");
+      td.className = c.cls;
+      td.textContent = c.text;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("beforeprint", () => renderStudentPrintSheet(studentScheduleEvents));
 }
 
 function updateStudentViewButtons(viewName) {

@@ -235,6 +235,12 @@
         transition: none;
       }
     }
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 12mm;
+      }
+    }
   </style>
 </head>
 <body data-admin-page="calendar" class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col overflow-x-clip">
@@ -248,7 +254,7 @@
       <section id="tab-calendar" class="admin-tab-section flex-1 space-y-5">
 
         <!-- Thanh tiêu đề kỳ thi, Chú giải 4 màu ca thi & Nút In Lịch Toàn Trường tách riêng nổi bật -->
-        <header class="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-slate-200">
+        <header class="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-slate-200 no-print">
           <div>
             <h1 class="font-bold text-slate-900">Lịch thi toàn trường</h1>
           </div>
@@ -452,7 +458,7 @@
         </div>
 
         <!-- Khung chính hiển thị thuần FullCalendar (Tuần / Ngày / Tháng) -->
-        <div id="admin-fullcalendar-shell" class="bg-white p-6 rounded-xl border border-slate-200 space-y-4">
+        <div id="admin-fullcalendar-shell" class="bg-white p-6 rounded-xl border border-slate-200 space-y-4 no-print">
           <!-- Trạng thái đang tải dữ liệu lịch thi -->
           <div id="calendar-loading-banner" role="status" aria-live="polite"
             class="hidden flex items-center gap-2.5 rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-xs font-medium text-blue-900 no-print">
@@ -480,6 +486,28 @@
           <!-- Container mount trực tiếp của thư viện FullCalendar.js -->
           <div id="admin-fullcalendar" class="is-shift-axis w-full" aria-label="Lịch thi toàn trường FullCalendar"></div>
         </div>
+
+        <!-- Bản in PDF / Giấy chuẩn A4 ngang (Times New Roman, không chồng đè chữ) -->
+        <section id="calendar-print-sheet" class="print-only https-print-sheet" aria-label="Bản in lịch thi toàn trường">
+          <h1>LỊCH THI TOÀN TRƯỜNG</h1>
+          <p id="calendar-print-subtitle" class="https-print-subtitle">Kỳ thi hiện tại</p>
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 5%">STT</th>
+                <th style="width: 11%">Ngày thi</th>
+                <th style="width: 7%">Ca thi</th>
+                <th style="width: 12%">Giờ thi</th>
+                <th style="width: 10%">Mã môn</th>
+                <th style="width: 28%">Tên môn học</th>
+                <th style="width: 9%">Phòng</th>
+                <th style="width: 11%">Tòa nhà</th>
+                <th style="width: 7%">Sĩ số</th>
+              </tr>
+            </thead>
+            <tbody id="calendar-print-tbody"></tbody>
+          </table>
+        </section>
       </section>
     </main>
   </div>
