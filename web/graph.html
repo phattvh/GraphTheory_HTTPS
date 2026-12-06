@@ -132,6 +132,15 @@
               </svg>
               <span id="btn-publish-schedule-label">Công bố lịch thi</span>
             </button>
+
+            <button
+              id="btn-unpublish-schedule"
+              type="button"
+              onclick="unpublishCurrentExamSchedule()"
+              class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold shadow-sm transition cursor-pointer"
+            >
+              <span>Hủy công bố</span>
+            </button>
           </div>
         </header>
 

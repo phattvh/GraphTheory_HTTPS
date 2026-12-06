@@ -247,8 +247,26 @@ def trigger_exam_schedule(
 
     Yêu cầu quyền `admin` thông qua dependency `require_admin`.
     """
+    exam = db.query(KyThi).filter(KyThi.id == exam_id).first()
+    if exam is not None and exam.trang_thai == "cong_bo":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Kỳ thi đang ở trạng thái Công bố. Vui lòng Hủy công bố về 'Đã xếp lịch' trước khi chạy xếp lịch lại.",
+        )
     try:
-        return run_exam_schedule(db, exam_id, algorithm=payload.algorithm)
+        result = run_exam_schedule(db, exam_id, algorithm=payload.algorithm)
+        from backend.services.audit_service import record_audit_log
+
+        record_audit_log(
+            db,
+            actor=_admin,
+            action="SCHEDULE_RUN",
+            target_entity="ky_thi",
+            target_id=exam_id,
+            summary=f"Chạy xếp lịch tự động ({payload.algorithm}) cho kỳ thi #{exam_id}.",
+            commit=True,
+        )
+        return result
     except ExamNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

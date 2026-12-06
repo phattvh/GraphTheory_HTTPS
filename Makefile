@@ -59,6 +59,7 @@ test-host:
 	$(PYTHON) tests/student_portal_test.py
 	$(PYTHON) tests/print_schedule_ui_test.py
 	$(PYTHON) tests/account_lifecycle_ui_test.py
+	$(PYTHON) tests/lifecycle_audit_pagination_test.py
 	$(PYTHON) tests/stats_ui_test.py
 	$(PYTHON) tests/day8_frontend_e2e_test.py
 	$(PYTHON) tests/docs_test.py

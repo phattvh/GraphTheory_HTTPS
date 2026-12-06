@@ -1986,11 +1986,24 @@ function handleGraphNodeModalBackdropClick(event) {
 function updatePublishButtonState() {
   const btn = document.getElementById("btn-publish-schedule");
   const labelEl = document.getElementById("btn-publish-schedule-label");
-  if (!btn) return;
+  const unpubBtn = document.getElementById("btn-unpublish-schedule");
+  const runBtn = document.getElementById("btn-run-schedule");
 
   const isPublished = activeExamStatus === "cong_bo";
-  btn.disabled = isPublishingSchedule || isPublished;
-  btn.setAttribute("aria-pressed", isPublished ? "true" : "false");
+  if (btn) {
+    btn.disabled = isPublishingSchedule || isPublished;
+    btn.setAttribute("aria-pressed", isPublished ? "true" : "false");
+  }
+  if (unpubBtn && unpubBtn.classList) {
+    unpubBtn.classList.toggle("hidden", !isPublished);
+    unpubBtn.disabled = isPublishingSchedule;
+  }
+  if (runBtn) {
+    runBtn.disabled = isPublished || isPublishingSchedule;
+    runBtn.title = isPublished
+      ? "Kỳ thi đang Công bố. Hãy Hủy công bố trước khi chạy xếp lịch lại."
+      : "";
+  }
 
   if (labelEl) {
     if (isPublishingSchedule) {
@@ -2000,6 +2013,43 @@ function updatePublishButtonState() {
     } else {
       labelEl.textContent = "Công bố lịch thi";
     }
+  }
+}
+
+async function unpublishCurrentExamSchedule() {
+  if (isPublishingSchedule) return null;
+  let targetId = activeExamId;
+  if (targetId === null || targetId === undefined) {
+    const scheduleSelect = document.getElementById("schedule-exam-select");
+    if (scheduleSelect && scheduleSelect.value) targetId = scheduleSelect.value;
+  }
+  if (!targetId) return null;
+
+  isPublishingSchedule = true;
+  updatePublishButtonState();
+  setStatusBannerText("Đang hủy công bố lịch thi về trạng thái Đã xếp lịch...");
+  try {
+    const updated =
+      typeof apiFetch === "function"
+        ? await apiFetch(`/ky-thi/${encodeURIComponent(targetId)}/trang-thai`, {
+            method: "PATCH",
+            body: { trang_thai: "da_xep_lich" },
+          })
+        : null;
+    activeExamStatus = (updated && updated.trang_thai) || "da_xep_lich";
+    graphExamOptions = graphExamOptions.map((item) =>
+      String(item.id) === String(targetId) || item.ma_ky_thi === activeExamCode
+        ? { ...item, trang_thai: activeExamStatus }
+        : item
+    );
+    setStatusBannerText("Đã hủy công bố kỳ thi. Hiện có thể chỉnh sửa hoặc chạy xếp lịch lại.");
+    return updated;
+  } catch (err) {
+    setStatusBannerText((err && err.message) || "Không thể hủy công bố kỳ thi.");
+    return null;
+  } finally {
+    isPublishingSchedule = false;
+    updatePublishButtonState();
   }
 }
 
