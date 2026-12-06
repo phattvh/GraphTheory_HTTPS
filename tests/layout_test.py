@@ -101,6 +101,7 @@ def test_admin_pages_and_student_structure():
         'id="btn-open-exam-modal"',
         'id="btn-open-import-modal"',
         'id="btn-export-excel"',
+        'id="btn-export-csv"',
         'id="exam-crud-form"',
         'id="exam-table-body"',
         'id="course-crud-form"',

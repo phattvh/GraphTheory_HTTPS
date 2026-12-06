@@ -148,6 +148,26 @@ const makeJwt = (payload) => {
     caughtTimeout = err;
   }
   assert.ok(caughtTimeout && caughtTimeout.isTimeout === true);
+
+  // 6. Structured FastAPI detail object ({ detail: { message: "..." } }) is extracted cleanly
+  mockResponder = async () => ({
+    ok: false,
+    status: 400,
+    headers: { get: () => "application/json" },
+    json: async () => ({ detail: { message: "Định dạng xuất chỉ hỗ trợ 'csv' hoặc 'xlsx'." } }),
+  });
+  let caughtStructured = null;
+  try {
+    await sandbox.apiFetch("/export/mon_hoc?format=pdf", {
+      method: "GET",
+      parseJson: false,
+      headers: { Accept: "*/*" },
+    });
+  } catch (err) {
+    caughtStructured = err;
+  }
+  assert.ok(caughtStructured && caughtStructured.status === 400);
+  assert.strictEqual(caughtStructured.message, "Định dạng xuất chỉ hỗ trợ 'csv' hoặc 'xlsx'.");
 })().catch((err) => {
   console.error(err);
   process.exit(1);

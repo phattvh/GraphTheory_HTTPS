@@ -38,6 +38,11 @@ def test_import_modal_html_elements():
         'id="import-form-error"',
         'id="import-form-status"',
         'id="btn-export-excel"',
+        'id="btn-export-csv"',
+        "exportSelectedEntityData('xlsx')",
+        "exportSelectedEntityData('csv')",
+        "Xuất Excel (.xlsx)",
+        "Xuất CSV (.csv)",
         'id="import-modal-submit"',
         "openImportModal('sinh_vien')",
         "openImportModal('mon_hoc')",
@@ -67,6 +72,9 @@ def test_import_js_xss_and_symbols():
         "function openImportModal",
         "function selectImportFile",
         "function submitImportForm",
+        "function extractCrudDownloadFilename",
+        "function triggerCrudBlobDownload",
+        "async function exportSelectedEntityData",
     ]:
         assert symbol in js, f"Thiếu hàm/hằng số UC07 trong crud.js: {symbol}"
 
@@ -103,6 +111,7 @@ const makeEl = (tag = "div", classes = []) => {
     children: [],
     selectedOptions: [],
     readOnly: false,
+    disabled: false,
     focus: () => {},
     reset: () => {},
     click: () => {},
@@ -111,6 +120,7 @@ const makeEl = (tag = "div", classes = []) => {
     appendChild: (node) => el.children.push(node),
     replaceChildren: (...nodes) => { el.children = [...nodes]; },
     setAttribute: () => {},
+    removeAttribute: () => {},
     addEventListener: () => {},
   };
   return el;
@@ -128,6 +138,8 @@ const elements = {
   "import-preview-list": makeEl("ul"),
   "import-form-error": makeEl("p"),
   "import-form-status": makeEl("p", ["hidden"]),
+  "btn-export-excel": makeEl("button"),
+  "btn-export-csv": makeEl("button"),
   "student-table-body": makeEl("tbody"),
   "student-count-label": makeEl("h3"),
   "course-table-body": makeEl("tbody"),
@@ -250,6 +262,83 @@ assert.strictEqual(({}).polluted, undefined);
 
 sandbox.closeAllCrudModals();
 assert.strictEqual(vm.runInContext("selectedImportFile", sandbox), null);
+
+// 10. Export CSV & XLSX runtime tests (offline fallback + online Admin API + error handling)
+(async () => {
+  sandbox.openImportModal("sinh_vien");
+
+  // 10a. Offline CSV fallback uses sanitizeCsvCell and UTF-8 BOM
+  lastDownloaded = null;
+  const offlineCsvOk = await sandbox.exportSelectedEntityData("csv");
+  assert.strictEqual(offlineCsvOk, true);
+  assert.ok(lastDownloaded && lastDownloaded.download === "sinh_vien.csv");
+  assert.ok(elements["import-form-status"].textContent.includes("sinh_vien.csv"));
+
+  // 10b. Offline XLSX refuses to silently emit CSV and shows clear error
+  const offlineXlsxOk = await sandbox.exportSelectedEntityData("xlsx");
+  assert.strictEqual(offlineXlsxOk, false);
+  assert.ok(elements["import-form-error"].textContent.includes(".xlsx"));
+
+  // 10c. Online Admin XLSX & CSV call GET /export/{entity}?format=xlsx|csv via apiFetch
+  const exportCalls = [];
+  let failExport = false;
+  sandbox.getAccessToken = () => "fake-admin-jwt";
+  sandbox.getCurrentUser = () => ({ vai_tro: "admin", ten_dang_nhap: "admin" });
+  sandbox.apiFetch = async (endpoint, opts) => {
+    exportCalls.push({ endpoint, opts });
+    if (failExport) {
+      failExport = false;
+      throw new Error("Không có dữ liệu sao lưu.");
+    }
+    const isCsv = endpoint.includes("format=csv");
+    return {
+      headers: {
+        get: (name) =>
+          String(name).toLowerCase() === "content-disposition"
+            ? `attachment; filename="sinh_vien_backup.${isCsv ? "csv" : "xlsx"}"`
+            : "",
+      },
+      blob: async () => new sandbox.Blob([isCsv ? "\uFEFFmssv\r\n" : "PK\x03\x04"]),
+    };
+  };
+
+  lastDownloaded = null;
+  const onlineXlsxOk = await sandbox.exportSelectedEntityData("xlsx");
+  assert.strictEqual(onlineXlsxOk, true);
+  assert.strictEqual(exportCalls[0].endpoint, "/export/sinh_vien?format=xlsx");
+  assert.strictEqual(exportCalls[0].opts.method, "GET");
+  assert.strictEqual(exportCalls[0].opts.parseJson, false);
+  assert.strictEqual(exportCalls[0].opts.headers.Accept, "*/*");
+  assert.strictEqual(lastDownloaded.download, "sinh_vien_backup.xlsx");
+  assert.ok(elements["import-form-status"].textContent.includes("sinh_vien_backup.xlsx"));
+  assert.strictEqual(elements["btn-export-excel"].disabled, false);
+  assert.strictEqual(elements["btn-export-csv"].disabled, false);
+
+  lastDownloaded = null;
+  const onlineCsvOk = await sandbox.exportSelectedEntityData("csv");
+  assert.strictEqual(onlineCsvOk, true);
+  assert.strictEqual(exportCalls[1].endpoint, "/export/sinh_vien?format=csv");
+  assert.strictEqual(lastDownloaded.download, "sinh_vien_backup.csv");
+  assert.ok(elements["import-form-status"].textContent.includes("sinh_vien_backup.csv"));
+
+  // 10d. Export API error surfaces message and re-enables buttons
+  failExport = true;
+  const failedOk = await sandbox.exportSelectedEntityData("xlsx");
+  assert.strictEqual(failedOk, false);
+  assert.ok(elements["import-form-error"].textContent.includes("Không có dữ liệu sao lưu."));
+  assert.strictEqual(elements["import-form-status"].classList.contains("hidden"), true);
+  assert.strictEqual(elements["btn-export-excel"].disabled, false);
+  assert.strictEqual(elements["btn-export-csv"].disabled, false);
+
+  // 10e. Invalid entity rejected without calling API
+  elements["import-entity-select"].value = "unknown_entity";
+  const invalidOk = await sandbox.exportSelectedEntityData("xlsx");
+  assert.strictEqual(invalidOk, false);
+  assert.strictEqual(exportCalls.length, 3);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
 """
     res = subprocess.run(
         ["node", "-e", script],
