@@ -55,6 +55,15 @@ function extractApiErrorMessage(payload, status) {
     if (typeof payload.detail === "string" && payload.detail.trim()) {
       return payload.detail.trim();
     }
+    if (
+      payload.detail &&
+      typeof payload.detail === "object" &&
+      !Array.isArray(payload.detail) &&
+      typeof payload.detail.message === "string" &&
+      payload.detail.message.trim()
+    ) {
+      return payload.detail.message.trim();
+    }
     if (Array.isArray(payload.detail) && payload.detail.length > 0) {
       const first = payload.detail[0];
       if (first && typeof first.msg === "string") {

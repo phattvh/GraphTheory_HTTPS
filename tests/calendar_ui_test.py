@@ -49,6 +49,12 @@ def test_calendar_html_fullcalendar_cdn_and_views():
         'id="btn-retry-calendar"',
         'id="calendar-event-modal"',
         'id="btn-print-calendar"',
+        'id="btn-export-calendar-xlsx"',
+        'id="btn-export-calendar-csv"',
+        "handleExportAdminCalendarSchedule('xlsx')",
+        "handleExportAdminCalendarSchedule('csv')",
+        "Xuất Excel (.xlsx)",
+        "Xuất CSV (.csv)",
         "Kỳ thi",
         "Năm học",
         "Học kỳ",
@@ -116,6 +122,8 @@ def test_calendar_html_fullcalendar_cdn_and_views():
         "function mapScheduleApiItemsToEvents",
         "function setCalendarEvents",
         "function loadCalendarScheduleFromApi",
+        "function updateCalendarExportButtons",
+        "async function handleExportAdminCalendarSchedule",
         "hiddenDays: [0]",
         "slotEventOverlap: false",
         "expandRows: false",
@@ -158,6 +166,8 @@ const elements = {
   "btn-view-week": { className: "", setAttribute: function(k, v) { this[k] = v; } },
   "btn-view-day": { className: "", setAttribute: function(k, v) { this[k] = v; } },
   "btn-view-month": { className: "", setAttribute: function(k, v) { this[k] = v; } },
+  "btn-export-calendar-xlsx": { disabled: true },
+  "btn-export-calendar-csv": { disabled: true },
   "calendar-week-select-group": { classList: makeClassList() },
   "calendar-day-select-group": { classList: makeClassList(["hidden"]) },
   "calendar-month-select-group": { classList: makeClassList(["hidden"]) },
@@ -215,22 +225,41 @@ class FakeFullCalendar {
   }
 }
 
+let lastCalendarDownload = null;
 const sandbox = {
   document: {
+    body: {
+      appendChild: (node) => { lastCalendarDownload = node; },
+    },
     getElementById: (id) => elements[id] || null,
     createElement: (tag) => ({
       tagName: tag,
       className: "",
       textContent: "",
       value: "",
+      href: "",
+      download: "",
       children: [],
       appendChild: function(c) { this.children.push(c); },
+      click: () => {},
+      remove: () => {},
       addEventListener: () => {},
     }),
     addEventListener: () => {},
   },
   window: {
     FullCalendar: { Calendar: FakeFullCalendar },
+  },
+  URLSearchParams,
+  Blob: class MockBlob {
+    constructor(parts, opts) {
+      this.parts = parts;
+      this.opts = opts;
+    }
+  },
+  URL: {
+    createObjectURL: () => "blob:mock-calendar-url",
+    revokeObjectURL: () => {},
   },
 };
 
@@ -378,13 +407,27 @@ assert.ok(cardNode.children[2].textContent.includes("Phòng: A101, A102"));
   const apiCalls = [];
   let failNext = false;
 
+  const apiCallDetails = [];
   sandbox.getAccessToken = () => "fake-admin-jwt";
   sandbox.getCurrentUser = () => ({ vai_tro: "admin", ten_dang_nhap: "admin" });
-  sandbox.apiFetch = async (path) => {
+  sandbox.apiFetch = async (path, opts = {}) => {
     apiCalls.push(path);
+    apiCallDetails.push({ path, opts });
     if (failNext) {
       failNext = false;
       throw new Error("Lỗi kết nối máy chủ 500");
+    }
+    if (path.startsWith("/exams/2/export/lich_thi")) {
+      const isCsv = path.includes("format=csv");
+      return {
+        headers: {
+          get: (name) =>
+            String(name).toLowerCase() === "content-disposition"
+              ? `attachment; filename="lich_thi_KT_HK1_all.${isCsv ? "csv" : "xlsx"}"`
+              : "",
+        },
+        blob: async () => new sandbox.Blob([isCsv ? "\uFEFFSTT\r\n" : "PK\x03\x04"]),
+      };
     }
     if (path === "/ky-thi") {
       return [
@@ -421,6 +464,10 @@ assert.ok(cardNode.children[2].textContent.includes("Phòng: A101, A102"));
     return [];
   };
 
+  // Trước khi nạp từ API, chưa có activeCalendarExamId nên nút xuất phải bị vô hiệu hóa
+  assert.strictEqual(elements["btn-export-calendar-xlsx"].disabled, true);
+  assert.strictEqual(elements["btn-export-calendar-csv"].disabled, true);
+
   const loaded = await sandbox.loadCalendarScheduleFromApi();
   assert.strictEqual(loaded.length, 1, "Phải tự động ưu tiên kỳ thi đã xếp lịch (id=2) và gộp 2 phòng thành 1 sự kiện");
   assert.strictEqual(elements["calendar-select-exam"].value, "2");
@@ -429,6 +476,38 @@ assert.ok(cardNode.children[2].textContent.includes("Phòng: A101, A102"));
   assert.strictEqual(elements["calendar-select-day"].children.length, 3);
   assert.strictEqual(elements["calendar-loading-banner"].classList.contains("hidden"), true);
   assert.strictEqual(elements["calendar-error-banner"].classList.contains("hidden"), true);
+  assert.strictEqual(elements["btn-export-calendar-xlsx"].disabled, false);
+  assert.strictEqual(elements["btn-export-calendar-csv"].disabled, false);
+
+  // 8. Xuất Excel (.xlsx) và Xuất CSV (.csv) kèm từ khóa tìm kiếm q
+  lastCalendarDownload = null;
+  elements["calendar-search-input"].value = "";
+  const xlsxExportOk = await sandbox.handleExportAdminCalendarSchedule("xlsx");
+  assert.strictEqual(xlsxExportOk, true);
+  const lastXlsxCall = apiCallDetails[apiCallDetails.length - 1];
+  assert.strictEqual(lastXlsxCall.path, "/exams/2/export/lich_thi?format=xlsx");
+  assert.strictEqual(lastXlsxCall.opts.method, "GET");
+  assert.strictEqual(lastXlsxCall.opts.parseJson, false);
+  assert.strictEqual(lastXlsxCall.opts.headers.Accept, "*/*");
+  assert.strictEqual(lastCalendarDownload.download, "lich_thi_KT_HK1_all.xlsx");
+
+  lastCalendarDownload = null;
+  elements["calendar-search-input"].value = "IT002";
+  const csvExportOk = await sandbox.handleExportAdminCalendarSchedule("csv");
+  assert.strictEqual(csvExportOk, true);
+  const lastCsvCall = apiCallDetails[apiCallDetails.length - 1];
+  assert.strictEqual(lastCsvCall.path, "/exams/2/export/lich_thi?format=csv&q=IT002");
+  assert.strictEqual(lastCalendarDownload.download, "lich_thi_KT_HK1_all.csv");
+  elements["calendar-search-input"].value = "";
+
+  // Mô phỏng lỗi API khi xuất lịch thi
+  failNext = true;
+  const failedExportOk = await sandbox.handleExportAdminCalendarSchedule("xlsx");
+  assert.strictEqual(failedExportOk, false);
+  assert.strictEqual(elements["calendar-error-banner"].classList.contains("hidden"), false);
+  assert.ok(elements["calendar-error-message"].textContent.includes("500"));
+  assert.strictEqual(elements["btn-export-calendar-xlsx"].disabled, false);
+  assert.strictEqual(elements["btn-export-calendar-csv"].disabled, false);
 
   // Mở modal chi tiết ca thi
   assert.strictEqual(sandbox.openCalendarEventModal(currentEvents[0]), true);
@@ -441,12 +520,17 @@ assert.ok(cardNode.children[2].textContent.includes("Phòng: A101, A102"));
   assert.strictEqual(sandbox.closeCalendarEventModal(), true);
   assert.strictEqual(elements["calendar-event-modal"].classList.contains("hidden"), true);
 
-  // Đổi sang kỳ thi chưa xếp lịch (id=1)
+  // Đổi sang kỳ thi chưa xếp lịch (id=1) -> nút xuất bị disable và không gọi API
   elements["calendar-select-exam"].value = "1";
   const emptyLoaded = await sandbox.handleExamSelectionChange();
   assert.strictEqual(emptyLoaded.length, 0);
   assert.strictEqual(elements["calendar-empty-notice"].classList.contains("hidden"), false);
   assert.ok(elements["calendar-empty-notice"].textContent.includes("Kỳ thi Mới"));
+  assert.strictEqual(elements["btn-export-calendar-xlsx"].disabled, true);
+  assert.strictEqual(elements["btn-export-calendar-csv"].disabled, true);
+  const callsBeforeEmptyExport = apiCalls.length;
+  assert.strictEqual(await sandbox.handleExportAdminCalendarSchedule("xlsx"), false);
+  assert.strictEqual(apiCalls.length, callsBeforeEmptyExport);
 
   // Mô phỏng lỗi API và bấm Thử lại
   failNext = true;
@@ -458,6 +542,8 @@ assert.ok(cardNode.children[2].textContent.includes("Phòng: A101, A102"));
   const recovered = await sandbox.retryLoadCalendarSchedule();
   assert.strictEqual(recovered.length, 1);
   assert.strictEqual(elements["calendar-error-banner"].classList.contains("hidden"), true);
+  assert.strictEqual(elements["btn-export-calendar-xlsx"].disabled, false);
+  assert.strictEqual(elements["btn-export-calendar-csv"].disabled, false);
 })().catch((err) => {
   console.error(err);
   process.exit(1);

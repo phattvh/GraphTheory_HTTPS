@@ -1128,14 +1128,24 @@ def fetch_export_rows(
     return headers, sanitized_rows
 
 
+SAMPLE_TEMPLATE_ROWS: dict[str, list[Any]] = {
+    "mon_hoc": ["IT3010", "Lý thuyết Đồ thị nâng cao", 90, 3],
+    "sinh_vien": ["22110099", "Nguyễn Minh Khôi", "khoi.nm@univ.edu.vn", "22CNTT1"],
+    "ky_thi": ["KTHK2_2026", "Kỳ thi Học kỳ II 2026", "2026-06-01", "2026-06-15", 4, "khoi_tao"],
+    "phong_thi": ["B205", "Phòng thi B205", 50, "Nhà B"],
+    "dang_ky_thi": ["KTHK1_2026", "IT001", "22110001"],
+}
+
+
 def export_entity_bytes(
     db: Session,
     entity: str,
     *,
     file_format: str = "xlsx",
     ky_thi_id: Optional[int] = None,
+    template: bool = False,
 ) -> tuple[bytes, str, str]:
-    """Kết xuất dữ liệu sao lưu định dạng .csv (UTF-8 BOM) hoặc .xlsx (openpyxl)."""
+    """Kết xuất dữ liệu sao lưu hoặc tệp mẫu định dạng .csv (UTF-8 BOM) hoặc .xlsx (openpyxl Times New Roman)."""
     spec = get_entity_spec(entity)
     fmt = (file_format or "").strip().lower()
     if fmt not in ("csv", "xlsx"):
@@ -1144,7 +1154,14 @@ def export_entity_bytes(
             status_code=400,
         )
 
-    headers, rows = fetch_export_rows(db, spec.entity, ky_thi_id=ky_thi_id)
+    if template:
+        headers = list(spec.columns)
+        sample = SAMPLE_TEMPLATE_ROWS.get(spec.entity, [])
+        rows = [sanitize_export_row(sample)] if sample else []
+        file_suffix = "template"
+    else:
+        headers, rows = fetch_export_rows(db, spec.entity, ky_thi_id=ky_thi_id)
+        file_suffix = "backup"
 
     if fmt == "csv":
         text_buf = io.StringIO(newline="")
@@ -1153,7 +1170,7 @@ def export_entity_bytes(
         writer.writerows(rows)
         # UTF-8 BOM (\ufeff) giúp Microsoft Excel nhận diện đúng dấu tiếng Việt
         content_bytes = ("\ufeff" + text_buf.getvalue()).encode("utf-8")
-        return content_bytes, "text/csv; charset=utf-8", f"{spec.entity}_backup.csv"
+        return content_bytes, "text/csv; charset=utf-8", f"{spec.entity}_{file_suffix}.csv"
 
     from backend.services.excel_style import build_styled_xlsx_bytes
 
@@ -1165,7 +1182,7 @@ def export_entity_bytes(
     return (
         xlsx_bytes,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        f"{spec.entity}_backup.xlsx",
+        f"{spec.entity}_{file_suffix}.xlsx",
     )
 
 
