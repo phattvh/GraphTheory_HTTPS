@@ -4,7 +4,7 @@
 PYTHON ?= python3
 COMPOSE ?= docker compose
 NAME ?= GraphTheory_HTTPS
-VERSION ?= 1.0.0
+VERSION ?= 1.1.0
 
 help:
 	@echo "Các lệnh dùng chung cho GraphTheory_HTTPS:"
