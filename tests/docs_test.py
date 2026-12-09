@@ -21,9 +21,15 @@ REQUIRED_FILES = [
     "CONTRIBUTING.md",
     "SECURITY.md",
     "CHANGELOG.md",
+    "DEPENDENCIES.md",
+    "REUSE.toml",
+    "LICENSES/Apache-2.0.txt",
     "Makefile",
     "LICENSE",
     "docs/README.md",
+    "docs/roadmap.md",
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yml",
 ]
 
 ROOT_MARKDOWN_FILES = [
@@ -31,6 +37,7 @@ ROOT_MARKDOWN_FILES = [
     "CONTRIBUTING.md",
     "SECURITY.md",
     "CHANGELOG.md",
+    "DEPENDENCIES.md",
 ]
 
 FENCED_CODE_RE = re.compile(r"```.*?```", re.DOTALL)

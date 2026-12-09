@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build Archive, Checksums & Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify tag is on main & run lint checks
+        run: |
+          git fetch origin main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          make lint
+          python3 tests/docs_test.py
+          python3 tests/saigonos_craft_test.py
+
+      - name: Extract release notes & build dist archive + SHA256SUMS
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          python3 scripts/release_notes.py "$VERSION" > /tmp/release_notes.md
+          make dist VERSION="$VERSION"
+          (cd dist && sha256sum -c SHA256SUMS)
+
+      - name: Create draft release, upload assets & publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file /tmp/release_notes.md
+          gh release upload "$TAG" dist/* --clobber
+          gh release edit "$TAG" --draft=false

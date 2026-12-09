@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Báo lỗi (Bug Report)
+description: Báo cáo sự cố, lỗi giao diện hoặc lỗi API trong GraphTheory_HTTPS
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã báo lỗi! **Không** đăng lỗ hổng bảo mật tại đây — vui lòng dùng [GitHub Security Advisories](https://github.com/phattvh/GraphTheory_HTTPS/security/advisories/new).
+  - type: textarea
+    id: description
+    attributes:
+      label: Mô tả lỗi
+      description: Mô tả ngắn gọn lỗi đang xảy ra và kết quả mong đợi.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện
+      placeholder: |
+        1. Đăng nhập với vai trò ...
+        2. Mở trang ...
+        3. Bấm nút ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Phiên bản / Commit & Môi trường
+      placeholder: "v1.0.0 / Ubuntu 24.04 / Docker Compose v2"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Nhật ký lỗi (nếu có)
+      description: Lưu ý xóa sạch mật khẩu, JWT token hoặc JWT_SECRET trước khi dán log.
+      render: shell

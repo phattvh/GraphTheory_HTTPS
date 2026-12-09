@@ -131,7 +131,8 @@ textarea:disabled {
     padding: 0 !important;
     margin: 0 !important;
   }
-  .https-print-sheet h1 {
+  .https-print-sheet h1,
+  .https-print-sheet .https-print-title {
     font-size: 16pt !important;
     font-weight: 700 !important;
     text-align: center !important;
