@@ -56,7 +56,8 @@ def test_import_modal_html_elements():
 
 def test_import_js_xss_and_symbols():
     """Kiểm tra crud.js không dùng innerHTML và có đủ hàm xử lý UC07."""
-    js = CRUD_JS.read_text(encoding="utf-8")
+    from crud_bundle_helper import read_crud_bundle
+    js = read_crud_bundle(ROOT_DIR)
     assert "innerHTML" not in js, "web/js/admin/crud.js không được dùng innerHTML"
 
     for symbol in [
@@ -175,7 +176,7 @@ const sandbox = {
 };
 
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync("web/js/admin/crud.js", "utf8"), sandbox);
+vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/admin/crud/exams.js","web/js/admin/crud/courses.js","web/js/admin/crud/rooms.js","web/js/admin/crud/registrations.js","web/js/admin/crud/import_export.js"].map((p) => fs.readFileSync(p, "utf8")).join("\n"), sandbox);
 // Nạp 1 bản ghi sinh viên sẵn có trong bộ nhớ test để kiểm chứng cả nhánh thêm mới & cập nhật của CSV import
 vm.runInContext('studentRecords = [{ id: 1, mssv: "22110001", ho_ten: "Nguyễn Văn An", email: "an.nv@univ.edu.vn", lop_sinh_hoat: "22CNTT1" }];', sandbox);
 

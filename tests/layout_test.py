@@ -82,7 +82,8 @@ def test_admin_pages_and_student_structure():
 
     # Kiểm tra đủ 5 CRUD panels (UC02-UC06) trên index.html & crud.js
     index_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
-    crud_js = (WEB_DIR / "js" / "admin" / "crud.js").read_text(encoding="utf-8")
+    from crud_bundle_helper import read_crud_bundle
+    crud_js = read_crud_bundle(ROOT_DIR)
     for panel_id in [
         'id="crud-panel-ky_thi"',
         'id="crud-panel-mon_hoc"',
@@ -314,7 +315,7 @@ const sandbox = {
   },
 };
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync("web/js/admin/crud.js", "utf8"), sandbox);
+vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/admin/crud/exams.js","web/js/admin/crud/courses.js","web/js/admin/crud/rooms.js","web/js/admin/crud/registrations.js","web/js/admin/crud/import_export.js"].map((p) => fs.readFileSync(p, "utf8")).join("\n"), sandbox);
 
 (async () => {
   // 0. Mock arrays removed in Day 8: arrays start empty before API load

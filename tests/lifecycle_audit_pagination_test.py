@@ -50,7 +50,8 @@ def test_backend_syntax_and_contracts() -> None:
 
 
 def test_frontend_unpublish_audit_and_pagination() -> None:
-    crud_js = (ROOT_DIR / "web/js/admin/crud.js").read_text(encoding="utf-8")
+    from crud_bundle_helper import read_crud_bundle
+    crud_js = read_crud_bundle(ROOT_DIR)
     graph_js = (ROOT_DIR / "web/js/admin/graph.js").read_text(encoding="utf-8")
     graph_html = (ROOT_DIR / "web/graph.html").read_text(encoding="utf-8")
     layout_js = (ROOT_DIR / "web/js/admin/layout.js").read_text(encoding="utf-8")

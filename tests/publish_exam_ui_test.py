@@ -29,7 +29,8 @@ def test_publish_and_student_portal_files():
     assert "function updatePublishButtonState" in graph_js
     assert "async function publishCurrentExamSchedule" in graph_js
 
-    crud_js = CRUD_JS.read_text(encoding="utf-8")
+    from crud_bundle_helper import read_crud_bundle
+    crud_js = read_crud_bundle(ROOT_DIR)
     assert "async function publishExamFromCrud" in crud_js
     assert "data-publish-exam" in crud_js
 

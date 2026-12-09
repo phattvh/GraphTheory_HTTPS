@@ -55,7 +55,8 @@ def test_backend_python_syntax_and_endpoints() -> None:
 
 def test_auth_change_password_and_crud_js_runtime() -> None:
     auth_js = (ROOT_DIR / "web/js/core/auth.js").read_text(encoding="utf-8")
-    crud_js = (ROOT_DIR / "web/js/admin/crud.js").read_text(encoding="utf-8")
+    from crud_bundle_helper import read_crud_bundle
+    crud_js = read_crud_bundle(ROOT_DIR)
     assert "innerHTML" not in auth_js, "auth.js không được dùng innerHTML"
     assert "innerHTML" not in crud_js, "crud.js không được dùng innerHTML"
     assert "function resetStudentPassword(" in crud_js
