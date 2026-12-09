@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 GraphTheory_HTTPS contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["web/css/tailwind.min.css"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 GraphTheory_HTTPS contributors & Tailwind Labs, Inc."
+SPDX-License-Identifier = "Apache-2.0"

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Đề xuất tính năng (Feature Request)
+description: Đề xuất cải tiến thuật toán, giao diện hoặc chức năng mới cho GraphTheory_HTTPS
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Vấn đề cần giải quyết
+      description: Mô tả ngữ cảnh thực tế hoặc khó khăn hiện tại khi vận hành lịch thi.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Giải pháp đề xuất
+      description: Mô tả hành vi hoặc giao diện mong muốn.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Phương án thay thế đã cân nhắc (không bắt buộc)

@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: Apache-2.0
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint, SPDX & Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run lint, dependency allowlist & docs integrity checks
+        run: |
+          make lint
+          python3 tests/docs_test.py
+          python3 tests/saigonos_craft_test.py
+
+  test-static:
+    name: Frontend & Unit Tests (No Docker)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12 & Node 20
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run static UI & runtime Node.js vm test suites
+        run: |
+          python3 tests/layout_test.py
+          python3 tests/login_test.py
+          python3 tests/api_client_test.py
+          python3 tests/student_room_ui_test.py
+          python3 tests/bulk_delete_ui_test.py
+          python3 tests/import_ui_test.py
+          python3 tests/graph_ui_test.py
+          python3 tests/graph_api_ui_test.py
+          python3 tests/graph_node_modal_ui_test.py
+          python3 tests/graph_layout_legend_ui_test.py
+          python3 tests/publish_exam_ui_test.py
+          python3 tests/schedule_ui_test.py
+          python3 tests/calendar_ui_test.py
+          python3 tests/student_portal_test.py
+          python3 tests/print_schedule_ui_test.py
+          python3 tests/account_lifecycle_ui_test.py
+          python3 tests/lifecycle_audit_pagination_test.py
+          python3 tests/stats_ui_test.py
+          python3 tests/performance_optimization_test.py
+
+  integration-docker:
+    name: Full Docker Stack & Backend Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Boot 3-container stack & seed sample data
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+          for i in $(seq 1 30); do
+            if curl -skf https://localhost/api/v1/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          docker compose exec -T fastapi python scripts/seed.py
+
+      - name: Run Docker, Caddy, API & 27 Backend test suites
+        run: |
+          python3 tests/docker_setup_test.py
+          python3 tests/caddy_config_test.py
+          python3 tests/auth_test.py
+          python3 tests/master_data_api_test.py
+          make test-backend
+
+      - name: Verify reproducible source archive (make dist)
+        run: |
+          make dist VERSION=0.0.0-ci
+          (cd dist && sha256sum -c SHA256SUMS)
+
+      - name: Tear down containers
+        if: always()
+        run: docker compose down -v
+
+  required:
+    name: Required CI Gate
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [lint, test-static, integration-docker]
+    steps:
+      - name: Verify all upstream jobs passed
+        run: |
+          if [ "${{ needs.lint.result }}" != "success" ] || \
+             [ "${{ needs.test-static.result }}" != "success" ] || \
+             [ "${{ needs.integration-docker.result }}" != "success" ]; then
+            echo "One or more required CI jobs failed."
+            exit 1
+          fi
+          echo "All required CI gates passed!"

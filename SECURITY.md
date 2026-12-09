@@ -1,4 +1,12 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 # Chính sách bảo mật (Security Policy)
+
+## Phiên bản được hỗ trợ
+
+| Phiên bản | Trạng thái hỗ trợ vá lỗi bảo mật |
+|---|---|
+| `1.x` (bản phát hành mới nhất trên `main`) | Được hỗ trợ |
+| `< 1.0` | Không hỗ trợ |
 
 ## Các lớp bảo vệ chính trong GraphTheory_HTTPS
 
@@ -11,11 +19,14 @@ Dự án áp dụng kiến trúc phòng thủ nhiều lớp (chi tiết xem tạ
 
 ## Báo cáo lỗ hổng bảo mật
 
-Không đăng chi tiết lỗ hổng bảo mật lên issue công khai. Vui lòng liên hệ trực tiếp **Trần Vũ Hòa Phát** hoặc tạo báo cáo bảo mật riêng tư (Private Vulnerability Reporting) trên GitHub repository kèm:
+**Tuyệt đối không** đăng chi tiết lỗ hổng bảo mật lên issue công khai. Vui lòng tạo báo cáo riêng tư tại [GitHub Private Vulnerability Reporting](https://github.com/phattvh/GraphTheory_HTTPS/security/advisories/new) kèm:
 
+- Phiên bản / commit bị ảnh hưởng.
 - Mô tả lỗ hổng và mức độ ảnh hưởng.
-- Các bước tái hiện tối thiểu.
+- Các bước tái hiện tối thiểu (không đính kèm mật khẩu hoặc khóa bí mật thật).
 - Đề xuất hướng khắc phục (nếu có).
+
+**Cam kết phản hồi:** Đội ngũ duy trì xác nhận tiếp nhận báo cáo trong vòng **7 ngày** làm việc.
 
 ## Lưu ý triển khai
 
