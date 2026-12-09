@@ -8,6 +8,23 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ---
 
+## [1.2.0] - 2026-12-09
+
+Tái cấu trúc kiến trúc mô-đun cho hai tệp mã nguồn lớn nhất của dự án (Backend xếp lịch & Frontend quản lý danh mục CRUD), tăng rõ rệt tính *locality*, khả năng đọc hiểu và bảo trì dài hạn mà vẫn bảo đảm tương thích ngược 100%.
+
+### Tái cấu trúc Kiến trúc (Architecture Refactoring)
+- **Backend (`backend/services/`):** Tách `scheduler_service.py` (~1.800 dòng) thành 4 mô-đun chuyên trách:
+  - `backend/services/graph_query.py` (~441 dòng): Truy vấn đồ thị xung đột $G=(V,E,W)$, phòng thi khả dụng và kết xuất payload Cytoscape.js (`UC08.1`, `UC09`).
+  - `backend/services/schedule_persistence.py` (~637 dòng): Quy đổi khung giờ ca thi chuẩn 6h30 (bỏ Chủ nhật) và lưu lịch thi ACID vào PostgreSQL (`UC08.4`).
+  - `backend/services/stats_service.py` (~413 dòng): Tổng hợp KPI, phân bố ca/ngày và đối chứng thuật toán DSatur vs Welsh–Powell (`UC13`, `UC14`).
+  - `backend/services/scheduler_service.py` (~415 dòng): Điều phối pipeline (`execute_scheduling_pipeline`, `run_exam_schedule`) và tái xuất (re-export) đầy đủ ký hiệu công khai để giữ tương thích ngược 100%.
+- **Frontend (`web/js/admin/crud/`):** Tách `web/js/admin/crud.js` (~3.455 dòng) theo từng thực thể nghiệp vụ:
+  - `web/js/admin/crud.js` (~937 dòng): Lõi trạng thái, phân trang server-side, bulk-delete và điều phối khởi tạo.
+  - `web/js/admin/crud/students.js`, `exams.js`, `courses.js`, `rooms.js`, `registrations.js`, `import_export.js`: Mỗi thực thể 1 tệp độc lập, tải theo thứ tự trên `web/index.html`.
+- **Kiểm thử & Tài liệu:** Thêm `tests/crud_bundle_helper.py` đồng bộ cho các bộ kiểm thử UI, cập nhật `docs/09. Project structure.md` và `docs/roadmap.md`.
+
+---
+
 ## [1.1.0] - 2026-12-09
 
 Bản phát hành nâng cấp lớn của **GraphTheory_HTTPS** bổ sung quản lý vòng đời tài khoản & mật khẩu, đăng nhập bằng MSSV/Email, bảo vệ vòng đời kỳ thi (`cong_bo` lock + Hủy công bố + Audit Log), phân trang server-side, xuất Excel chuẩn Times New Roman & in PDF A4, khung giờ ca thi 6h30 (bỏ Chủ nhật), tối ưu tốc độ 3 tầng (Tailwind biên dịch sẵn, Caddy caching, Backend TTL cache) và chuẩn hóa Open-Source SaigonOS Craft (REUSE/SPDX, `DEPENDENCIES.md`, CI/Release tự động, WCAG A11y).
