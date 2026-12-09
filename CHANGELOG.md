@@ -6,6 +6,12 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ## [Chưa phát hành]
 
+---
+
+## [1.1.0] - 2026-12-09
+
+Bản phát hành nâng cấp lớn của **GraphTheory_HTTPS** bổ sung quản lý vòng đời tài khoản & mật khẩu, đăng nhập bằng MSSV/Email, bảo vệ vòng đời kỳ thi (`cong_bo` lock + Hủy công bố + Audit Log), phân trang server-side, xuất Excel chuẩn Times New Roman & in PDF A4, khung giờ ca thi 6h30 (bỏ Chủ nhật), tối ưu tốc độ 3 tầng (Tailwind biên dịch sẵn, Caddy caching, Backend TTL cache) và chuẩn hóa Open-Source SaigonOS Craft (REUSE/SPDX, `DEPENDENCIES.md`, CI/Release tự động, WCAG A11y).
+
 ### Chuẩn hóa Open-Source (SaigonOS Craft) & Accessibility (2026-12-09)
 - **Bản quyền REUSE/SPDX & Chuỗi cung ứng:**
   - Bổ sung `REUSE.toml`, `LICENSES/Apache-2.0.txt`, ghim cứng (`==`) toàn bộ 10 thư viện trong `backend/requirements.txt`.
