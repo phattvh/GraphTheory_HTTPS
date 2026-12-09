@@ -26,10 +26,12 @@ Thư mục `docs/` lưu trữ toàn bộ tài liệu cài đặt, hướng dẫn
 
 - [08. Kế hoạch triển khai 14 ngày (5 thành viên)](08.%20Implementation%20plan.md)
 - [09. Cấu trúc thư mục dự án (Project Structure)](09.%20Project%20structure.md)
+- [Lộ trình phát triển (Roadmap)](roadmap.md)
 
 ## Tài liệu quản trị & vận hành repo
 
 - [Hướng dẫn đóng góp & Quy ước Git](../CONTRIBUTING.md)
 - [Chính sách bảo mật](../SECURITY.md)
+- [Danh sách phụ thuộc & Giấy phép (`DEPENDENCIES.md`)](../DEPENDENCIES.md)
 - [Nhật ký thay đổi (Changelog)](../CHANGELOG.md)
 - [Lệnh vận hành & Kiểm thử tự động (`Makefile`)](../Makefile)

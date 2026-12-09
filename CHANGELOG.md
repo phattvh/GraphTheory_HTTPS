@@ -6,6 +6,18 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ## [Chưa phát hành]
 
+### Chuẩn hóa Open-Source (SaigonOS Craft) & Accessibility (2026-12-09)
+- **Bản quyền REUSE/SPDX & Chuỗi cung ứng:**
+  - Bổ sung `REUSE.toml`, `LICENSES/Apache-2.0.txt`, ghim cứng (`==`) toàn bộ 10 thư viện trong `backend/requirements.txt`.
+  - Thêm `scripts/dependencies.py` kiểm toán allowlist giấy phép OSI, cấm `:latest`, tự sinh và đối chiếu `DEPENDENCIES.md` qua `make dependencies` / `make lint`.
+- **CI/CD, Quản trị cộng đồng & Lộ trình:**
+  - Bổ sung `.github/workflows/ci.yml` (3 job song song `lint`, `test-static`, `integration-docker` + cổng tổng hợp `required`), `.github/workflows/release.yml` (đóng gói `tar.gz` + `SHA256SUMS` + draft/publish release) và `scripts/release_notes.py`.
+  - Bổ sung `.github/ISSUE_TEMPLATE/` (`bug_report.yml`, `feature_request.yml`, `config.yml`), `docs/roadmap.md`, nâng cấp `SECURITY.md` với bảng phiên bản hỗ trợ, liên kết GitHub Private Vulnerability Reporting và SLA 7 ngày; bổ sung `make check`, `make lint`, `make dependencies`, `make dist` vào `Makefile`.
+- **Accessibility (WCAG) & MDX Safety:**
+  - Đổi thẻ `<h1>` trong bản in `.print-only` trên `web/calendar.html` và `web/student.html` thành `<h2 class="https-print-title">` để mỗi trang có đúng 1 `<h1>`.
+  - Bổ sung `aria-label` cho `#import-file-input` (`web/index.html`) và checkbox `remember` (`web/login.html`); bọc `<= 5MB` trong backticks ở `docs/11. User guide.md`.
+- **Kiểm thử:** Thêm `tests/saigonos_craft_test.py` (nâng tổng lên **53 bộ test**: `26 test-host` + `27 test-backend`).
+
 ### Tối ưu Hiệu năng 3 Tầng (2026-12-06)
 - **Frontend:** Biên dịch sẵn Tailwind CSS v3 thành `web/css/tailwind.min.css` (~6.6KB gzip), loại bỏ hoàn toàn script render-blocking `cdn.tailwindcss.com` (~350KB JS biên dịch lúc chạy) trên cả 5 trang ứng dụng; thêm `<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />` và tối ưu `web/js/core/snowfall.js` (giới hạn ~30fps, hủy hẳn `requestAnimationFrame` khi ẩn tab qua `visibilitychange`).
 - **Caddy HTTP Caching:** Bổ sung `Cache-Control: public, max-age=604800, stale-while-revalidate=86400` cho `/assets/*`, `/css/*` trong `Caddyfile` kèm tham số phiên bản `?v=` trên CSS, giữ `no-cache` (ETag 304) cho HTML & JS.
