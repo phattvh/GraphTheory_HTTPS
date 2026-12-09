@@ -106,7 +106,8 @@ def test_registration_management_ui_elements():
 
 def test_crud_js_logic_structure():
     """Kiểm tra cấu trúc logic CRUD Sinh viên & Phòng thi và an toàn XSS trong crud.js."""
-    js = CRUD_JS.read_text(encoding="utf-8")
+    from crud_bundle_helper import read_crud_bundle
+    js = read_crud_bundle(ROOT_DIR)
 
     assert "innerHTML" not in js, "web/js/admin/crud.js không được dùng innerHTML để tránh XSS"
 
@@ -177,7 +178,8 @@ def test_no_removed_ui_artifacts():
 def test_html_schema_bounds_and_registration_sync_contracts():
     """Kiểm tra đồng bộ min/max giữa web/index.html với crud.js/backend và logic đồng bộ đăng ký thi."""
     html = INDEX_HTML.read_text(encoding="utf-8")
-    crud_js = CRUD_JS.read_text(encoding="utf-8")
+    from crud_bundle_helper import read_crud_bundle
+    crud_js = read_crud_bundle(ROOT_DIR)
 
     # 1. HTML input bounds phải khớp backend/schemas/master_data.py & crud.js
     dur_m = re.search(r'id="course-form-duration"[^>]*min="(\d+)"[^>]*max="(\d+)"', html)
@@ -499,7 +501,7 @@ const sandbox = {
   },
 };
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync("web/js/admin/crud.js", "utf8"), sandbox);
+vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/admin/crud/exams.js","web/js/admin/crud/courses.js","web/js/admin/crud/rooms.js","web/js/admin/crud/registrations.js","web/js/admin/crud/import_export.js"].map((p) => fs.readFileSync(p, "utf8")).join("\n"), sandbox);
 
 (async () => {
   // Trước khi nạp API, tất cả mảng đều rỗng (không còn mock cứng)

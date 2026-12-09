@@ -10,7 +10,7 @@ Tài liệu liệt kê trung thực các tính năng **đã hoàn thành** và c
 - **Lõi xếp lịch đồ thị:** Dựng đồ thị xung đột $G=(V,E,W)$ qua SQL Self-Join, tô màu **DSatur** & **Welsh–Powell**, phân phòng **First-Fit Decreasing** (Room Splitting & Shift Spilling), Schedule Verifier kiểm chứng 0% xung đột, khung giờ 6h30 (bỏ Chủ nhật).
 - **Quản trị & Cổng Sinh viên:** CRUD 5 danh mục có phân trang server-side (`X-Total-Count`), Import/Export CSV & Excel (`.xlsx`) chuẩn Times New Roman, In PDF A4, Đồ thị xung đột Cytoscape.js, Lịch FullCalendar, Thống kê Chart.js.
 - **Bảo mật & Vòng đời:** JWT + bcrypt, đăng nhập MSSV/Email, Đổi/Reset mật khẩu, khóa kỳ thi `cong_bo` (`409 Conflict`), Hủy công bố, và Nhật ký kiểm toán (`audit_log`).
-- **Hiệu năng & Chất lượng OSS:** Tailwind CSS biên dịch sẵn (`tailwind.min.css`), Caddy HTTP caching, Backend TTL cache, REUSE/SPDX, CI/CD & kiểm thử tự động toàn diện.
+- **Hiệu năng, Kiến trúc & Chất lượng OSS:** Tailwind CSS biên dịch sẵn (`tailwind.min.css`), Caddy HTTP caching, Backend TTL cache, tách mô-đun kiến trúc (`web/js/admin/crud/*.js` & `backend/services/{graph_query,schedule_persistence,stats_service}.py`), REUSE/SPDX, CI/CD & kiểm thử tự động toàn diện.
 
 ---
 
@@ -24,5 +24,3 @@ Tài liệu liệt kê trung thực các tính năng **đã hoàn thành** và c
    - Phân biệt phòng lý thuyết và phòng máy tính (phục vụ các môn thực hành) cũng như khoảng cách giữa các cơ sở.
 4. **Sao lưu & khôi phục CSDL tự động (`make backup` / `make restore`):**
    - Tích hợp script `pg_dump` / `pg_restore` có kiểm tra checksum cho môi trường vận hành dài hạn.
-5. **Tách mô-đun kiến trúc các tệp lớn:**
-   - Tách `web/js/admin/crud.js` theo từng thực thể và tách `backend/services/scheduler_service.py` thành các mô-đun con (`graph_query.py`, `schedule_persistence.py`, `stats_service.py`) để tăng khả năng bảo trì.
