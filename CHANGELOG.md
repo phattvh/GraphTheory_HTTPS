@@ -6,6 +6,47 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ## [Chưa phát hành]
 
+---
+
+## [1.2.0] - 2026-12-09
+
+Tái cấu trúc kiến trúc mô-đun cho hai tệp mã nguồn lớn nhất của dự án (Backend xếp lịch & Frontend quản lý danh mục CRUD), tăng rõ rệt tính *locality*, khả năng đọc hiểu và bảo trì dài hạn mà vẫn bảo đảm tương thích ngược 100%.
+
+### Tái cấu trúc Kiến trúc (Architecture Refactoring)
+- **Backend (`backend/services/`):** Tách `scheduler_service.py` (~1.800 dòng) thành 4 mô-đun chuyên trách:
+  - `backend/services/graph_query.py` (~441 dòng): Truy vấn đồ thị xung đột $G=(V,E,W)$, phòng thi khả dụng và kết xuất payload Cytoscape.js (`UC08.1`, `UC09`).
+  - `backend/services/schedule_persistence.py` (~637 dòng): Quy đổi khung giờ ca thi chuẩn 6h30 (bỏ Chủ nhật) và lưu lịch thi ACID vào PostgreSQL (`UC08.4`).
+  - `backend/services/stats_service.py` (~413 dòng): Tổng hợp KPI, phân bố ca/ngày và đối chứng thuật toán DSatur vs Welsh–Powell (`UC13`, `UC14`).
+  - `backend/services/scheduler_service.py` (~415 dòng): Điều phối pipeline (`execute_scheduling_pipeline`, `run_exam_schedule`) và tái xuất (re-export) đầy đủ ký hiệu công khai để giữ tương thích ngược 100%.
+- **Frontend (`web/js/admin/crud/`):** Tách `web/js/admin/crud.js` (~3.455 dòng) theo từng thực thể nghiệp vụ:
+  - `web/js/admin/crud.js` (~937 dòng): Lõi trạng thái, phân trang server-side, bulk-delete và điều phối khởi tạo.
+  - `web/js/admin/crud/students.js`, `exams.js`, `courses.js`, `rooms.js`, `registrations.js`, `import_export.js`: Mỗi thực thể 1 tệp độc lập, tải theo thứ tự trên `web/index.html`.
+- **Kiểm thử & Tài liệu:** Thêm `tests/crud_bundle_helper.py` đồng bộ cho các bộ kiểm thử UI, cập nhật `docs/09. Project structure.md` và `docs/roadmap.md`.
+
+---
+
+## [1.1.0] - 2026-12-09
+
+Bản phát hành nâng cấp lớn của **GraphTheory_HTTPS** bổ sung quản lý vòng đời tài khoản & mật khẩu, đăng nhập bằng MSSV/Email, bảo vệ vòng đời kỳ thi (`cong_bo` lock + Hủy công bố + Audit Log), phân trang server-side, xuất Excel chuẩn Times New Roman & in PDF A4, khung giờ ca thi 6h30 (bỏ Chủ nhật), tối ưu tốc độ 3 tầng (Tailwind biên dịch sẵn, Caddy caching, Backend TTL cache) và chuẩn hóa Open-Source SaigonOS Craft (REUSE/SPDX, `DEPENDENCIES.md`, CI/Release tự động, WCAG A11y).
+
+### Chuẩn hóa Open-Source (SaigonOS Craft) & Accessibility (2026-12-09)
+- **Bản quyền REUSE/SPDX & Chuỗi cung ứng:**
+  - Bổ sung `REUSE.toml`, `LICENSES/Apache-2.0.txt`, ghim cứng (`==`) toàn bộ 10 thư viện trong `backend/requirements.txt`.
+  - Thêm `scripts/dependencies.py` kiểm toán allowlist giấy phép OSI, cấm `:latest`, tự sinh và đối chiếu `DEPENDENCIES.md` qua `make dependencies` / `make lint`.
+- **CI/CD, Quản trị cộng đồng & Lộ trình:**
+  - Bổ sung `.github/workflows/ci.yml` (3 job song song `lint`, `test-static`, `integration-docker` + cổng tổng hợp `required`), `.github/workflows/release.yml` (đóng gói `tar.gz` + `SHA256SUMS` + draft/publish release) và `scripts/release_notes.py`.
+  - Bổ sung `.github/ISSUE_TEMPLATE/` (`bug_report.yml`, `feature_request.yml`, `config.yml`), `docs/roadmap.md`, nâng cấp `SECURITY.md` với bảng phiên bản hỗ trợ, liên kết GitHub Private Vulnerability Reporting và SLA 7 ngày; bổ sung `make check`, `make lint`, `make dependencies`, `make dist` vào `Makefile`.
+- **Accessibility (WCAG) & MDX Safety:**
+  - Đổi thẻ `<h1>` trong bản in `.print-only` trên `web/calendar.html` và `web/student.html` thành `<h2 class="https-print-title">` để mỗi trang có đúng 1 `<h1>`.
+  - Bổ sung `aria-label` cho `#import-file-input` (`web/index.html`) và checkbox `remember` (`web/login.html`); bọc `<= 5MB` trong backticks ở `docs/11. User guide.md`.
+- **Kiểm thử:** Thêm `tests/saigonos_craft_test.py` (nâng tổng lên **53 bộ test**: `26 test-host` + `27 test-backend`).
+
+### Tối ưu Hiệu năng 3 Tầng (2026-12-06)
+- **Frontend:** Biên dịch sẵn Tailwind CSS v3 thành `web/css/tailwind.min.css` (~6.6KB gzip), loại bỏ hoàn toàn script render-blocking `cdn.tailwindcss.com` (~350KB JS biên dịch lúc chạy) trên cả 5 trang ứng dụng; thêm `<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />` và tối ưu `web/js/core/snowfall.js` (giới hạn ~30fps, hủy hẳn `requestAnimationFrame` khi ẩn tab qua `visibilitychange`).
+- **Caddy HTTP Caching:** Bổ sung `Cache-Control: public, max-age=604800, stale-while-revalidate=86400` cho `/assets/*`, `/css/*` trong `Caddyfile` kèm tham số phiên bản `?v=` trên CSS, giữ `no-cache` (ETag 304) cho HTML & JS.
+- **Backend TTL Cache:** Thêm `backend/services/cache_service.py` (in-memory TTL 30s, cô lập theo DB engine, tự hủy ngay lập tức khi có ghi dữ liệu qua xếp lịch, CRUD hoặc Import) cho `GET /api/v1/exams/{id}/graph` và `GET /api/v1/exams/{id}/stats` (giảm ~55–61% độ trễ truy vấn lặp).
+- **Kiểm thử:** Thêm `tests/performance_optimization_test.py` (nâng tổng lên **52 bộ test**: `25 test-host` + `27 test-backend`).
+
 ### Sửa lỗi, Dọn dẹp & Đồng bộ Tài liệu (2026-12-06)
 - **Sửa lỗi Backend & Runtime:**
   - Sửa `NameError: BIGINT_PK` thành `BigInteger` trong model `AuditLog` (`backend/models/models.py`) khiến `scripts/seed.py` và các script backend không khởi động được.

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+blank_issues_enabled: false
+contact_links:
+  - name: Báo cáo lỗ hổng bảo mật (Private Vulnerability Reporting)
+    url: https://github.com/phattvh/GraphTheory_HTTPS/security/advisories/new
+    about: Vui lòng báo cáo lỗ hổng bảo mật qua kênh riêng tư thay vì mở issue công khai.
+  - name: Tài liệu dự án (Documentation)
+    url: https://github.com/phattvh/GraphTheory_HTTPS/blob/main/docs/README.md
+    about: Tra cứu hướng dẫn cài đặt, sử dụng, kiến trúc và lộ trình phát triển.

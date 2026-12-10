@@ -26,7 +26,7 @@ def test_calendar_html_fullcalendar_cdn_and_views():
     js = (WEB_DIR / "js" / "admin" / "calendar.js").read_text(encoding="utf-8")
 
     for required_marker in [
-        "https://cdn.tailwindcss.com",
+        "/css/tailwind.min.css",
         "fullcalendar@6.1.15/index.global.min.js",
         "@fullcalendar/core@6.1.15/locales/vi.global.min.js",
         'data-admin-page="calendar"',

@@ -6,8 +6,9 @@
     <meta name="description" content="Đăng nhập hệ thống xếp lịch thi tự động HTTPS bằng tài khoản Phòng Đào tạo hoặc mã số sinh viên." />
     <title>HTTPS - Đăng nhập hệ thống</title>
     <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="stylesheet" href="/css/login.css?v=20261206" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
-    <link rel="stylesheet" href="/css/login.css" />
     <style>
       /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: split · nav: none · footer: none */
       /* Hallmark · pre-emit critique: P4 H5 E5 S5 R4 V4 · weakest: R, page delegates tokens to external login.css; inline guard enforces overflow-x clip and interactive state coverage */
@@ -529,7 +530,7 @@
 
             <div class="https-login__row">
               <label class="https-login__check">
-                <input type="checkbox" name="remember" />
+                <input type="checkbox" id="remember-me" name="remember" aria-label="Ghi nhớ phiên đăng nhập" />
                 <span>Ghi nhớ phiên làm việc</span>
               </label>
               <span class="https-login__hint"

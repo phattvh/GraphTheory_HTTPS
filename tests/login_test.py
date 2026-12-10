@@ -38,7 +38,7 @@ def test_login_page_structure_and_security():
         'name="mat_khau"',
         'data-pw-toggle',
         'data-caps',
-        'href="/css/login.css"',
+        'href="/css/login.css',
         'src="/js/core/auth.js"',
         'src="/js/core/login.js"',
         'src="/assets/logo.svg"',

@@ -6,12 +6,12 @@
   <meta name="description" content="Lịch thi toàn trường theo tuần và tháng trên FullCalendar cho hệ thống xếp lịch thi HTTPS." />
   <title>HTTPS - Lịch thi toàn trường</title>
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
-  <!-- Tailwind CSS & FullCalendar v6 CDN theo 07. Technology stack.md -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="/css/tailwind.min.css?v=20261206" />
+  <link rel="stylesheet" href="/css/layout.css?v=20261206" />
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" integrity="sha384-B1OFx8Gy9GjPu8UbUyXbGQpzll9ubAUQ9agInFJ8NnD7nYG1u/CLR+Sqr5yifl4q" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/vi.global.min.js" integrity="sha384-9+ItvXCAtpB5kTPSX3nOe9eCBfTjCEKdLd/Oo8lYa9pM4qPFgMUiIcSgX9BvvTcu" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
-  <link rel="stylesheet" href="/css/layout.css" />
   <style>
     /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: none · nav: top-drawer · footer: none */
     /* Hallmark · pre-emit critique: P4 H5 E5 S5 R5 V4 · weakest: E, FullCalendar overrides had raw hexes and width transition; tokenized all colors, snapped spacing to 4px, and fixed contrast/focus */
@@ -488,7 +488,7 @@
 
         <!-- Bản in PDF / Giấy chuẩn A4 ngang (Times New Roman, không chồng đè chữ) -->
         <section id="calendar-print-sheet" class="print-only https-print-sheet" aria-label="Bản in lịch thi toàn trường">
-          <h1>LỊCH THI TOÀN TRƯỜNG</h1>
+          <h2 class="https-print-title">LỊCH THI TOÀN TRƯỜNG</h2>
           <p id="calendar-print-subtitle" class="https-print-subtitle">Kỳ thi hiện tại</p>
           <table>
             <thead>

@@ -256,7 +256,9 @@ def trigger_exam_schedule(
     try:
         result = run_exam_schedule(db, exam_id, algorithm=payload.algorithm)
         from backend.services.audit_service import record_audit_log
+        from backend.services.cache_service import invalidate_exam_cache
 
+        invalidate_exam_cache(exam_id)
         record_audit_log(
             db,
             actor=_admin,
@@ -291,8 +293,18 @@ def get_exam_conflict_graph(
     _admin: NguoiDung = Depends(require_admin),
 ):
     """Trả về đồ thị xung đột G=(V,E,W) cấu trúc Cytoscape.js gồm nodes (kèm ca/màu/phòng) và edges (UC09)."""
+    from backend.services.cache_service import (
+        get_cached_exam_payload,
+        set_cached_exam_payload,
+    )
+
+    cached = get_cached_exam_payload(db, "graph", exam_id)
+    if cached is not None:
+        return cached
     try:
-        return get_exam_conflict_graph_payload(db, exam_id)
+        payload = get_exam_conflict_graph_payload(db, exam_id)
+        set_cached_exam_payload(db, "graph", exam_id, payload)
+        return payload
     except ExamNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -349,8 +361,19 @@ def get_exam_stats(
     _admin: NguoiDung = Depends(require_admin),
 ):
     """Trả về số liệu tổng hợp KPI & dữ liệu cho các biểu đồ phân tích Chart.js (UC13, UC14 - TV3 Ngày 12)."""
+    from backend.services.cache_service import (
+        get_cached_exam_payload,
+        set_cached_exam_payload,
+    )
+
+    extra_key = f"top={top_n}"
+    cached = get_cached_exam_payload(db, "stats", exam_id, extra_key=extra_key)
+    if cached is not None:
+        return cached
     try:
-        return get_exam_stats_payload(db, exam_id, top_n=top_n)
+        payload = get_exam_stats_payload(db, exam_id, top_n=top_n)
+        set_cached_exam_payload(db, "stats", exam_id, payload, extra_key=extra_key)
+        return payload
     except ExamNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

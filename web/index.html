@@ -6,10 +6,10 @@
     <meta name="description" content="Quản lý danh mục môn học, sinh viên, kỳ thi, phòng thi, đăng ký thi và nạp xuất dữ liệu Excel/CSV trên hệ thống HTTPS." />
     <title>HTTPS - Quản lý dữ liệu</title>
     <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
-    <!-- Tailwind CSS CDN theo 07. Technology stack.md -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="stylesheet" href="/css/tailwind.min.css?v=20261206" />
+    <link rel="stylesheet" href="/css/layout.css?v=20261206" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
-    <link rel="stylesheet" href="/css/layout.css" />
     <style>
       /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: none · nav: top-drawer · footer: none */
       /* Hallmark · pre-emit critique: P4 H5 E5 S4 R5 V4 · weakest: S, modal backdrops used blur glass and bordered shadows; replaced with solid scrims, shadow-only elevation, and H1->H2->H3 hierarchy */
@@ -1587,6 +1587,7 @@
             >
               <input
                 id="import-file-input"
+                aria-label="Chọn tệp CSV hoặc Excel để nhập dữ liệu"
                 type="file"
                 accept=".xlsx,.csv"
                 onchange="handleImportFileInputChange(event)"
@@ -1823,6 +1824,12 @@
     <script src="/js/core/api.js"></script>
     <script src="/js/admin/layout.js"></script>
     <script src="/js/admin/crud.js"></script>
+    <script src="/js/admin/crud/students.js"></script>
+    <script src="/js/admin/crud/exams.js"></script>
+    <script src="/js/admin/crud/courses.js"></script>
+    <script src="/js/admin/crud/rooms.js"></script>
+    <script src="/js/admin/crud/registrations.js"></script>
+    <script src="/js/admin/crud/import_export.js"></script>
     <script src="/js/core/motion.js" defer></script>
     <script src="/js/core/snowfall.js" defer></script>
   </body>

@@ -6,12 +6,12 @@
   <meta name="description" content="Cổng thông tin lịch thi cá nhân và phiếu dự thi dành cho sinh viên trên hệ thống HTTPS." />
   <title>Cổng sinh viên: Lịch thi cá nhân (HTTPS)</title>
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
-  <!-- Tailwind CSS & FullCalendar v6 CDN theo 07. Technology stack.md -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="/css/tailwind.min.css?v=20261206" />
+  <link rel="stylesheet" href="/css/layout.css?v=20261206" />
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" integrity="sha384-B1OFx8Gy9GjPu8UbUyXbGQpzll9ubAUQ9agInFJ8NnD7nYG1u/CLR+Sqr5yifl4q" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/vi.global.min.js" integrity="sha384-9+ItvXCAtpB5kTPSX3nOe9eCBfTjCEKdLd/Oo8lYa9pM4qPFgMUiIcSgX9BvvTcu" crossorigin="anonymous" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous" defer></script>
-  <link rel="stylesheet" href="/css/layout.css" />
   <style>
     /* Hallmark · genre: modern-minimal · shape: app screen · theme: HTTPS Light · surface: tinted · posture: restrained · hero: none · nav: top-bar · footer: none */
     /* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 · weakest: V, lifted literal colors to :root tokens, aligned FullCalendar paddings to 4px scale, raised disabled contrast >= 4.5:1 */
@@ -362,7 +362,7 @@
 
     <!-- Phiếu dự thi cá nhân chuẩn A4 dọc (Times New Roman, 0 cắt cột, 0 tràn trang) -->
     <section id="student-print-sheet" class="print-only https-print-sheet" aria-label="Phiếu dự thi cá nhân">
-      <h1>PHIẾU DỰ THI CÁ NHÂN</h1>
+      <h2 class="https-print-title">PHIẾU DỰ THI CÁ NHÂN</h2>
       <p id="student-print-exam-meta" class="https-print-subtitle">Kỳ thi hiện tại</p>
       <div class="https-print-meta">
         <div><strong>Họ và tên:</strong> <span id="student-print-fullname">--</span></div>

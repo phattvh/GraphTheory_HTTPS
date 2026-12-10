@@ -107,6 +107,9 @@ async def import_entity_data(
                         taken.add(sv.mssv)
                         created_accounts_count += 1
 
+        from backend.services.cache_service import invalidate_exam_cache
+
+        invalidate_exam_cache()
         out = commit_result.to_dict()
         out["created_accounts_count"] = created_accounts_count
         if created_accounts_count > 0:

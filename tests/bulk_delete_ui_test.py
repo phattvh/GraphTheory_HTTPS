@@ -52,7 +52,8 @@ def test_bulk_delete_backend_routes_and_schemas():
 
 def test_bulk_delete_js_symbols_and_xss():
     """crud.js không dùng innerHTML và có đủ hàm xử lý bulk delete."""
-    js = CRUD_JS.read_text(encoding="utf-8")
+    from crud_bundle_helper import read_crud_bundle
+    js = read_crud_bundle(ROOT_DIR)
     assert "innerHTML" not in js, "web/js/admin/crud.js không được dùng innerHTML"
     for symbol in [
         "BULK_DELETE_CONFIG",
@@ -179,7 +180,7 @@ const sandbox = {
   },
 };
 
-const code = fs.readFileSync("web/js/admin/crud.js", "utf8");
+const code = ["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/admin/crud/exams.js","web/js/admin/crud/courses.js","web/js/admin/crud/rooms.js","web/js/admin/crud/registrations.js","web/js/admin/crud/import_export.js"].map((p) => fs.readFileSync(p, "utf8")).join("\n");
 vm.runInNewContext(code, sandbox);
 
 (async () => {
