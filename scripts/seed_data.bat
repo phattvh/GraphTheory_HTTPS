@@ -3,7 +3,7 @@
 chcp 65001 >nul
 setlocal EnableDelayedExpansion
 
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 echo ======================================================================
 echo   GraphTheory_HTTPS - KHOI TAO DU LIEU MAU (SEED DATA)

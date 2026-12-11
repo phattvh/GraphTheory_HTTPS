@@ -1,27 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
-.PHONY: help up down logs seed seed-demo db-reset check lint dependencies dist test test-host test-backend clean
+.PHONY: help up down logs seed seed-demo db-reset lint test test-host test-backend clean
 
 PYTHON ?= python3
 COMPOSE ?= docker compose
-NAME ?= GraphTheory_HTTPS
-VERSION ?= 1.2.0
 
 help:
 	@echo "Các lệnh dùng chung cho GraphTheory_HTTPS:"
 	@echo "  make up            Khởi chạy 3 container Docker (postgres, fastapi, caddy)"
 	@echo "  make down          Dừng các container Docker"
 	@echo "  make logs          Xem log realtime của các container"
-	@echo "  make seed          Nạp dữ liệu mẫu chuẩn vào PostgreSQL (1 kỳ thi, 15 môn, 100 SV, 10 phòng, 300 đăng ký)"
+	@echo "  make seed          Nạp dữ liệu mẫu chuẩn vào PostgreSQL (2 kỳ thi, 15 môn, 100 SV, 10 phòng, sv01)"
 	@echo "  make seed-demo     Nạp dữ liệu mẫu + chạy xếp lịch DSatur + công bố kỳ thi (sẵn sàng demo Admin & SV)"
 	@echo "  make db-reset      Khởi tạo lại toàn bộ volume PostgreSQL (chạy lại init.sql) và nạp lại dữ liệu mẫu (chỉ dùng cho dev)"
-	@echo "  make check         Chạy toàn bộ kiểm tra chất lượng (lint + test)"
 	@echo "  make lint          Kiểm tra cú pháp Python, phụ thuộc/license (DEPENDENCIES.md) & toàn vẹn tài liệu"
-	@echo "  make dependencies  Sinh lại DEPENDENCIES.md từ requirements.txt, docker-compose.yml và web/*.html"
-	@echo "  make dist          Đóng gói mã nguồn phát hành dist/$(NAME)-$(VERSION).tar.gz + SHA256SUMS"
 	@echo "  make test          Chạy toàn bộ 53 bộ kiểm thử (host + container fastapi)"
 	@echo "  make test-host     Chạy 26 bộ kiểm thử HTTP / Frontend / Docs / OSS Craft từ máy host"
 	@echo "  make test-backend  Chạy 27 bộ kiểm thử CSDL / Thuật toán / RBAC trong container"
-	@echo "  make clean         Dọn thư mục cache (__pycache__, .pytest_cache, .ruff_cache, dist)"
+	@echo "  make clean         Dọn thư mục cache (__pycache__, .pytest_cache, .ruff_cache)"
 
 up:
 	$(COMPOSE) up -d --build
@@ -43,20 +38,10 @@ db-reset:
 	$(COMPOSE) up -d
 	$(MAKE) seed
 
-check: lint test
-
 lint:
 	$(PYTHON) -m compileall -q backend scripts tests
 	$(PYTHON) scripts/dependencies.py --check
 	$(PYTHON) tests/docs_test.py
-
-dependencies:
-	$(PYTHON) scripts/dependencies.py
-
-dist:
-	rm -rf dist && mkdir -p dist
-	git archive --format=tar.gz --prefix=$(NAME)-$(VERSION)/ -o dist/$(NAME)-$(VERSION).tar.gz HEAD
-	cd dist && sha256sum $(NAME)-$(VERSION).tar.gz > SHA256SUMS
 
 test: test-host test-backend
 
@@ -118,5 +103,5 @@ test-backend:
 	$(COMPOSE) exec -T fastapi python -W error tests/security_test.py
 
 clean:
-	rm -rf .pytest_cache .ruff_cache htmlcov .coverage dist
+	rm -rf .pytest_cache .ruff_cache htmlcov .coverage
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +

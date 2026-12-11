@@ -37,8 +37,9 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           VERSION="${TAG#v}"
           python3 scripts/release_notes.py "$VERSION" > /tmp/release_notes.md
-          make dist VERSION="$VERSION"
-          (cd dist && sha256sum -c SHA256SUMS)
+          rm -rf dist && mkdir -p dist
+          git archive --format=tar.gz --prefix="GraphTheory_HTTPS-${VERSION}/" -o "dist/GraphTheory_HTTPS-${VERSION}.tar.gz" HEAD
+          (cd dist && sha256sum "GraphTheory_HTTPS-${VERSION}.tar.gz" > SHA256SUMS && sha256sum -c SHA256SUMS)
 
       - name: Create draft release, upload assets & publish
         env:

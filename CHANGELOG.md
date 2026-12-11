@@ -8,6 +8,21 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ---
 
+## [1.2.1] - 2026-12-12
+
+Bản phát hành bảo trì khắc phục lỗi import sau tái cấu trúc mô-đun, bổ sung kịch bản demo trực quan `KTDEMO_2026` + `scripts/seed_data.bat`, tinh gọn `Makefile` và đồng bộ tài liệu hướng dẫn.
+
+### Bổ sung & Tiện ích Demo
+- **Kỳ thi demo trực quan (`KTDEMO_2026`):** Mở rộng `scripts/seed.py` nạp song song kỳ thi chuẩn `KTHK1_2026` (15 môn) và kỳ thi thưa `KTDEMO_2026` (9 môn) giúp trình diễn đồ thị xung đột gọn đẹp hơn.
+- **Trình nạp nhanh trên Windows (`scripts/seed_data.bat`):** Bổ sung script tương tác hỗ trợ chọn nạp dữ liệu mẫu, chạy demo hoặc reset CSDL trên Windows (tự động `cd /d "%~dp0.."` về thư mục gốc repo).
+
+### Sửa lỗi & Tinh gọn
+- **Khắc phục lỗi import sau tách mô-đun:** Khôi phục đầy đủ import (`Union`, `MAX_PG_BIGINT`, `SQL_CHECK_EXAM_EXISTS`, `SQL_FETCH_EXAM_GRAPH_ASSIGNMENTS`, `_coerce_date`, `execute_scheduling_pipeline`) trên 4 tệp dịch vụ xếp lịch (`scheduler_service.py`, `graph_query.py`, `schedule_persistence.py`, `stats_service.py`) và loại bỏ định nghĩa `_coerce_date` trùng lặp.
+- **Tinh gọn `Makefile`:** Loại bỏ các lệnh thừa (`make check`, `make dependencies`, `make dist`), chuyển bước đóng gói phát hành trực tiếp vào `.github/workflows/ci.yml` và `.github/workflows/release.yml`.
+- **Đồng bộ tài liệu:** Cập nhật `README.md`, `CONTRIBUTING.md`, `docs/09. Project structure.md` và `docs/10. Setup and deployment guide.md` làm rõ tài khoản `admin` mặc định (`db/init/init.sql`) so với tài khoản mẫu `sv01` (`scripts/seed.py`), đường dẫn `scripts/seed_data.bat` và bảng lệnh `Makefile` mới.
+
+---
+
 ## [1.2.0] - 2026-12-09
 
 Tái cấu trúc kiến trúc mô-đun cho hai tệp mã nguồn lớn nhất của dự án (Backend xếp lịch & Frontend quản lý danh mục CRUD), tăng rõ rệt tính *locality*, khả năng đọc hiểu và bảo trì dài hạn mà vẫn bảo đảm tương thích ngược 100%.

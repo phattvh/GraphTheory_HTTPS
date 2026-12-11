@@ -34,7 +34,7 @@ Sau khi khởi chạy thành công:
 
 - **Trang Quản trị (HTTPS):** `https://localhost` _(hoặc HTTP: `http://localhost:8080`)_
 - **Đăng nhập:** `https://localhost/login.html` _(ngay sau `make up`, `db/init/init.sql` đã tạo sẵn tài khoản quản trị mặc định `admin` / `admin@graphtheory.edu.vn`, mật khẩu `admin123`)_
-- **Nạp dữ liệu mẫu & tài khoản SV demo:** Chạy `make seed-demo` _(hoặc `seed_data.bat` trên Windows)_ để nạp 2 kỳ thi (`KTHK1_2026`, `KTDEMO_2026`), 15 môn, 100 SV, 10 phòng và tài khoản sinh viên mẫu `sv01` (`22110001` / `student123`).
+- **Nạp dữ liệu mẫu & tài khoản SV demo:** Chạy `make seed-demo` _(hoặc `scripts\seed_data.bat` trên Windows)_ để nạp 2 kỳ thi (`KTHK1_2026`, `KTDEMO_2026`), 15 môn, 100 SV, 10 phòng và tài khoản sinh viên mẫu `sv01` (`22110001` / `student123`).
 - **Cổng Sinh viên:** `https://localhost/student.html`
 - **Swagger UI (FastAPI):** `https://localhost/docs`
 
@@ -51,14 +51,11 @@ Dự án chuẩn hóa toàn bộ thao tác Docker, nạp dữ liệu mẫu và *
 | `make seed`         | Nạp dữ liệu mẫu idempotent vào PostgreSQL (`KTHK1_2026`, `KTDEMO_2026`, 15 môn, 100 SV, 10 phòng, `sv01`)                                                                        |
 | `make seed-demo`    | Nạp dữ liệu mẫu + tự chạy xếp lịch DSatur + công bố kỳ thi (`cong_bo`) để demo ngay cả Admin & Sinh viên                                                                         |
 | `make db-reset`     | Dựng lại toàn bộ volume PostgreSQL (chạy lại `init.sql`) và nạp lại dữ liệu mẫu *(chỉ dùng cho dev)*                                                                             |
-| `make check`        | Chạy toàn bộ cổng chất lượng (`lint` + `test`)                                                                                                                                   |
 | `make lint`         | Kiểm tra cú pháp Python, kiểm toán phụ thuộc/license (`DEPENDENCIES.md`) & toàn vẹn tài liệu                                                                                     |
-| `make dependencies` | Sinh lại [DEPENDENCIES.md](DEPENDENCIES.md) từ `requirements.txt`, `docker-compose.yml` và `web/*.html`                                                                          |
-| `make dist`         | Đóng gói mã nguồn phát hành `dist/GraphTheory_HTTPS-<VERSION>.tar.gz` kèm `SHA256SUMS`                                                                                           |
 | `make test`         | Chạy toàn bộ **53 bộ kiểm thử** (`test-host` + `test-backend`)                                                                                                                   |
 | `make test-host`    | Chạy 26 bộ test HTTP HTTPS, CRUD/bulk-delete/vòng đời kỳ thi, giao diện/runtime JS (`layout`, `login`, `api_client`, `graph_*`, `calendar_ui`, `student_portal`, `print_schedule_ui`, `account_lifecycle_ui`, `lifecycle_audit_pagination`, `stats_ui`, `performance_optimization`, `saigonos_craft`, E2E & docs) |
 | `make test-backend` | Chạy 27 bộ test CSDL/CASCADE QA, ORM/Schemas/Import-Export ACID, Seed, thuật toán đồ thị/FFD/Verifier/Edge-Cases/Analytics, API lịch thi/UC11/UC12 CSV/XLSX/đồ thị/thống kê, RBAC & JWT |
-| `make clean`        | Dọn thư mục cache (`__pycache__`, `.pytest_cache`, `.ruff_cache`, `htmlcov`, `dist`)                                                                                             |
+| `make clean`        | Dọn thư mục cache (`__pycache__`, `.pytest_cache`, `.ruff_cache`, `htmlcov`)                                                                                                     |
 
 ## Tài liệu hướng dẫn & Tham gia phát triển
 
