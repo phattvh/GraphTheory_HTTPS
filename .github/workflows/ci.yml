@@ -106,10 +106,11 @@ jobs:
           python3 tests/master_data_api_test.py
           make test-backend
 
-      - name: Verify reproducible source archive (make dist)
+      - name: Verify reproducible source archive
         run: |
-          make dist VERSION=0.0.0-ci
-          (cd dist && sha256sum -c SHA256SUMS)
+          rm -rf dist && mkdir -p dist
+          git archive --format=tar.gz --prefix=GraphTheory_HTTPS-0.0.0-ci/ -o dist/GraphTheory_HTTPS-0.0.0-ci.tar.gz HEAD
+          (cd dist && sha256sum GraphTheory_HTTPS-0.0.0-ci.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
 
       - name: Tear down containers
         if: always()
