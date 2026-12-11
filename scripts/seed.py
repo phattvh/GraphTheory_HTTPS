@@ -37,6 +37,7 @@ from backend.models.models import (
 
 SEED_RANDOM_STATE = 42
 SEED_EXAM_CODE = "KTHK1_2026"
+SEED_DEMO_LITE_EXAM_CODE = "KTDEMO_2026"
 SEED_STUDENT_USERNAME = "sv01"
 SEED_STUDENT_PASSWORD = "student123"
 
@@ -48,6 +49,34 @@ SEED_EXAM: Dict[str, Any] = {
     "so_ca_moi_ngay": 4,
     "trang_thai": "khoi_tao",
 }
+
+# Kỳ thi Demo gọn đẹp (9 môn IT001..IT009, 14 cạnh thưa, DSatur=3 ca vs Welsh-Powell=4 ca)
+SEED_DEMO_LITE_EXAM: Dict[str, Any] = {
+    "ma_ky_thi": SEED_DEMO_LITE_EXAM_CODE,
+    "ten_ky_thi": "Kỳ thi Demo Trực quan HK1 (2026 - 2027)",
+    "ngay_bat_dau": date(2026, 12, 15),
+    "ngay_ket_thuc": date(2026, 12, 19),
+    "so_ca_moi_ngay": 4,
+    "trang_thai": "khoi_tao",
+}
+
+# 14 cạnh xung đột thưa (Crown S_4 trên IT001..IT008 + môn nền tảng IT009) kèm trọng số SV chung
+DEMO_LITE_CONFLICT_EDGES: List[Tuple[str, str, int]] = [
+    ("IT009", "IT001", 4),
+    ("IT009", "IT002", 3),
+    ("IT001", "IT004", 3),
+    ("IT001", "IT006", 2),
+    ("IT001", "IT008", 4),
+    ("IT003", "IT002", 3),
+    ("IT003", "IT006", 2),
+    ("IT003", "IT008", 3),
+    ("IT005", "IT002", 4),
+    ("IT005", "IT004", 2),
+    ("IT005", "IT008", 3),
+    ("IT007", "IT002", 2),
+    ("IT007", "IT004", 3),
+    ("IT007", "IT006", 4),
+]
 
 SEED_COURSES: List[Dict[str, Any]] = [
     {"ma_mon": "IT001", "ten_mon": "Lý thuyết Đồ thị", "thoi_luong_phut": 90, "so_tin_chi": 3},
@@ -133,6 +162,21 @@ def build_seed_registration_pairs(
         for ma_mon in sorted(chosen):
             pairs.append((mssv, ma_mon))
 
+    return pairs
+
+
+def build_demo_lite_registration_pairs(
+    student_codes: List[str],
+) -> List[Tuple[str, str]]:
+    """Sinh tập đăng ký thi gọn đẹp cho KTDEMO_2026 (9 môn, đúng 14 cạnh thưa, DSatur=3 ca vs WP=4 ca)."""
+    pairs: List[Tuple[str, str]] = []
+    sv_idx = 0
+    for mon_u, mon_v, weight in DEMO_LITE_CONFLICT_EDGES:
+        for _ in range(weight):
+            mssv = student_codes[sv_idx]
+            sv_idx += 1
+            pairs.append((mssv, mon_u))
+            pairs.append((mssv, mon_v))
     return pairs
 
 
@@ -231,6 +275,44 @@ def seed_database(db: Optional[Session] = None) -> Dict[str, Any]:
                 existing_regs.add((sv_id, mh_id))
                 created["registrations"] += 1
 
+        # 5b. Kỳ thi Demo gọn đẹp (KTDEMO_2026: 9 môn, 14 cạnh thưa, dùng chung SV/Môn/Phòng)
+        demo_lite_exam = (
+            session.query(KyThi)
+            .filter(KyThi.ma_ky_thi == SEED_DEMO_LITE_EXAM_CODE)
+            .first()
+        )
+        if demo_lite_exam is None:
+            demo_lite_exam = KyThi(**SEED_DEMO_LITE_EXAM)
+            session.add(demo_lite_exam)
+            session.flush()
+            created["demo_lite_exams"] = 1
+        else:
+            created["demo_lite_exams"] = 0
+
+        demo_lite_pairs = build_demo_lite_registration_pairs(
+            student_codes=[s["mssv"] for s in seed_students]
+        )
+        existing_lite_regs = {
+            (r.sinh_vien_id, r.mon_hoc_id)
+            for r in session.query(DangKyThi.sinh_vien_id, DangKyThi.mon_hoc_id)
+            .filter(DangKyThi.ky_thi_id == demo_lite_exam.id)
+            .all()
+        }
+        created["demo_lite_registrations"] = 0
+        for mssv, ma_mon in demo_lite_pairs:
+            sv_id = existing_students[mssv].id
+            mh_id = existing_courses[ma_mon].id
+            if (sv_id, mh_id) not in existing_lite_regs:
+                session.add(
+                    DangKyThi(
+                        ky_thi_id=demo_lite_exam.id,
+                        sinh_vien_id=sv_id,
+                        mon_hoc_id=mh_id,
+                    )
+                )
+                existing_lite_regs.add((sv_id, mh_id))
+                created["demo_lite_registrations"] += 1
+
         # 6. Đảm bảo tài khoản quản trị (admin) và sinh viên mẫu (sv01 -> 22110001) đều tồn tại
         admin_user = (
             session.query(NguoiDung)
@@ -286,7 +368,12 @@ def seed_database(db: Optional[Session] = None) -> Dict[str, Any]:
             .filter(DangKyThi.ky_thi_id == exam.id)
             .count(),
         }
-        return {"exam_id": exam.id, "created": created, "totals": totals}
+        return {
+            "exam_id": exam.id,
+            "demo_lite_exam_id": demo_lite_exam.id,
+            "created": created,
+            "totals": totals,
+        }
     except Exception:
         session.rollback()
         raise
@@ -322,32 +409,39 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     result = seed_database()
     exam_id = result["exam_id"]
+    demo_lite_exam_id = result["demo_lite_exam_id"]
     c = result["created"]
     t = result["totals"]
 
     print("=== NẠP DỮ LIỆU MẪU THÀNH CÔNG (scripts/seed.py) ===")
-    print(f"  - Kỳ thi ({SEED_EXAM_CODE}):     tổng {t['exams']:>3} (thêm mới: {c['exams']})")
+    print(f"  - Kỳ thi chuẩn ({SEED_EXAM_CODE}):    tổng {t['exams']:>3} (thêm mới: {c['exams']})")
+    print(f"  - Kỳ thi demo ({SEED_DEMO_LITE_EXAM_CODE}):   9 môn, 14 cạnh thưa (thêm mới: {c['demo_lite_exams']})")
     print(f"  - Môn học (IT001..IT015):  tổng {t['courses']:>3} (thêm mới: {c['courses']})")
     print(f"  - Sinh viên (22110001..):  tổng {t['students']:>3} (thêm mới: {c['students']})")
     print(f"  - Phòng thi (A101..C303):  tổng {t['rooms']:>3} (thêm mới: {c['rooms']})")
-    print(f"  - Đăng ký thi:             tổng {t['registrations']:>3} (thêm mới: {c['registrations']})")
+    print(f"  - Đăng ký thi ({SEED_EXAM_CODE}):   tổng {t['registrations']:>3} (thêm mới: {c['registrations']})")
+    print(f"  - Đăng ký thi ({SEED_DEMO_LITE_EXAM_CODE}): thêm mới {c['demo_lite_registrations']}")
     print(f"  - Tài khoản demo (admin/sv01): thêm mới {c['users']} (sv01 pass: {SEED_STUDENT_PASSWORD})")
 
     if do_schedule:
         from backend.services.scheduler_service import run_exam_schedule
 
         with SessionLocal() as db:
-            sched_res = run_exam_schedule(db, exam_id, algorithm="DSATUR", persist=True)
-            print(
-                f"  - Xếp lịch tự động (DSATUR): {sched_res['total_shifts']} ca thi, "
-                f"{sched_res['total_courses']} môn, 0% xung đột."
-            )
-            if do_publish:
-                exam_obj = db.query(KyThi).filter(KyThi.id == exam_id).first()
-                if exam_obj is not None:
-                    exam_obj.trang_thai = "cong_bo"
-                    db.commit()
-                    print(f"  - Công bố kỳ thi ({SEED_EXAM_CODE}): trang_thai = 'cong_bo' (sv01 xem được ngay).")
+            for target_code, target_id in [
+                (SEED_EXAM_CODE, exam_id),
+                (SEED_DEMO_LITE_EXAM_CODE, demo_lite_exam_id),
+            ]:
+                sched_res = run_exam_schedule(db, target_id, algorithm="DSATUR", persist=True)
+                print(
+                    f"  - Xếp lịch tự động [{target_code}] (DSATUR): {sched_res['total_shifts']} ca thi, "
+                    f"{sched_res['total_courses']} môn, 0% xung đột."
+                )
+                if do_publish:
+                    exam_obj = db.query(KyThi).filter(KyThi.id == target_id).first()
+                    if exam_obj is not None:
+                        exam_obj.trang_thai = "cong_bo"
+                        db.commit()
+                        print(f"  - Công bố kỳ thi ({target_code}): trang_thai = 'cong_bo' (sv01 xem được ngay).")
 
     return 0
 
