@@ -6,13 +6,15 @@
 
 from datetime import date, datetime, time as dt_time, timedelta
 import time
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.services.graph_query import (
     ExamNotFoundError,
+    MAX_PG_BIGINT,
+    SQL_CHECK_EXAM_EXISTS,
     SQL_FETCH_EXAM_BY_ID,
     SQL_LOCK_EXAM_BY_ID,
     SUPPORTED_ALGORITHMS,

@@ -4,7 +4,7 @@
 Được tách từ `backend/services/scheduler_service.py` để tăng tính mô-đun và khả năng bảo trì.
 """
 
-from datetime import time as dt_time
+from datetime import date, datetime, time as dt_time
 from typing import Any, Dict, List, Optional, Tuple
 
 import networkx as nx
@@ -12,6 +12,21 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.algorithms import get_graph_metrics
+
+
+def _coerce_date(value: Any, field_name: str) -> date:
+    """Chuẩn hóa đầu vào ngày về `datetime.date` (hỗ trợ cả `date` từ PostgreSQL và ISO `str` từ SQLite)."""
+    if value is None or isinstance(value, (bool, datetime)):
+        raise ValueError(f"{field_name} không hợp lệ (cần kiểu datetime.date hoặc chuỗi YYYY-MM-DD): {value!r}")
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        raw = value.strip()
+        try:
+            return date.fromisoformat(raw)
+        except ValueError as exc:
+            raise ValueError(f"{field_name} không đúng định dạng YYYY-MM-DD: {value!r}") from exc
+    raise ValueError(f"{field_name} không hợp lệ (cần kiểu datetime.date hoặc chuỗi YYYY-MM-DD): {value!r}")
 
 # Truy vấn 1: Trích xuất tập đỉnh V và sĩ số đăng ký theo kỳ thi
 SQL_FETCH_GRAPH_NODES = text(
