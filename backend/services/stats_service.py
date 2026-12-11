@@ -19,8 +19,10 @@ from backend.algorithms import (
 from backend.services.graph_query import (
     ExamNotFoundError,
     SQL_FETCH_EXAM_BY_ID,
+    SQL_FETCH_EXAM_GRAPH_ASSIGNMENTS,
     SQL_FETCH_EXAM_GRAPH_META,
     SchedulingBusinessError,
+    _coerce_date,
     _coerce_time_value,
     _validate_ky_thi_id,
     build_conflict_graph_from_db,
@@ -321,6 +323,8 @@ def benchmark_exam_algorithms(
 
     # 2. Chạy pipeline đầy đủ (Tô màu -> FFD/Overflow -> Verifier) ở chế độ Dry-Run (không kiểm biên ngay_ket_thuc
     #    để vẫn đo được số ca thực tế của thuật toán kém tối ưu hơn khi đối chiếu).
+    from backend.services.scheduler_service import execute_scheduling_pipeline
+
     graph_metrics: Optional[Dict[str, Any]] = None
 
     def _run_pipeline_timed(algo_name: str, chromatic_colors: int, coloring_ms: float) -> Dict[str, Any]:

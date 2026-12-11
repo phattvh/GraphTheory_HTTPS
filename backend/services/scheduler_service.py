@@ -12,7 +12,7 @@ và tái xuất (re-export) toàn bộ ký hiệu công khai để bảo đảm 
 
 from datetime import date, time as dt_time
 import time
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import networkx as nx
 from sqlalchemy.orm import Session

@@ -4,7 +4,7 @@
 Được tách từ `backend/services/scheduler_service.py` để tăng tính mô-đun và khả năng bảo trì.
 """
 
-from datetime import time as dt_time
+from datetime import date, datetime, time as dt_time
 from typing import Any, Dict, List, Optional, Tuple
 
 import networkx as nx
@@ -276,6 +276,21 @@ SQL_FETCH_EXAM_GRAPH_ASSIGNMENTS = text(
     ORDER BY ct.stt_ca ASC, m.ma_mon ASC, p.ma_phong ASC
     """
 )
+
+
+def _coerce_date(value: Any, field_name: str) -> date:
+    """Chuẩn hóa đầu vào ngày về `datetime.date` (hỗ trợ cả `date` từ PostgreSQL và ISO `str` từ SQLite)."""
+    if value is None or isinstance(value, (bool, datetime)):
+        raise ValueError(f"{field_name} không hợp lệ (cần kiểu datetime.date hoặc chuỗi YYYY-MM-DD): {value!r}")
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        raw = value.strip()
+        try:
+            return date.fromisoformat(raw)
+        except ValueError as exc:
+            raise ValueError(f"{field_name} không đúng định dạng YYYY-MM-DD: {value!r}") from exc
+    raise ValueError(f"{field_name} không hợp lệ (cần kiểu datetime.date hoặc chuỗi YYYY-MM-DD): {value!r}")
 
 
 def _coerce_time_value(value: Any) -> Optional[dt_time]:

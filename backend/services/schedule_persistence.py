@@ -6,17 +6,20 @@
 
 from datetime import date, datetime, time as dt_time, timedelta
 import time
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.services.graph_query import (
     ExamNotFoundError,
+    MAX_PG_BIGINT,
+    SQL_CHECK_EXAM_EXISTS,
     SQL_FETCH_EXAM_BY_ID,
     SQL_LOCK_EXAM_BY_ID,
     SUPPORTED_ALGORITHMS,
     SchedulingBusinessError,
+    _coerce_date,
     _validate_ky_thi_id,
 )
 
@@ -56,21 +59,6 @@ def _count_non_sunday_days(start_date: date, end_date: date) -> int:
     start_wd = start_date.weekday()
     sundays = full_weeks + sum(1 for i in range(rem) if (start_wd + i) % 7 == 6)
     return total_days - sundays
-
-
-def _coerce_date(value: Any, field_name: str) -> date:
-    """Chuẩn hóa đầu vào ngày về `datetime.date` (hỗ trợ cả `date` từ PostgreSQL và ISO `str` từ SQLite)."""
-    if value is None or isinstance(value, (bool, datetime)):
-        raise ValueError(f"{field_name} không hợp lệ (cần kiểu datetime.date hoặc chuỗi YYYY-MM-DD): {value!r}")
-    if isinstance(value, date):
-        return value
-    if isinstance(value, str):
-        raw = value.strip()
-        try:
-            return date.fromisoformat(raw)
-        except ValueError as exc:
-            raise ValueError(f"{field_name} không đúng định dạng YYYY-MM-DD: {value!r}") from exc
-    raise ValueError(f"{field_name} không hợp lệ (cần kiểu datetime.date hoặc chuỗi YYYY-MM-DD): {value!r}")
 
 
 def _validate_so_ca_moi_ngay(so_ca_moi_ngay: Any) -> int:
