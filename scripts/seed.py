@@ -3,10 +3,10 @@
 
 Nạp dữ liệu mẫu chuẩn gọn đẹp vào PostgreSQL 16 (chạy trong container fastapi):
 - 1 kỳ thi mẫu duy nhất (KTHK1_2026)
-- 9 môn học (IT001..IT009)
+- 9 học phần chuyên môn bắt buộc ngành CNTT (COMP1010..COMP1701, theo CTĐT ĐH Sư phạm TP.HCM)
 - 42 sinh viên (22110001..22110042)
 - 10 phòng thi (A101..C303)
-- 84 lượt đăng ký thi tạo đúng 14 cạnh xung đột thưa (lõi Crown S_4 + môn nền tảng IT009):
+- 84 lượt đăng ký thi tạo đúng 14 cạnh xung đột thưa (lõi Crown S_4 + môn COMP1701):
   + Trực quan, thoáng đẹp trên Cytoscape.js và tối ưu cho mô phỏng từng bước DSatur vs Welsh-Powell
   + DSatur xếp tối ưu trong 3 ca thi vs Welsh-Powell cần 4 ca thi (0% xung đột)
 - Tài khoản mẫu: admin / admin123 và sv01 / student123 (gắn MSSV 22110001)
@@ -53,36 +53,37 @@ SEED_EXAM: Dict[str, Any] = {
     "trang_thai": "khoi_tao",
 }
 
-# 14 cạnh xung đột thưa (Crown S_4 trên IT001..IT008 + môn nền tảng IT009) kèm trọng số SV chung.
+# 14 cạnh xung đột thưa (Crown S_4 trên 8 môn COMP1010..COMP1401 + COMP1701) kèm trọng số SV chung.
 # Tổng trọng số = 42 sinh viên -> 84 lượt đăng ký thi.
 # DSatur đạt sắc số tối ưu 3 ca thi; Welsh-Powell cần 4 ca thi.
 SEED_CONFLICT_EDGES: List[Tuple[str, str, int]] = [
-    ("IT009", "IT001", 4),
-    ("IT009", "IT002", 3),
-    ("IT001", "IT004", 3),
-    ("IT001", "IT006", 2),
-    ("IT001", "IT008", 4),
-    ("IT003", "IT002", 3),
-    ("IT003", "IT006", 2),
-    ("IT003", "IT008", 3),
-    ("IT005", "IT002", 4),
-    ("IT005", "IT004", 2),
-    ("IT005", "IT008", 3),
-    ("IT007", "IT002", 2),
-    ("IT007", "IT004", 3),
-    ("IT007", "IT006", 4),
+    ("COMP1701", "COMP1010", 4),
+    ("COMP1701", "COMP1011", 3),
+    ("COMP1010", "COMP1016", 3),
+    ("COMP1010", "COMP1018", 2),
+    ("COMP1010", "COMP1401", 4),
+    ("COMP1015", "COMP1011", 3),
+    ("COMP1015", "COMP1018", 2),
+    ("COMP1015", "COMP1401", 3),
+    ("COMP1017", "COMP1011", 4),
+    ("COMP1017", "COMP1016", 2),
+    ("COMP1017", "COMP1401", 3),
+    ("COMP1332", "COMP1011", 2),
+    ("COMP1332", "COMP1016", 3),
+    ("COMP1332", "COMP1018", 4),
 ]
 
+# 9 học phần bắt buộc mục 1.3.a — CTĐT Ngành Công nghệ thông tin (ĐH Sư phạm TP.HCM)
 SEED_COURSES: List[Dict[str, Any]] = [
-    {"ma_mon": "IT001", "ten_mon": "Lý thuyết Đồ thị", "thoi_luong_phut": 90, "so_tin_chi": 3},
-    {"ma_mon": "IT002", "ten_mon": "Cấu trúc Dữ liệu & Giải thuật", "thoi_luong_phut": 90, "so_tin_chi": 4},
-    {"ma_mon": "IT003", "ten_mon": "Hệ Quản trị Cơ sở Dữ liệu PostgreSQL", "thoi_luong_phut": 90, "so_tin_chi": 3},
-    {"ma_mon": "IT004", "ten_mon": "Lập trình Web", "thoi_luong_phut": 120, "so_tin_chi": 4},
-    {"ma_mon": "IT005", "ten_mon": "An toàn & Bảo mật Thông tin", "thoi_luong_phut": 90, "so_tin_chi": 3},
-    {"ma_mon": "IT006", "ten_mon": "Trí tuệ Nhân tạo", "thoi_luong_phut": 90, "so_tin_chi": 3},
-    {"ma_mon": "IT007", "ten_mon": "Mạng Máy tính & Truyền thông", "thoi_luong_phut": 90, "so_tin_chi": 3},
-    {"ma_mon": "IT008", "ten_mon": "Toán Rời rạc & Tổ hợp", "thoi_luong_phut": 90, "so_tin_chi": 3},
-    {"ma_mon": "IT009", "ten_mon": "Giải tích 1", "thoi_luong_phut": 90, "so_tin_chi": 4},
+    {"ma_mon": "COMP1010", "ten_mon": "Lập trình cơ bản", "thoi_luong_phut": 90, "so_tin_chi": 3},
+    {"ma_mon": "COMP1011", "ten_mon": "Kiến trúc máy tính và hợp ngữ", "thoi_luong_phut": 90, "so_tin_chi": 3},
+    {"ma_mon": "COMP1015", "ten_mon": "Nhập môn mạng máy tính", "thoi_luong_phut": 90, "so_tin_chi": 3},
+    {"ma_mon": "COMP1016", "ten_mon": "Cấu trúc dữ liệu", "thoi_luong_phut": 90, "so_tin_chi": 3},
+    {"ma_mon": "COMP1017", "ten_mon": "Lập trình hướng đối tượng", "thoi_luong_phut": 90, "so_tin_chi": 3},
+    {"ma_mon": "COMP1018", "ten_mon": "Cơ sở dữ liệu", "thoi_luong_phut": 90, "so_tin_chi": 3},
+    {"ma_mon": "COMP1332", "ten_mon": "Hệ điều hành", "thoi_luong_phut": 90, "so_tin_chi": 3},
+    {"ma_mon": "COMP1401", "ten_mon": "Phân tích và thiết kế giải thuật", "thoi_luong_phut": 90, "so_tin_chi": 3},
+    {"ma_mon": "COMP1701", "ten_mon": "Lý thuyết đồ thị và ứng dụng", "thoi_luong_phut": 90, "so_tin_chi": 3},
 ]
 
 SEED_ROOMS: List[Dict[str, Any]] = [
@@ -166,7 +167,7 @@ def seed_database(db: Optional[Session] = None) -> Dict[str, Any]:
             session.flush()
             created["exams"] = 1
 
-        # 2. Môn học mẫu (9 môn IT001..IT009)
+        # 2. Môn học mẫu (9 môn COMP1010..COMP1701)
         existing_courses = {
             c.ma_mon: c
             for c in session.query(MonHoc)
@@ -333,7 +334,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     print("=== NẠP DỮ LIỆU MẪU THÀNH CÔNG (scripts/seed.py) ===")
     print(f"  - Kỳ thi ({SEED_EXAM_CODE}):     tổng {t['exams']:>3} (thêm mới: {c['exams']})")
-    print(f"  - Môn học (IT001..IT009):  tổng {t['courses']:>3} (thêm mới: {c['courses']})")
+    print(f"  - Môn học (COMP1010..COMP1701): tổng {t['courses']:>3} (thêm mới: {c['courses']})")
     print(f"  - Sinh viên (22110001..):  tổng {t['students']:>3} (thêm mới: {c['students']})")
     print(f"  - Phòng thi (A101..C303):  tổng {t['rooms']:>3} (thêm mới: {c['rooms']})")
     print(f"  - Đăng ký thi (14 cạnh):   tổng {t['registrations']:>3} (thêm mới: {c['registrations']})")
