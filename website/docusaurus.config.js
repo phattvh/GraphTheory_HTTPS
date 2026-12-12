@@ -9,7 +9,7 @@ async function createConfig() {
 
   return {
     title: 'GraphTheory_HTTPS',
-    tagline: 'Hệ thống Xếp lịch thi Đại học Tự động bằng Lý thuyết Đồ thị',
+    tagline: 'Hệ thống xếp lịch thi đại học tự động bằng lý thuyết đồ thị',
     favicon: 'img/logo.svg',
     url: 'https://https.runs-on.dev',
     baseUrl: '/',

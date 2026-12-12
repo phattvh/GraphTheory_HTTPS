@@ -29,14 +29,14 @@
   <!-- Column 1: Clients -->
   <g>
     <rect x="20" y="75" width="165" height="105" class="box" />
-    <text x="36" y="102" class="title">Cổng Quản trị</text>
+    <text x="36" y="102" class="title">Cổng quản trị</text>
     <text x="36" y="122" class="subtitle">Admin / Khảo thí</text>
     <text x="36" y="144" class="label">CRUD · Import/Export</text>
     <text x="36" y="162" class="label">Cytoscape · FullCalendar</text>
 
     <rect x="20" y="210" width="165" height="105" class="box" />
-    <text x="36" y="237" class="title">Cổng Sinh viên</text>
-    <text x="36" y="257" class="subtitle">MSSV / Email Login</text>
+    <text x="36" y="237" class="title">Cổng sinh viên</text>
+    <text x="36" y="257" class="subtitle">MSSV / Email</text>
     <text x="36" y="279" class="label">Lịch thi cá nhân 6h30</text>
     <text x="36" y="297" class="label">Xuất Excel · In PDF A4</text>
   </g>

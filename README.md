@@ -40,21 +40,21 @@ Sau khi khởi chạy thành công:
 
 ## Lệnh vận hành & Kiểm thử (`Makefile`)
 
-Dự án chuẩn hóa toàn bộ thao tác Docker, nạp dữ liệu mẫu và **54 bộ kiểm thử tự động** thông qua [Makefile](Makefile). Chạy `make help` (hoặc `make`) để xem nhanh danh sách lệnh:
+Dự án chuẩn hóa thao tác Docker, nạp dữ liệu mẫu và **54 bộ kiểm thử tự động** thông qua [Makefile](Makefile). Chạy `make help` (hoặc `make`) để xem nhanh danh sách lệnh:
 
 | Lệnh                | Mô tả                                                                                                                                                                            |
 | :------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make help`         | Hiển thị danh sách toàn bộ lệnh hỗ trợ                                                                                                                                           |
+| `make help`         | Hiển thị danh sách lệnh hỗ trợ                                                                                                                                                   |
 | `make up`           | Khởi chạy 3 container Docker (`postgres`, `fastapi`, `caddy`)                                                                                                                    |
-| `make down`         | Dừng toàn bộ container Docker                                                                                                                                                    |
-| `make logs`         | Xem log realtime (100 dòng gần nhất) của các container                                                                                                                           |
+| `make down`         | Dừng các container Docker                                                                                                                                                        |
+| `make logs`         | Xem log thời gian thực (100 dòng gần nhất) của các container                                                                                                                     |
 | `make seed`         | Nạp dữ liệu mẫu idempotent vào PostgreSQL (`KTHK1_2026`: 9 môn, 14 cạnh, 42 SV, 10 phòng, `sv01`)                                                                                |
-| `make seed-demo`    | Nạp dữ liệu mẫu + tự chạy xếp lịch DSatur + công bố kỳ thi (`cong_bo`) để demo ngay cả Admin & Sinh viên                                                                         |
-| `make db-reset`     | Dựng lại toàn bộ volume PostgreSQL (chạy lại `init.sql`) và nạp lại dữ liệu mẫu *(chỉ dùng cho dev)*                                                                             |
-| `make lint`         | Kiểm tra cú pháp Python, kiểm toán phụ thuộc/license (`DEPENDENCIES.md`) & toàn vẹn tài liệu                                                                                     |
+| `make seed-demo`    | Nạp dữ liệu mẫu, chạy xếp lịch DSatur và công bố kỳ thi (`cong_bo`) để dùng thử ngay                                                                                             |
+| `make db-reset`     | Dựng lại volume PostgreSQL (chạy lại `init.sql`) và nạp lại dữ liệu mẫu *(chỉ dùng cho dev)*                                                                                     |
+| `make lint`         | Kiểm tra cú pháp Python, kiểm toán phụ thuộc/license (`DEPENDENCIES.md`) và toàn vẹn tài liệu                                                                                    |
 | `make test`         | Chạy toàn bộ **54 bộ kiểm thử** (`test-host` + `test-backend`)                                                                                                                   |
-| `make test-host`    | Chạy 27 bộ test HTTP HTTPS, CRUD/bulk-delete/vòng đời kỳ thi, giao diện/runtime JS (`layout`, `login`, `api_client`, `graph_*`, `calendar_ui`, `student_portal`, `print_schedule_ui`, `account_lifecycle_ui`, `lifecycle_audit_pagination`, `stats_ui`, `performance_optimization`, `saigonos_craft`, `docs_website`, E2E & docs) |
-| `make test-backend` | Chạy 27 bộ test CSDL/CASCADE QA, ORM/Schemas/Import-Export ACID, Seed, thuật toán đồ thị/FFD/Verifier/Edge-Cases/Analytics, API lịch thi/UC11/UC12 CSV/XLSX/đồ thị/thống kê, RBAC & JWT |
+| `make test-host`    | Chạy 27 bộ test HTTP HTTPS, CRUD/vòng đời kỳ thi, giao diện/runtime JS (`layout`, `login`, `api_client`, `graph_*`, `calendar_ui`, `student_portal`, `print_schedule_ui`, `account_lifecycle_ui`, `lifecycle_audit_pagination`, `stats_ui`, `performance_optimization`, `saigonos_craft`, `docs_website`, E2E và docs) |
+| `make test-backend` | Chạy 27 bộ test CSDL/CASCADE QA, ORM/Schemas/Import-Export ACID, Seed, thuật toán đồ thị/FFD/Verifier/Edge-Cases/Analytics, API lịch thi/UC11/UC12 CSV/XLSX/đồ thị/thống kê, RBAC và JWT |
 | `make clean`        | Dọn thư mục cache (`__pycache__`, `.pytest_cache`, `.ruff_cache`, `htmlcov`)                                                                                                     |
 
 ## Tài liệu hướng dẫn & Tham gia phát triển

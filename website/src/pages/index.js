@@ -14,10 +14,10 @@ make seed-demo`;
 
 const FEATURES = [
   {
-    title: 'Tô màu đồ thị DSatur & Welsh–Powell',
+    title: 'Tô màu đồ thị DSatur và Welsh–Powell',
     to: '/docs/Architecture and algorithms',
     description:
-      'Xây dựng đồ thị xung đột từ dữ liệu đăng ký thi, tự động phân ca không trùng sinh viên và đối chứng song song hai thuật toán.',
+      'Dựng đồ thị xung đột từ danh sách đăng ký thi, tự động phân ca không trùng sinh viên và so sánh kết quả giữa hai thuật toán.',
     icon: (
       <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <circle cx="6" cy="6" r="2.5" />
@@ -28,10 +28,10 @@ const FEATURES = [
     ),
   },
   {
-    title: 'Phân phòng FFD & Chống tràn ca thi',
+    title: 'Phân phòng FFD và xử lý tràn ca',
     to: '/docs/Architecture and algorithms',
     description:
-      'Thuật toán First-Fit Decreasing gom nhóm phòng tối ưu theo sĩ số, tự động mở ca phụ khi vượt tổng sức chứa và kiểm chứng 0% xung đột.',
+      'Xếp môn vào phòng bằng thuật toán First-Fit Decreasing theo sĩ số, tự mở ca phụ khi vượt sức chứa và kiểm tra lại để tránh trùng lịch.',
     icon: (
       <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="4" width="7" height="7" rx="1" />
@@ -41,10 +41,10 @@ const FEATURES = [
     ),
   },
   {
-    title: 'Đồ thị xung đột Cytoscape.js',
+    title: 'Đồ thị xung đột với Cytoscape.js',
     to: '/docs/User guide',
     description:
-      'Trực quan hóa đỉnh môn thi tô màu theo ca, cạnh trọng số xung đột sinh viên, bảng chú giải trực quan và chi tiết từng môn thi.',
+      'Hiển thị môn thi theo màu ca, cạnh nối thể hiện số sinh viên thi chung, lọc nhanh theo từng ca và xem chi tiết từng nút.',
     icon: (
       <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9" />
@@ -54,10 +54,10 @@ const FEATURES = [
     ),
   },
   {
-    title: 'Lịch thi khung 6h30 & Cổng Sinh viên',
+    title: 'Lịch thi khung 6h30 và cổng sinh viên',
     to: '/docs/User guide',
     description:
-      'Lịch tuần Thứ 2–Thứ 7 chuẩn khung giờ 6h30 trên FullCalendar; sinh viên đăng nhập bằng MSSV hoặc Email để tra cứu lịch cá nhân.',
+      'Xem lịch theo tuần (Thứ 2 đến Thứ 7, bắt đầu từ 6h30) trên FullCalendar. Sinh viên đăng nhập bằng MSSV hoặc email để xem lịch cá nhân.',
     icon: (
       <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="4" width="18" height="17" rx="2" />
@@ -66,10 +66,10 @@ const FEATURES = [
     ),
   },
   {
-    title: 'Import/Export Excel & In PDF A4',
+    title: 'Nhập xuất Excel và in phiếu A4',
     to: '/docs/User guide',
     description:
-      'Nạp dữ liệu CSV/Excel theo giao dịch ACID, xuất lịch thi Excel (.xlsx) chuẩn font Times New Roman, CSV UTF-8 BOM và in Phiếu dự thi A4.',
+      'Nạp danh sách từ CSV/Excel trong giao dịch ACID, xuất file Excel (.xlsx) font Times New Roman, CSV UTF-8 BOM và in phiếu dự thi A4.',
     icon: (
       <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
@@ -78,10 +78,10 @@ const FEATURES = [
     ),
   },
   {
-    title: 'Bảo mật HTTPS, JWT RBAC & Audit Log',
+    title: 'Bảo mật HTTPS, JWT và nhật ký thao tác',
     to: '/docs/Security and authorization',
     description:
-      'Caddy 2 tự động cấp TLS kèm OWASP headers, xác thực JWT HS256 + bcrypt, phân quyền Admin/Sinh viên, khóa kỳ thi công bố và lưu Audit Log.',
+      'Caddy 2 tự cấp chứng chỉ TLS kèm header bảo mật, xác thực JWT + bcrypt theo vai trò, khóa sửa khi kỳ thi đã công bố và lưu audit log.',
     icon: (
       <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 3l8 3v5.5c0 4.6-3.3 8.4-8 9.5-4.7-1.1-8-4.9-8-9.5V6z" />
@@ -92,13 +92,13 @@ const FEATURES = [
 ];
 
 const COMPONENTS = [
-  ['Reverse Proxy & Auto-HTTPS', 'Caddy 2 (TLS nội bộ / Let’s Encrypt, OWASP headers, Gzip, HTTP caching)'],
-  ['Backend API & Điều phối', 'FastAPI, SQLAlchemy 2, Pydantic v2, Uvicorn, In-memory TTL Cache'],
-  ['Cơ sở dữ liệu', 'PostgreSQL 16 (9 bảng chuẩn hóa, 12 chỉ mục, Audit Log, ON DELETE CASCADE)'],
-  ['Thuật toán Đồ thị & Phân phòng', 'DSatur, Welsh–Powell, First-Fit Decreasing (FFD), Verifier 0% xung đột'],
-  ['Giao diện & Trực quan hóa', 'Vanilla JS (mô-đun hóa), Tailwind CSS v3 biên dịch sẵn, Cytoscape.js, FullCalendar, Chart.js'],
-  ['Báo cáo & Trao đổi dữ liệu', 'OpenPyXL (.xlsx chuẩn Times New Roman), CSV UTF-8 BOM, In Phiếu dự thi PDF A4'],
-  ['Kiểm thử & Tự động hóa', '54 bộ kiểm thử tự động (27 host + 27 backend), GitHub Actions CI & Release SHA256SUMS'],
+  ['Reverse proxy và HTTPS', 'Caddy 2 (TLS nội bộ / Let’s Encrypt, OWASP headers, Gzip, cache tài nguyên tĩnh)'],
+  ['API backend', 'FastAPI, SQLAlchemy 2, Pydantic v2, Uvicorn, TTL cache trong bộ nhớ'],
+  ['Cơ sở dữ liệu', 'PostgreSQL 16 (9 bảng, 12 chỉ mục, bảng audit_log, ON DELETE CASCADE)'],
+  ['Thuật toán xếp lịch', 'DSatur, Welsh–Powell, First-Fit Decreasing (FFD), bộ kiểm tra xung đột'],
+  ['Giao diện web', 'JavaScript thuần (tách mô-đun), Tailwind CSS v3 biên dịch sẵn, Cytoscape.js, FullCalendar, Chart.js'],
+  ['Xuất báo cáo', 'OpenPyXL (.xlsx font Times New Roman), CSV UTF-8 BOM, mẫu in A4'],
+  ['Kiểm thử và CI', '54 bộ kiểm thử (27 host + 27 backend), GitHub Actions CI và phát hành kèm SHA256SUMS'],
 ];
 
 const NEWS = [
@@ -114,19 +114,19 @@ export default function Home() {
   return (
     <Layout
       title="Trang chủ"
-      description="Hệ thống Xếp lịch thi Đại học Tự động bằng Lý thuyết Đồ thị (DSatur, Welsh–Powell, FFD) triển khai qua Docker HTTPS.">
+      description="Hệ thống xếp lịch thi đại học tự động bằng lý thuyết đồ thị (DSatur, Welsh–Powell, FFD), triển khai bằng Docker qua HTTPS.">
       <main>
         <section className={styles.hero}>
           <div className={`container ${styles.heroGrid}`}>
             <div>
               <Link className={styles.badge} to="/news/v1-2-1">
-                Phiên bản 1.2.1 · Phát hành ngày 12/12/2026
+                Phiên bản 1.2.1, phát hành ngày 12/12/2026
               </Link>
               <h1 className={styles.title}>
-                Xếp lịch thi Đại học Tự động bằng Lý thuyết Đồ thị
+                Xếp lịch thi đại học tự động bằng lý thuyết đồ thị
               </h1>
               <p className={styles.lead}>
-                GraphTheory_HTTPS là hệ thống nguồn mở giúp Phòng Khảo thí tự động hóa toàn bộ quy trình xếp lịch thi: từ nạp danh sách đăng ký, dựng đồ thị xung đột, tô màu DSatur/Welsh–Powell, phân phòng FFD chống tràn ca cho đến công bố lịch thi trên Cổng Sinh viên qua HTTPS.
+                GraphTheory_HTTPS là phần mềm mã nguồn mở hỗ trợ xếp lịch thi tập trung cho phòng khảo thí: nạp danh sách đăng ký, dựng đồ thị xung đột, tô màu bằng DSatur hoặc Welsh–Powell, chia phòng theo FFD và công bố lịch cho sinh viên tra cứu qua HTTPS.
               </p>
               <div className={styles.actions}>
                 <Link
@@ -149,8 +149,8 @@ export default function Home() {
                 {QUICKSTART_CMD}
               </CodeBlock>
               <p className={styles.note}>
-                Truy cập <code>https://localhost</code> (tài khoản mặc định <code>admin</code> / <code>admin123</code>). Chi tiết xem tại trang{' '}
-                <Link to="/docs/Setup and deployment guide">Cài đặt & Triển khai</Link>.
+                Mở <code>https://localhost</code> và đăng nhập bằng <code>admin</code> / <code>admin123</code>. Xem chi tiết tại trang{' '}
+                <Link to="/docs/Setup and deployment guide">Cài đặt và triển khai</Link>.
               </p>
             </div>
           </div>
@@ -158,7 +158,7 @@ export default function Home() {
 
         <section className={styles.section}>
           <div className="container">
-            <h2 className={styles.heading}>Chức năng cốt lõi</h2>
+            <h2 className={styles.heading}>Chức năng chính</h2>
             <div className={styles.features}>
               {FEATURES.map((item) => (
                 <div key={item.title} className={styles.feature}>
@@ -177,7 +177,7 @@ export default function Home() {
           <div className="container">
             <h2 className={styles.heading}>Kiến trúc</h2>
             <p className={styles.subtitle}>
-              Ba container Docker phối hợp tách biệt tầng TLS/Static, API xếp lịch và cơ sở dữ liệu quan hệ.
+              Hệ thống chạy trên 3 container Docker tách biệt giữa reverse proxy, API xử lý và cơ sở dữ liệu.
             </p>
             <div className={styles.panel}>
               <img
@@ -190,8 +190,8 @@ export default function Home() {
               />
             </div>
             <p className={styles.caption}>
-              Caddy 2 đảm nhiệm chứng chỉ HTTPS tự động và phục vụ tài nguyên tĩnh biên dịch sẵn; FastAPI và PostgreSQL 16 chỉ giao tiếp trong mạng nội bộ Docker. Xem thêm tại{' '}
-              <Link to="/docs/Architecture and algorithms">Kiến trúc & Thuật toán</Link>.
+              Caddy 2 đảm nhiệm HTTPS và phục vụ file tĩnh. FastAPI và PostgreSQL 16 chỉ giao tiếp trong mạng nội bộ Docker. Xem thêm tại{' '}
+              <Link to="/docs/Architecture and algorithms">Kiến trúc và thuật toán</Link>.
             </p>
           </div>
         </section>
@@ -200,7 +200,7 @@ export default function Home() {
           <div className="container">
             <h2 className={styles.heading}>Thành phần</h2>
             <p className={styles.subtitle}>
-              Hệ thống được xây dựng hoàn toàn từ các phần mềm mã nguồn mở giấy phép OSI.
+              Các thư viện và phần mềm mã nguồn mở dùng trong hệ thống.
             </p>
             <div className={styles.tableFrame}>
               <table className={styles.table}>
