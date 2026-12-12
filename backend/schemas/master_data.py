@@ -143,7 +143,7 @@ class ExamStatusUpdate(BaseModel):
 # 2. MÔN HỌC / HỌC PHẦN (UC04)
 # ---------------------------------------------------------------------------
 class MonHocBase(BaseModel):
-    ma_mon: _required_str(20) = Field(..., examples=["IT3010"])
+    ma_mon: _required_str(20) = Field(..., examples=["COMP1701"])
     ten_mon: _required_str(255) = Field(..., examples=["Lý thuyết đồ thị"])
     thoi_luong_phut: NonBoolInt = Field(default=90, gt=0, le=600)
     so_tin_chi: Optional[NonBoolInt] = Field(default=3, gt=0, le=20)
