@@ -70,6 +70,7 @@ test-host:
 	$(PYTHON) tests/stats_ui_test.py
 	$(PYTHON) tests/performance_optimization_test.py
 	$(PYTHON) tests/saigonos_craft_test.py
+	$(PYTHON) tests/docs_website_test.py
 	$(PYTHON) tests/day8_frontend_e2e_test.py
 	$(PYTHON) tests/docs_test.py
 
