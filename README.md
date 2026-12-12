@@ -59,7 +59,7 @@ Dự án chuẩn hóa toàn bộ thao tác Docker, nạp dữ liệu mẫu và *
 
 ## Tài liệu hướng dẫn & Tham gia phát triển
 
-- **Cổng tài liệu trực tuyến (Docusaurus):** [https://phattvh.github.io/GraphTheory_HTTPS/](https://phattvh.github.io/GraphTheory_HTTPS/)
+- **Cổng tài liệu trực tuyến (Docusaurus):** [https://https.runs-on.dev](https://https.runs-on.dev)
 - **Cài đặt & triển khai:** [docs/10. Setup and deployment guide.md](docs/10.%20Setup%20and%20deployment%20guide.md)
 - **Hướng dẫn sử dụng (Admin & Sinh viên):** [docs/11. User guide.md](docs/11.%20User%20guide.md)
 - **Lộ trình phát triển (Roadmap):** [docs/roadmap.md](docs/roadmap.md)
