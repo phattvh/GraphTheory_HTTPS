@@ -9,7 +9,7 @@ help:
 	@echo "  make up            Khởi chạy 3 container Docker (postgres, fastapi, caddy)"
 	@echo "  make down          Dừng các container Docker"
 	@echo "  make logs          Xem log realtime của các container"
-	@echo "  make seed          Nạp dữ liệu mẫu chuẩn vào PostgreSQL (2 kỳ thi, 15 môn, 100 SV, 10 phòng, sv01)"
+	@echo "  make seed          Nạp dữ liệu mẫu chuẩn vào PostgreSQL (1 kỳ thi KTHK1_2026: 9 môn, 14 cạnh, 42 SV, 10 phòng, sv01)"
 	@echo "  make seed-demo     Nạp dữ liệu mẫu + chạy xếp lịch DSatur + công bố kỳ thi (sẵn sàng demo Admin & SV)"
 	@echo "  make db-reset      Khởi tạo lại toàn bộ volume PostgreSQL (chạy lại init.sql) và nạp lại dữ liệu mẫu (chỉ dùng cho dev)"
 	@echo "  make lint          Kiểm tra cú pháp Python, phụ thuộc/license (DEPENDENCIES.md) & toàn vẹn tài liệu"

@@ -159,8 +159,8 @@ def test_run_exam_schedule_live_db_enriched_ids() -> None:
             # Kiểm tra tương thích 100% với Pydantic ScheduleRunResponse (TV3 API)
             validated = ScheduleRunResponse.model_validate(result)
             assert validated.is_valid is True
-            assert validated.total_courses == 15
-            assert validated.total_students == 300
+            assert validated.total_courses == 9
+            assert validated.total_students == 84
             assert validated.verifier["summary"]["total_violations"] == 0
 
             # Kiểm tra enrich mon_hoc_id & phong_thi_id khớp 100% với khóa chính PostgreSQL
@@ -177,7 +177,7 @@ def test_run_exam_schedule_live_db_enriched_ids() -> None:
             assert timings["graph_build_ms"] >= 0.0
             assert timings["total_ms"] >= 0.0
             print(
-                f"[PASS] Test 4 & 6 [{algo}]: 15/15 môn, 300/300 SV, {result['total_shifts']} ca, "
+                f"[PASS] Test 4 & 6 [{algo}]: 9/9 môn, 84/84 SV, {result['total_shifts']} ca, "
                 f"enrich PK khớp DB 100%, tổng {timings['total_ms']} ms "
                 f"(graph={timings['graph_build_ms']}ms, color={timings['coloring_ms']}ms, "
                 f"alloc={timings['allocation_ms']}ms, verify={timings['verification_ms']}ms)."

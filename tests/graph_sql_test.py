@@ -56,7 +56,7 @@ def test_sql_graph_matches_python_builder_100_percent() -> None:
 
         # Kiểm tra tập đỉnh khớp 100%
         assert set(G_sql.nodes()) == set(G_py.nodes()), "Tập đỉnh SQL và Python không khớp!"
-        assert G_sql.number_of_nodes() == 15
+        assert G_sql.number_of_nodes() == 9
 
         # Kiểm tra từng thuộc tính đỉnh (mon_hoc_id, ma_mon, ten_mon, size)
         for ma_mon in G_sql.nodes():
@@ -210,12 +210,12 @@ def test_end_to_end_sql_to_verifier_pipeline() -> None:
 
         assert report["is_valid"] is True, f"Pipeline DB->Verifier thất bại: {report['errors']}"
         assert report["summary"]["total_violations"] == 0
-        assert report["summary"]["total_courses_scheduled"] == 15
-        assert report["summary"]["total_students_scheduled"] == 300
+        assert report["summary"]["total_courses_scheduled"] == 9
+        assert report["summary"]["total_students_scheduled"] == 84
 
         print(
             f"[PASS] Test 7: End-to-End DB -> SQL Self-Join -> DSatur -> FFD -> Verifier "
-            f"(is_valid=True, {alloc['total_shifts']} ca, 15/15 môn, 300/300 SV, 0% xung đột)."
+            f"(is_valid=True, {alloc['total_shifts']} ca, 9/9 môn, 84/84 SV, 0% xung đột)."
         )
     finally:
         db.close()

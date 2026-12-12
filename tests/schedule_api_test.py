@@ -363,6 +363,9 @@ def test_live_postgres_seed_exam_if_available() -> None:
         exam = db.query(KyThi).filter(KyThi.ma_ky_thi == SEED_EXAM_CODE).first()
         admin = db.query(NguoiDung).filter(NguoiDung.vai_tro == "admin").first()
         assert exam is not None and admin is not None
+        if exam.trang_thai == "cong_bo":
+            exam.trang_thai = "da_xep_lich"
+            db.commit()
 
         admin_token = create_access_token({"sub": admin.ten_dang_nhap, "vai_tro": "admin"})
         for algo in ("DSATUR", "WELSH_POWELL"):
@@ -374,13 +377,13 @@ def test_live_postgres_seed_exam_if_available() -> None:
             )
             assert code == 200, f"Live Postgres {algo} expected 200, got {code}: {body}"
             assert body["is_valid"] is True
-            assert body["total_courses"] == 15
-            assert body["total_students"] == 300
+            assert body["total_courses"] == 9
+            assert body["total_students"] == 84
             assert body["verifier"]["summary"]["total_violations"] == 0
 
         print(
             f"[PASS] Test 8 (Live PostgreSQL): POST /api/v1/exams/{exam.id}/schedule "
-            "(DSATUR & WELSH_POWELL, 15/15 môn, 300/300 SV, 0% xung đột)."
+            "(DSATUR & WELSH_POWELL, 9/9 môn, 84/84 SV, 0% xung đột)."
         )
     finally:
         db.close()

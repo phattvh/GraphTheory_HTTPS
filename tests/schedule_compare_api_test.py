@@ -267,8 +267,11 @@ def test_live_postgres_schedule_compare() -> None:
             _asgi_post(f"/api/v1/exams/{exam.id}/schedule/compare", token=token)
         )
         assert code == 200, f"PostgreSQL compare API lỗi {code}: {body}"
-        assert body["total_courses"] == 15
-        assert body["total_students"] == 300
+        assert body["total_courses"] == 9
+        assert body["total_students"] == 84
+        assert body["comparison"]["dsatur_colors"] == 3
+        assert body["comparison"]["welsh_powell_colors"] == 4
+        assert body["comparison"]["coloring_winner"] == "DSATUR"
         assert body["comparison"]["both_valid"] is True
         assert body["dsatur"]["conflicts_count"] == 0
         assert body["welsh_powell"]["conflicts_count"] == 0

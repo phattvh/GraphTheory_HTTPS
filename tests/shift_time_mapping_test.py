@@ -366,7 +366,7 @@ def test_live_postgres_shift_mapping_compatibility() -> None:
         assert exam is not None
 
         res = run_exam_schedule(db, exam.id, algorithm="DSATUR")
-        assert len(res["shifts"]) == res["total_shifts"] == 11
+        assert len(res["shifts"]) == res["total_shifts"] == 3
         for s in res["shifts"]:
             # Khởi tạo thử đối tượng ORM CaThi để chắc chắn kiểu dữ liệu tương thích 100% cho Ngày 10
             orm_shift = CaThi(
@@ -381,13 +381,13 @@ def test_live_postgres_shift_mapping_compatibility() -> None:
             assert orm_shift.ngay_thi <= exam.ngay_ket_thuc
             assert orm_shift.gio_ket_thuc > orm_shift.gio_bat_dau
 
-        # Với kỳ thi seed (ngay_bat_dau=2026-12-15, so_ca_moi_ngay=4), ca 11 rơi vào 2026-12-17 Ca 3 (12:30-15:00)
-        ca_11 = res["shifts"][-1]
-        assert ca_11["stt_ca"] == 11
-        assert ca_11["ngay_thi"] == date(2026, 12, 17)
-        assert ca_11["gio_bat_dau"] == dt_time(12, 30)
-        assert ca_11["gio_ket_thuc"] == dt_time(15, 0)
-        print("[PASS] Test 5 (Live PostgreSQL): 11 ca thi seed quy đổi chuẩn xác & tương thích ORM CaThi 100%.")
+        # Với kỳ thi seed (ngay_bat_dau=2026-12-15, so_ca_moi_ngay=4), ca 3 rơi vào 2026-12-15 Ca 3 (12:30-15:00)
+        ca_3 = res["shifts"][-1]
+        assert ca_3["stt_ca"] == 3
+        assert ca_3["ngay_thi"] == date(2026, 12, 15)
+        assert ca_3["gio_bat_dau"] == dt_time(12, 30)
+        assert ca_3["gio_ket_thuc"] == dt_time(15, 0)
+        print("[PASS] Test 5 (Live PostgreSQL): 3 ca thi seed quy đổi chuẩn xác & tương thích ORM CaThi 100%.")
     finally:
         db.close()
 

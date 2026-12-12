@@ -257,7 +257,7 @@ def test_exam_graph_api_sqlite() -> None:
 
 
 def test_live_postgres_graph_api() -> None:
-    """Test 7: Tích hợp trên PostgreSQL thật (kỳ thi seed KTHK1_2026: 15 đỉnh, 98 cạnh, 11 ca, 0 xung đột)."""
+    """Test 7: Tích hợp trên PostgreSQL thật (kỳ thi seed KTHK1_2026: 9 đỉnh, 14 cạnh, 3 ca, 0 xung đột)."""
     db = None
     try:
         db = SessionLocal()
@@ -272,6 +272,10 @@ def test_live_postgres_graph_api() -> None:
         seed_database()
         exam = db.query(KyThi).filter(KyThi.ma_ky_thi == SEED_EXAM_CODE).first()
         assert exam is not None
+        # Đảm bảo kỳ thi không bị khóa cong_bo trước khi gọi POST /schedule
+        if exam.trang_thai == "cong_bo":
+            exam.trang_thai = "da_xep_lich"
+            db.commit()
         admin_token = create_access_token({"sub": "admin", "vai_tro": "admin"})
 
         code_p, _ = request_api("POST", f"/api/v1/exams/{exam.id}/schedule", body={"algorithm": "DSATUR"}, token=admin_token)
@@ -279,13 +283,13 @@ def test_live_postgres_graph_api() -> None:
 
         code_g, body = request_api("GET", f"/api/v1/exams/{exam.id}/graph", token=admin_token)
         assert code_g == 200, f"Live GET /graph failed: {code_g} {body}"
-        assert body["total_nodes"] == 15
-        assert body["total_edges"] == 98
-        assert body["total_shifts"] == 11
+        assert body["total_nodes"] == 9
+        assert body["total_edges"] == 14
+        assert body["total_shifts"] == 3
         assert body["is_colored"] is True
         assert body["conflict_edges_count"] == 0
-        assert len(body["nodes"]) == 15 and len(body["edges"]) == 98
-        print(f"[PASS] Test 7 (Live PostgreSQL): GET /api/v1/exams/{exam.id}/graph trả 15 nodes, 98 edges, 11 ca, 0 xung đột.")
+        assert len(body["nodes"]) == 9 and len(body["edges"]) == 14
+        print(f"[PASS] Test 7 (Live PostgreSQL): GET /api/v1/exams/{exam.id}/graph trả 9 nodes, 14 edges, 3 ca, 0 xung đột.")
     finally:
         db.close()
 

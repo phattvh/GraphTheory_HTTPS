@@ -91,7 +91,7 @@ def test_persist_exam_schedule_inserts_ca_thi_lich_thi_and_updates_status() -> N
         assert result["persisted"] is True
         assert result["trang_thai"] == "da_xep_lich"
         assert result["ca_thi_inserted"] == result["total_shifts"]
-        assert result["lich_thi_inserted"] >= 15
+        assert result["lich_thi_inserted"] >= 9
 
         # Kiểm chứng trực tiếp trong PostgreSQL
         db.expire_all()
@@ -106,8 +106,8 @@ def test_persist_exam_schedule_inserts_ca_thi_lich_thi_and_updates_status() -> N
         ca_ids = [c.id for c in ca_rows]
         lich_rows = db.query(LichThi).filter(LichThi.ca_thi_id.in_(ca_ids)).all()
         assert len(lich_rows) == result["lich_thi_inserted"]
-        assert sum(lt.so_luong_sv for lt in lich_rows) == 300
-        assert len({lt.mon_hoc_id for lt in lich_rows}) == 15
+        assert sum(lt.so_luong_sv for lt in lich_rows) == 84
+        assert len({lt.mon_hoc_id for lt in lich_rows}) == 9
         # Không trùng (ca_thi_id, phong_thi_id)
         room_slots = [(lt.ca_thi_id, lt.phong_thi_id) for lt in lich_rows]
         assert len(room_slots) == len(set(room_slots))
@@ -120,7 +120,7 @@ def test_persist_exam_schedule_inserts_ca_thi_lich_thi_and_updates_status() -> N
 
         print(
             f"[PASS] Test 1: Lưu DB thành công ({len(ca_rows)} ca_thi, {len(lich_rows)} lich_thi, "
-            f"300/300 SV, trang_thai='da_xep_lich', persist={result['stage_timings_ms']['persist_ms']}ms)."
+            f"84/84 SV, trang_thai='da_xep_lich', persist={result['stage_timings_ms']['persist_ms']}ms)."
         )
     finally:
         db.close()
@@ -153,7 +153,7 @@ def test_rerun_replaces_old_schedule_atomically() -> None:
         assert orphan_count == 0, f"Phát hiện {orphan_count} bản ghi lich_thi mồ côi!"
 
         new_lich_rows = db.query(LichThi).filter(LichThi.ca_thi_id.in_(new_ca_ids)).all()
-        assert sum(lt.so_luong_sv for lt in new_lich_rows) == 300
+        assert sum(lt.so_luong_sv for lt in new_lich_rows) == 84
 
         print(
             f"[PASS] Test 2: Ghi đè lịch mới (WELSH_POWELL) xóa sạch {len(old_ca_ids)} ca cũ, "
@@ -374,12 +374,12 @@ def test_end_to_end_post_schedule_then_get_schedule_api() -> None:
         assert get_status == 200, f"GET schedule lỗi {get_status}: {get_body}"
         assert get_body["trang_thai"] == "da_xep_lich"
         assert get_body["total_items"] == len(get_body["items"])
-        assert get_body["total_items"] >= 15
-        assert sum(item["so_luong_sv"] for item in get_body["items"]) == 300
+        assert get_body["total_items"] >= 9
+        assert sum(item["so_luong_sv"] for item in get_body["items"]) == 84
 
         print(
             f"[PASS] Test 6: End-to-End POST -> GET /api/v1/exams/{exam.id}/schedule "
-            f"(trang_thai='da_xep_lich', {get_body['total_items']} dòng lich_thi, 300/300 SV)."
+            f"(trang_thai='da_xep_lich', {get_body['total_items']} dòng lich_thi, 84/84 SV)."
         )
     finally:
         db.close()

@@ -2,8 +2,8 @@
 
 Verifies:
 1. Running seed_database() twice is 100% idempotent (0 new rows on 2nd run, no IntegrityError).
-2. PostgreSQL contains the exact seeded dataset: 1 exam, 15 courses, 100 students, 10 rooms, 300 registrations, and demo student account sv01.
-3. End-to-end graph pipeline (build_conflict_graph -> dsatur_coloring -> allocate_graph_schedule_with_overflow) succeeds with 0% conflicts and 300/300 students allocated.
+2. PostgreSQL contains the exact seeded dataset: 1 exam, 9 courses, 42 students, 10 rooms, 84 registrations, and demo student account sv01.
+3. End-to-end graph pipeline (build_conflict_graph -> dsatur_coloring -> allocate_graph_schedule_with_overflow) succeeds with 0% conflicts and 84/84 students allocated.
 """
 
 from pathlib import Path
@@ -41,10 +41,10 @@ from scripts.seed import (
 def test_seed_idempotency_and_counts() -> None:
     first = seed_database()
     assert first["totals"]["exams"] == 1
-    assert first["totals"]["courses"] == 15
-    assert first["totals"]["students"] == 100
+    assert first["totals"]["courses"] == 9
+    assert first["totals"]["students"] == 42
     assert first["totals"]["rooms"] == 10
-    assert first["totals"]["registrations"] == 300
+    assert first["totals"]["registrations"] == 84
 
     # Chạy lần 2 phải hoàn toàn idempotent (không thêm trùng dòng nào)
     second = seed_database()
@@ -52,7 +52,7 @@ def test_seed_idempotency_and_counts() -> None:
         f"Expected 0 created records on 2nd run, got: {second['created']}"
     )
     assert second["totals"] == first["totals"]
-    print("[PASS] seed_database() idempotent (1 exam, 15 courses, 100 students, 10 rooms, 300 registrations).")
+    print("[PASS] seed_database() idempotent (1 exam, 9 courses, 42 students, 10 rooms, 84 registrations).")
 
 
 def test_seeded_student_account() -> None:
@@ -105,11 +105,11 @@ def test_seeded_data_runs_graph_and_ffd_pipeline() -> None:
     finally:
         db.close()
 
-    assert len(regs_rows) == 300
+    assert len(regs_rows) == 84
     reg_tuples = [(row[0], row[1]) for row in regs_rows]
     G = build_conflict_graph(reg_tuples, courses=courses)
-    assert G.number_of_nodes() == 15
-    assert G.number_of_edges() > 0
+    assert G.number_of_nodes() == 9
+    assert G.number_of_edges() == 14
 
     coloring = dsatur_coloring(G)
     assert coloring["is_valid"] is True
@@ -128,11 +128,11 @@ def test_seeded_data_runs_graph_and_ffd_pipeline() -> None:
     total_allocated_sv = sum(
         s["total_students_allocated"] for s in ffd["shifts_allocation"].values()
     )
-    assert total_allocated_sv == 300
+    assert total_allocated_sv == 84
     print(
-        f"[PASS] Seeded 300-registration graph ({G.number_of_nodes()} nodes, "
+        f"[PASS] Seeded 84-registration graph ({G.number_of_nodes()} nodes, "
         f"{G.number_of_edges()} edges) colored in {coloring['total_colors']} shifts "
-        f"-> FFD allocated {total_allocated_sv}/300 SV with 0% conflicts."
+        f"-> FFD allocated {total_allocated_sv}/84 SV with 0% conflicts."
     )
 
 
