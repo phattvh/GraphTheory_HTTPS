@@ -98,7 +98,7 @@ const COMPONENTS = [
   ['Thuật toán Đồ thị & Phân phòng', 'DSatur, Welsh–Powell, First-Fit Decreasing (FFD), Verifier 0% xung đột'],
   ['Giao diện & Trực quan hóa', 'Vanilla JS (mô-đun hóa), Tailwind CSS v3 biên dịch sẵn, Cytoscape.js, FullCalendar, Chart.js'],
   ['Báo cáo & Trao đổi dữ liệu', 'OpenPyXL (.xlsx chuẩn Times New Roman), CSV UTF-8 BOM, In Phiếu dự thi PDF A4'],
-  ['Kiểm thử & Tự động hóa', '53 bộ kiểm thử tự động (26 host + 27 backend), GitHub Actions CI & Release SHA256SUMS'],
+  ['Kiểm thử & Tự động hóa', '54 bộ kiểm thử tự động (27 host + 27 backend), GitHub Actions CI & Release SHA256SUMS'],
 ];
 
 const NEWS = [
