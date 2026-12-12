@@ -249,13 +249,13 @@ assert.strictEqual(navCount, 0);
           {
             lich_thi_id: 11, ca_thi_id: 1, stt_ca: 1, ngay_thi: "2026-12-15",
             gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00",
-            ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", thoi_luong_phut: 90,
+            ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", thoi_luong_phut: 90,
             ma_phong: "A101", ten_phong: "Phòng A101", toa_nha: "A", ghi_chu: "Mang thẻ SV",
           },
           {
             lich_thi_id: 12, ca_thi_id: 3, stt_ca: 3, ngay_thi: "2026-12-16",
             gio_bat_dau: "13:30:00", gio_ket_thuc: "15:00:00",
-            ma_mon: "IT002", ten_mon: "Cấu trúc Dữ liệu", thoi_luong_phut: 90,
+            ma_mon: "COMP1016", ten_mon: "Cấu trúc Dữ liệu", thoi_luong_phut: 90,
             ma_phong: "B201", ten_phong: "Phòng B201", toa_nha: "B", ghi_chu: null,
           },
         ],
@@ -282,7 +282,7 @@ assert.strictEqual(navCount, 0);
   // Kiểm tra click môn thi mở modal chi tiết và đóng modal
   assert.strictEqual(sandbox.focusStudentExamEvent(loaded[0].id), true);
   assert.strictEqual(elements["student-event-modal"].classList.contains("hidden"), false);
-  assert.ok(elements["student-modal-title"].textContent.includes("IT001"));
+  assert.ok(elements["student-modal-title"].textContent.includes("COMP1701"));
   assert.ok(elements["student-modal-room"].textContent.includes("A101"));
   assert.ok(elements["student-modal-note"].textContent.includes("Mang thẻ SV"));
   assert.strictEqual(sandbox.closeStudentEventModal(), true);

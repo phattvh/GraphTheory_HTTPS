@@ -305,33 +305,33 @@ assert.strictEqual(capturedConfig.userPanningEnabled, true);
 
 sandbox.renderGraphFromApiPayload({
   nodes: [
-    { data: { id: "IT002", label: "IT002", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", so_sv: 180, rooms: ["A101", "A102"], shift: 1, degree: 4, color: "#2563EB", borderColor: "#1E3A8A" } },
-    { data: { id: "IT005", label: "IT005", ten_mon: "An toàn & Bảo mật Thông tin", so_sv: 95, rooms: ["B201", "C301"], shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
-    { data: { id: "IT009", label: "IT009", ten_mon: "Phân tích & Thiết kế Hệ thống", so_sv: 90, rooms: ["B201", "C301"], shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
-    { data: { id: "IT001", label: "IT001", ten_mon: "Lý thuyết Đồ thị", so_sv: 145, rooms: ["A101", "B201"], shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
-    { data: { id: "IT006", label: "IT006", ten_mon: "Trí tuệ Nhân tạo", so_sv: 130, rooms: ["A101", "A102"], shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
-    { data: { id: "IT010", label: "IT010", ten_mon: "Học máy Ứng dụng", so_sv: 85, rooms: ["C301", "C302"], shift: 2, degree: 1, color: "#10B981", borderColor: "#065F46" } },
-    { data: { id: "IT008", label: "IT008", ten_mon: "Toán Rời rạc & Tổ hợp", so_sv: 160, rooms: ["A101", "B201"], shift: 3, degree: 5, color: "#F59E0B", borderColor: "#92400E" } },
-    { data: { id: "IT004", label: "IT004", ten_mon: "Lập trình Web", so_sv: 110, rooms: ["A102", "B201"], shift: 3, degree: 3, color: "#F59E0B", borderColor: "#92400E" } },
-    { data: { id: "IT003", label: "IT003", ten_mon: "Hệ Quản trị Cơ sở Dữ liệu PostgreSQL", so_sv: 120, rooms: ["A101", "A102"], shift: 4, degree: 3, color: "#8B5CF6", borderColor: "#5B21B6" } },
-    { data: { id: "IT007", label: "IT007", ten_mon: "Mạng Máy tính & Truyền thông", so_sv: 105, rooms: ["A102", "B201"], shift: 4, degree: 2, color: "#8B5CF6", borderColor: "#5B21B6" } },
+    { data: { id: "COMP1016", label: "COMP1016", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", so_sv: 180, rooms: ["A101", "A102"], shift: 1, degree: 4, color: "#2563EB", borderColor: "#1E3A8A" } },
+    { data: { id: "COMP1015", label: "COMP1015", ten_mon: "An toàn & Bảo mật Thông tin", so_sv: 95, rooms: ["B201", "C301"], shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
+    { data: { id: "COMP1010", label: "COMP1010", ten_mon: "Phân tích & Thiết kế Hệ thống", so_sv: 90, rooms: ["B201", "C301"], shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
+    { data: { id: "COMP1701", label: "COMP1701", ten_mon: "Lý thuyết Đồ thị", so_sv: 145, rooms: ["A101", "B201"], shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "COMP1332", label: "COMP1332", ten_mon: "Trí tuệ Nhân tạo", so_sv: 130, rooms: ["A101", "A102"], shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "COMP1712", label: "COMP1712", ten_mon: "Học máy Ứng dụng", so_sv: 85, rooms: ["C301", "C302"], shift: 2, degree: 1, color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "COMP1011", label: "COMP1011", ten_mon: "Toán Rời rạc & Tổ hợp", so_sv: 160, rooms: ["A101", "B201"], shift: 3, degree: 5, color: "#F59E0B", borderColor: "#92400E" } },
+    { data: { id: "COMP1401", label: "COMP1401", ten_mon: "Lập trình Web", so_sv: 110, rooms: ["A102", "B201"], shift: 3, degree: 3, color: "#F59E0B", borderColor: "#92400E" } },
+    { data: { id: "COMP1018", label: "COMP1018", ten_mon: "Hệ Quản trị Cơ sở Dữ liệu PostgreSQL", so_sv: 120, rooms: ["A101", "A102"], shift: 4, degree: 3, color: "#8B5CF6", borderColor: "#5B21B6" } },
+    { data: { id: "COMP1017", label: "COMP1017", ten_mon: "Mạng Máy tính & Truyền thông", so_sv: 105, rooms: ["A102", "B201"], shift: 4, degree: 2, color: "#8B5CF6", borderColor: "#5B21B6" } },
   ],
   edges: [
-    { data: { id: "e1", source: "IT002", target: "IT001", weight: 42, weightLabel: "42 SV" } },
-    { data: { id: "e2", source: "IT002", target: "IT008", weight: 38, weightLabel: "38 SV" } },
-    { data: { id: "e3", source: "IT002", target: "IT003", weight: 24, weightLabel: "24 SV" } },
-    { data: { id: "e4", source: "IT002", target: "IT006", weight: 31, weightLabel: "31 SV" } },
-    { data: { id: "e5", source: "IT001", target: "IT008", weight: 19, weightLabel: "19 SV" } },
-    { data: { id: "e6", source: "IT001", target: "IT003", weight: 15, weightLabel: "15 SV" } },
-    { data: { id: "e7", source: "IT008", target: "IT006", weight: 22, weightLabel: "22 SV" } },
-    { data: { id: "e8", source: "IT003", target: "IT004", weight: 12, weightLabel: "12 SV" } },
-    { data: { id: "e9", source: "IT006", target: "IT004", weight: 18, weightLabel: "18 SV" } },
-    { data: { id: "e10", source: "IT001", target: "IT005", weight: 14, weightLabel: "14 SV" } },
-    { data: { id: "e11", source: "IT008", target: "IT007", weight: 16, weightLabel: "16 SV" } },
-    { data: { id: "e12", source: "IT005", target: "IT004", weight: 11, weightLabel: "11 SV" } },
-    { data: { id: "e13", source: "IT009", target: "IT006", weight: 20, weightLabel: "20 SV" } },
-    { data: { id: "e14", source: "IT009", target: "IT007", weight: 13, weightLabel: "13 SV" } },
-    { data: { id: "e15", source: "IT010", target: "IT008", weight: 17, weightLabel: "17 SV" } },
+    { data: { id: "e1", source: "COMP1016", target: "COMP1701", weight: 42, weightLabel: "42 SV" } },
+    { data: { id: "e2", source: "COMP1016", target: "COMP1011", weight: 38, weightLabel: "38 SV" } },
+    { data: { id: "e3", source: "COMP1016", target: "COMP1018", weight: 24, weightLabel: "24 SV" } },
+    { data: { id: "e4", source: "COMP1016", target: "COMP1332", weight: 31, weightLabel: "31 SV" } },
+    { data: { id: "e5", source: "COMP1701", target: "COMP1011", weight: 19, weightLabel: "19 SV" } },
+    { data: { id: "e6", source: "COMP1701", target: "COMP1018", weight: 15, weightLabel: "15 SV" } },
+    { data: { id: "e7", source: "COMP1011", target: "COMP1332", weight: 22, weightLabel: "22 SV" } },
+    { data: { id: "e8", source: "COMP1018", target: "COMP1401", weight: 12, weightLabel: "12 SV" } },
+    { data: { id: "e9", source: "COMP1332", target: "COMP1401", weight: 18, weightLabel: "18 SV" } },
+    { data: { id: "e10", source: "COMP1701", target: "COMP1015", weight: 14, weightLabel: "14 SV" } },
+    { data: { id: "e11", source: "COMP1011", target: "COMP1017", weight: 16, weightLabel: "16 SV" } },
+    { data: { id: "e12", source: "COMP1015", target: "COMP1401", weight: 11, weightLabel: "11 SV" } },
+    { data: { id: "e13", source: "COMP1010", target: "COMP1332", weight: 20, weightLabel: "20 SV" } },
+    { data: { id: "e14", source: "COMP1010", target: "COMP1017", weight: 13, weightLabel: "13 SV" } },
+    { data: { id: "e15", source: "COMP1712", target: "COMP1011", weight: 17, weightLabel: "17 SV" } },
   ],
 });
 
@@ -380,9 +380,9 @@ const dOff = sandbox.computePerpendicularEdgeLabelOffset(0, 0, 100, 100, "3");
 assert.ok(dOff.x > 5 && dOff.y < -5);
 
 // Kiểm tra click node & click edge cập nhật Inspector
-eventHandlers["tap:node"]({ target: { id: () => "IT010" } });
+eventHandlers["tap:node"]({ target: { id: () => "COMP1712" } });
 assert.strictEqual(elements["graph-inspector-heading"].textContent, "Học máy Ứng dụng");
-assert.strictEqual(elements["graph-inspector-badge"].textContent, "Mã học phần: IT010 (Ca 2)");
+assert.strictEqual(elements["graph-inspector-badge"].textContent, "Mã học phần: COMP1712 (Ca 2)");
 const inspectorLabels = elements["graph-inspector-details"].children.map((li) => li.children[0].textContent);
 const inspectorValues = elements["graph-inspector-details"].children.map((li) => li.children[1].textContent);
 assert.ok(!inspectorLabels.includes("Tên học phần"));
@@ -393,35 +393,35 @@ assert.ok(inspectorLabels.includes("Mã phòng"));
 assert.strictEqual(inspectorValues[inspectorLabels.indexOf("Số môn cần chọn khác ca")], "1 môn");
 assert.strictEqual(inspectorValues[inspectorLabels.indexOf("Mã phòng")], "C301, C302");
 
-eventHandlers["tap:edge"]({ target: { data: () => ({ source: "IT002", target: "IT001", weight: 42 }) } });
+eventHandlers["tap:edge"]({ target: { data: () => ({ source: "COMP1016", target: "COMP1701", weight: 42 }) } });
 assert.strictEqual(
   elements["graph-inspector-heading"].textContent,
   "Cấu trúc Dữ liệu & Giải thuật - Lý thuyết Đồ thị"
 );
-assert.strictEqual(elements["graph-inspector-badge"].textContent, "IT002 - IT001");
+assert.strictEqual(elements["graph-inspector-badge"].textContent, "COMP1016 - COMP1701");
 
-// Kiểm tra chọn đỉnh IT009 rồi chọn cạnh IT002-IT003 (e3):
-// cạnh e3 + 2 đỉnh đầu mút IT002, IT003 phải sáng lên (không bị mờ),
-// còn cụm đỉnh cũ IT009, IT006, IT007 phải chuyển sang mờ.
-eventHandlers["tap:node"]({ target: mockCy.getElementById("IT009") });
-assert.ok(mockCy.getElementById("IT009").hasClass("highlighted"));
-assert.ok(mockCy.getElementById("IT006").hasClass("highlighted"));
-assert.ok(mockCy.getElementById("IT007").hasClass("highlighted"));
+// Kiểm tra chọn đỉnh COMP1010 rồi chọn cạnh COMP1016-COMP1018 (e3):
+// cạnh e3 + 2 đỉnh đầu mút COMP1016, COMP1018 phải sáng lên (không bị mờ),
+// còn cụm đỉnh cũ COMP1010, COMP1332, COMP1017 phải chuyển sang mờ.
+eventHandlers["tap:node"]({ target: mockCy.getElementById("COMP1010") });
+assert.ok(mockCy.getElementById("COMP1010").hasClass("highlighted"));
+assert.ok(mockCy.getElementById("COMP1332").hasClass("highlighted"));
+assert.ok(mockCy.getElementById("COMP1017").hasClass("highlighted"));
 assert.ok(mockCy.getElementById("e3").hasClass("dimmed"));
 
 eventHandlers["tap:edge"]({ target: mockCy.getElementById("e3") });
-assert.strictEqual(elements["graph-inspector-badge"].textContent, "IT002 - IT003");
+assert.strictEqual(elements["graph-inspector-badge"].textContent, "COMP1016 - COMP1018");
 assert.ok(mockCy.getElementById("e3").hasClass("highlighted"), "Cạnh đang chọn phải sáng lên");
 assert.ok(!mockCy.getElementById("e3").hasClass("dimmed"), "Cạnh đang chọn không được bị mờ");
-assert.ok(mockCy.getElementById("IT002").hasClass("highlighted"), "Đỉnh đầu mút IT002 phải sáng lên");
-assert.ok(mockCy.getElementById("IT003").hasClass("highlighted"), "Đỉnh đầu mút IT003 phải sáng lên");
-assert.ok(!mockCy.getElementById("IT009").hasClass("highlighted"), "Đỉnh chọn trước đó (IT009) không được giữ sáng");
-assert.ok(mockCy.getElementById("IT009").hasClass("dimmed"), "Đỉnh không liên quan (IT009) phải mờ đi");
+assert.ok(mockCy.getElementById("COMP1016").hasClass("highlighted"), "Đỉnh đầu mút COMP1016 phải sáng lên");
+assert.ok(mockCy.getElementById("COMP1018").hasClass("highlighted"), "Đỉnh đầu mút COMP1018 phải sáng lên");
+assert.ok(!mockCy.getElementById("COMP1010").hasClass("highlighted"), "Đỉnh chọn trước đó (COMP1010) không được giữ sáng");
+assert.ok(mockCy.getElementById("COMP1010").hasClass("dimmed"), "Đỉnh không liên quan (COMP1010) phải mờ đi");
 assert.ok(!elements["btn-graph-clear-focus"].classList.contains("hidden"));
 
 sandbox.clearGraphHighlight();
 assert.ok(!mockCy.getElementById("e3").hasClass("highlighted"));
-assert.ok(!mockCy.getElementById("IT009").hasClass("dimmed"));
+assert.ok(!mockCy.getElementById("COMP1010").hasClass("dimmed"));
 assert.ok(elements["btn-graph-clear-focus"].classList.contains("hidden"));
 
 // Kiểm tra tính góc gần nhất & hút bảng Inspector sang 4 góc trong khung đồ thị
@@ -450,24 +450,24 @@ assert.strictEqual(dsRes.steps.length, 10, "Phải có đúng 10 bước mô ph�
 assert.ok(elements["graph-status-banner"].textContent.includes("DSatur"));
 assert.ok(elements["graph-status-banner"].textContent.includes("Bước 1/10"));
 const prevCleared = clearedIntervals.length;
-sandbox.focusGraphNode("IT002");
+sandbox.focusGraphNode("COMP1016");
 assert.ok(clearedIntervals.length > prevCleared, "Click đỉnh khi đang mô phỏng phải dừng interval cũ");
 const runRes = sandbox.runAutoSchedule();
 assert.strictEqual(runRes.conflicts, 0);
 assert.ok(elements["graph-status-banner"].textContent.includes("DSatur"));
 
 // Kiểm tra tìm kiếm đỉnh & lọc theo ca thi
-elements["graph-node-search"].value = "IT008";
-const foundId = sandbox.searchGraphNode("IT008");
-assert.strictEqual(foundId, "IT008");
-assert.ok(elements["graph-inspector-badge"].textContent.includes("IT008"));
+elements["graph-node-search"].value = "COMP1011";
+const foundId = sandbox.searchGraphNode("COMP1011");
+assert.strictEqual(foundId, "COMP1011");
+assert.ok(elements["graph-inspector-badge"].textContent.includes("COMP1011"));
 assert.strictEqual(sandbox.searchGraphNode("KHONG_TON_TAI"), null);
 assert.ok(elements["btn-graph-clear-focus"].classList.contains("hidden"));
 
 const filteredShift = sandbox.filterGraphByShift(1);
 assert.strictEqual(filteredShift, 1);
 assert.ok(elements["graph-status-banner"].textContent.includes("Ca 1"));
-elements["graph-node-search"].value = "IT008";
+elements["graph-node-search"].value = "COMP1011";
 sandbox.clearGraphHighlight();
 assert.ok(elements["btn-graph-clear-focus"].classList.contains("hidden"));
 assert.strictEqual(elements["graph-node-search"].value, "");

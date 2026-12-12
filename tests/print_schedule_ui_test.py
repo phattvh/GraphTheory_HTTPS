@@ -232,9 +232,9 @@ function makeEl(id, initialClasses = []) {
     activeCalendarExamId = 1;
     currentCalendarView = "timeGridWeek";
     activeFilteredEvents = [
-      { id: "e1", ngay_thi: "2026-12-15", stt_ca: 1, ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", rooms: ["A101"] },
-      { id: "e2", ngay_thi: "2026-12-16", stt_ca: 2, ma_mon: "IT002", ten_mon: "CTDL", rooms: ["A102"] },
-      { id: "e3", ngay_thi: "2026-12-17", stt_ca: 3, ma_mon: "IT003", ten_mon: "CSDL", rooms: ["B201"] }
+      { id: "e1", ngay_thi: "2026-12-15", stt_ca: 1, ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", rooms: ["A101"] },
+      { id: "e2", ngay_thi: "2026-12-16", stt_ca: 2, ma_mon: "COMP1016", ten_mon: "CTDL", rooms: ["A102"] },
+      { id: "e3", ngay_thi: "2026-12-17", stt_ca: 3, ma_mon: "COMP1018", ten_mon: "CSDL", rooms: ["B201"] }
     ];
     adminCalendarInstance = { updateSize: () => { __incUpdateSize(); } };
   `, Object.assign(sandbox, { __incUpdateSize: () => { updateSizeCount += 1; } }));
@@ -317,8 +317,8 @@ function makeEl(id, initialClasses = []) {
     studentPublishedExams = [{ id: 2, ma_ky_thi: "KTHK2_2026", ten_ky_thi: "Kỳ thi Cuối kỳ 2 2026-2027", trang_thai: "cong_bo" }];
     studentActiveExamId = 2;
     studentScheduleEvents = [
-      { id: "s1", ngay_thi: "2026-12-16", stt_ca: 1, ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", rooms: ["A101"] },
-      { id: "s2", ngay_thi: "2026-12-17", stt_ca: 2, ma_mon: "IT002", ten_mon: "CTDL", rooms: ["A102"] }
+      { id: "s1", ngay_thi: "2026-12-16", stt_ca: 1, ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", rooms: ["A101"] },
+      { id: "s2", ngay_thi: "2026-12-17", stt_ca: 2, ma_mon: "COMP1016", ten_mon: "CTDL", rooms: ["A102"] }
     ];
     studentCalendarInstance = { updateSize: () => { __incUpdateSize(); } };
   `, Object.assign(sandbox, { __incUpdateSize: () => { updateSizeCount += 1; } }));

@@ -282,16 +282,16 @@ assert.strictEqual(elements["calendar-empty-notice"].classList.contains("hidden"
 
 // 2. Nạp dữ liệu từ cấu trúc API GET /api/v1/exams/{id}/schedule (gộp nhiều phòng cùng môn + đủ 4 màu ca + ca ngày thứ 2 stt_ca=5)
 const apiScheduleItems = [
-  { ma_mon: "IT002", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A101", so_luong_sv: 100 },
-  { ma_mon: "IT002", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A102", so_luong_sv: 80 },
-  { ma_mon: "IT005", ten_mon: "An toàn & Bảo mật Thông tin", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "B201", so_luong_sv: 95 },
-  { ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", stt_ca: 2, ngay_thi: "2026-12-15", gio_bat_dau: "09:30:00", gio_ket_thuc: "11:00:00", ma_phong: "A101", so_luong_sv: 145 },
-  { ma_mon: "IT008", ten_mon: "Toán Rời rạc & Tổ hợp", stt_ca: 3, ngay_thi: "2026-12-15", gio_bat_dau: "13:30:00", gio_ket_thuc: "15:00:00", ma_phong: "A101", so_luong_sv: 175 },
-  { ma_mon: "IT003", ten_mon: "Hệ Quản trị CSDL PostgreSQL", stt_ca: 4, ngay_thi: "2026-12-15", gio_bat_dau: "15:30:00", gio_ket_thuc: "17:00:00", ma_phong: "B201", so_luong_sv: 132 },
-  { ma_mon: "IT009", ten_mon: "Giải tích 1", stt_ca: 5, ngay_thi: "2026-12-16", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A101", so_luong_sv: 190 },
+  { ma_mon: "COMP1016", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A101", so_luong_sv: 100 },
+  { ma_mon: "COMP1016", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A102", so_luong_sv: 80 },
+  { ma_mon: "COMP1015", ten_mon: "An toàn & Bảo mật Thông tin", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "B201", so_luong_sv: 95 },
+  { ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", stt_ca: 2, ngay_thi: "2026-12-15", gio_bat_dau: "09:30:00", gio_ket_thuc: "11:00:00", ma_phong: "A101", so_luong_sv: 145 },
+  { ma_mon: "COMP1011", ten_mon: "Toán Rời rạc & Tổ hợp", stt_ca: 3, ngay_thi: "2026-12-15", gio_bat_dau: "13:30:00", gio_ket_thuc: "15:00:00", ma_phong: "A101", so_luong_sv: 175 },
+  { ma_mon: "COMP1018", ten_mon: "Hệ Quản trị CSDL PostgreSQL", stt_ca: 4, ngay_thi: "2026-12-15", gio_bat_dau: "15:30:00", gio_ket_thuc: "17:00:00", ma_phong: "B201", so_luong_sv: 132 },
+  { ma_mon: "COMP1010", ten_mon: "Giải tích 1", stt_ca: 5, ngay_thi: "2026-12-16", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A101", so_luong_sv: 190 },
 ];
 const mapped = sandbox.mapScheduleApiItemsToEvents(apiScheduleItems);
-assert.strictEqual(mapped.length, 6, "2 phòng của IT002 phải được gộp thành 1 thẻ sự kiện");
+assert.strictEqual(mapped.length, 6, "2 phòng của COMP1016 phải được gộp thành 1 thẻ sự kiện");
 assert.deepStrictEqual(Array.from(mapped[0].rooms), ["A101", "A102"]);
 assert.strictEqual(mapped[0].so_luong_sv, 180);
 
@@ -299,14 +299,14 @@ sandbox.setCalendarEvents(mapped);
 assert.strictEqual(currentEvents.length, 6);
 assert.strictEqual(elements["calendar-empty-notice"].classList.contains("hidden"), true);
 
-// Mọi ô môn thi (kể cả ngày có 2 môn và ngày chỉ có 1 môn như IT009 stt_ca=5 -> hàng Ca 1) đều có chiều cao đồng nhất
+// Mọi ô môn thi (kể cả ngày có 2 môn và ngày chỉ có 1 môn như COMP1010 stt_ca=5 -> hàng Ca 1) đều có chiều cao đồng nhất
 assert.strictEqual(currentEvents[0].start, "2026-12-15T01:00:00");
 assert.strictEqual(currentEvents[0].end, "2026-12-15T01:30:00");
 assert.strictEqual(currentEvents[1].start, "2026-12-15T01:30:00");
 assert.strictEqual(currentEvents[1].end, "2026-12-15T02:00:00");
-const it009 = currentEvents.find((e) => e.extendedProps.ma_mon === "IT009");
-assert.strictEqual(it009.start, "2026-12-16T01:00:00");
-assert.strictEqual(it009.end, "2026-12-16T01:30:00");
+const comp1010 = currentEvents.find((e) => e.extendedProps.ma_mon === "COMP1010");
+assert.strictEqual(comp1010.start, "2026-12-16T01:00:00");
+assert.strictEqual(comp1010.end, "2026-12-16T01:30:00");
 
 // 3. Chuyển sang chế độ xem Ngày (timeGridDay), Tháng (dayGridMonth) và quay lại Tuần (timeGridWeek)
 assert.strictEqual(sandbox.switchCalendarView("timeGridDay"), "timeGridDay");
@@ -398,7 +398,7 @@ const renderedDom = sandbox.renderCustomEventContent({ event: currentEvents[0] }
 assert.ok(renderedDom && Array.isArray(renderedDom.domNodes) && renderedDom.domNodes.length === 1);
 const cardNode = renderedDom.domNodes[0];
 assert.strictEqual(cardNode.children.length, 3);
-assert.ok(cardNode.children[0].textContent.includes("IT002 - Cấu trúc Dữ liệu & Giải thuật"));
+assert.ok(cardNode.children[0].textContent.includes("COMP1016 - Cấu trúc Dữ liệu & Giải thuật"));
 assert.strictEqual(cardNode.children[1].textContent, "Ca 1: 7h30 - 9h00");
 assert.ok(cardNode.children[2].textContent.includes("Phòng: A101, A102"));
 
@@ -446,13 +446,13 @@ assert.ok(cardNode.children[2].textContent.includes("Phòng: A101, A102"));
           {
             lich_thi_id: 101, ca_thi_id: 10, stt_ca: 1, ngay_thi: "2026-12-15",
             gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", thuat_toan: "dsatur",
-            mon_hoc_id: 1, ma_mon: "IT002", ten_mon: "Cấu trúc Dữ liệu", thoi_luong_phut: 90,
+            mon_hoc_id: 1, ma_mon: "COMP1016", ten_mon: "Cấu trúc Dữ liệu", thoi_luong_phut: 90,
             phong_thi_id: 1, ma_phong: "A101", ten_phong: "Phòng A101", toa_nha: "A", suc_chua: 120, so_luong_sv: 100, ghi_chu: "Phòng chính",
           },
           {
             lich_thi_id: 102, ca_thi_id: 10, stt_ca: 1, ngay_thi: "2026-12-15",
             gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", thuat_toan: "dsatur",
-            mon_hoc_id: 1, ma_mon: "IT002", ten_mon: "Cấu trúc Dữ liệu", thoi_luong_phut: 90,
+            mon_hoc_id: 1, ma_mon: "COMP1016", ten_mon: "Cấu trúc Dữ liệu", thoi_luong_phut: 90,
             phong_thi_id: 2, ma_phong: "A102", ten_phong: "Phòng A102", toa_nha: "A", suc_chua: 100, so_luong_sv: 80, ghi_chu: null,
           },
         ],
@@ -492,11 +492,11 @@ assert.ok(cardNode.children[2].textContent.includes("Phòng: A101, A102"));
   assert.strictEqual(lastCalendarDownload.download, "lich_thi_KT_HK1_all.xlsx");
 
   lastCalendarDownload = null;
-  elements["calendar-search-input"].value = "IT002";
+  elements["calendar-search-input"].value = "COMP1016";
   const csvExportOk = await sandbox.handleExportAdminCalendarSchedule("csv");
   assert.strictEqual(csvExportOk, true);
   const lastCsvCall = apiCallDetails[apiCallDetails.length - 1];
-  assert.strictEqual(lastCsvCall.path, "/exams/2/export/lich_thi?format=csv&q=IT002");
+  assert.strictEqual(lastCsvCall.path, "/exams/2/export/lich_thi?format=csv&q=COMP1016");
   assert.strictEqual(lastCalendarDownload.download, "lich_thi_KT_HK1_all.csv");
   elements["calendar-search-input"].value = "";
 
@@ -512,7 +512,7 @@ assert.ok(cardNode.children[2].textContent.includes("Phòng: A101, A102"));
   // Mở modal chi tiết ca thi
   assert.strictEqual(sandbox.openCalendarEventModal(currentEvents[0]), true);
   assert.strictEqual(elements["calendar-event-modal"].classList.contains("hidden"), false);
-  assert.ok(elements["calendar-modal-title"].textContent.includes("IT002"));
+  assert.ok(elements["calendar-modal-title"].textContent.includes("COMP1016"));
   assert.strictEqual(elements["calendar-modal-students"].textContent, "180 sinh viên");
   assert.strictEqual(elements["calendar-modal-algorithm"].textContent, "DSATUR");
   assert.strictEqual(elements["calendar-modal-rooms"].children.length, 2);

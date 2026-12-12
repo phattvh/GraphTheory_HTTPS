@@ -206,7 +206,7 @@ vm.runInContext(fs.readFileSync("web/js/student/portal.js", "utf8"), studentCtx)
   // Student: kỳ thi chưa công bố (khoi_tao / da_xep_lich) -> không được hiển thị lịch
   const hiddenRes = studentCtx.renderStudentScheduleState({
     exams: [{ id: 42, ma_ky_thi: "KTHK1_2026", trang_thai: "da_xep_lich" }],
-    scheduleItems: [{ ky_thi_id: 42, ma_mon: "IT001", ten_mon: "Đồ thị", stt_ca: 1 }],
+    scheduleItems: [{ ky_thi_id: 42, ma_mon: "COMP1701", ten_mon: "Đồ thị", stt_ca: 1 }],
   });
   assert.strictEqual(hiddenRes.publishedCount, 0);
   assert.strictEqual(hiddenRes.renderedItems, 0);
@@ -220,7 +220,7 @@ vm.runInContext(fs.readFileSync("web/js/student/portal.js", "utf8"), studentCtx)
       { id: 99, ma_ky_thi: "NHAP_2026", ten_ky_thi: "Nháp", trang_thai: "da_xep_lich" },
     ],
     scheduleItems: [
-      { ky_thi_id: 42, ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", ngay_thi: "2026-06-15", gio_bat_dau: "07:30", gio_ket_thuc: "09:00", stt_ca: 1, ma_phong: "A101" },
+      { ky_thi_id: 42, ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", ngay_thi: "2026-06-15", gio_bat_dau: "07:30", gio_ket_thuc: "09:00", stt_ca: 1, ma_phong: "A101" },
       { ky_thi_id: 99, ma_mon: "IT999", ten_mon: "Môn nháp", stt_ca: 2, ma_phong: "B201" },
     ],
   });

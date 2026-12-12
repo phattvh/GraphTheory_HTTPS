@@ -163,19 +163,19 @@ vm.runInContext(code, context);
 context.initConflictGraph();
 context.renderGraphFromApiPayload({
   nodes: [
-    { data: { id: "IT002", label: "IT002", shift: 1, degree: 4, color: "#2563EB", borderColor: "#1E3A8A" } },
-    { data: { id: "IT005", label: "IT005", shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
-    { data: { id: "IT009", label: "IT009", shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
-    { data: { id: "IT001", label: "IT001", shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
-    { data: { id: "IT006", label: "IT006", shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
-    { data: { id: "IT010", label: "IT010", shift: 2, degree: 1, color: "#10B981", borderColor: "#065F46" } },
-    { data: { id: "IT008", label: "IT008", shift: 3, degree: 5, color: "#F59E0B", borderColor: "#92400E" } },
-    { data: { id: "IT004", label: "IT004", shift: 3, degree: 3, color: "#F59E0B", borderColor: "#92400E" } },
-    { data: { id: "IT003", label: "IT003", shift: 4, degree: 3, color: "#8B5CF6", borderColor: "#5B21B6" } },
-    { data: { id: "IT007", label: "IT007", shift: 4, degree: 2, color: "#8B5CF6", borderColor: "#5B21B6" } },
+    { data: { id: "COMP1016", label: "COMP1016", shift: 1, degree: 4, color: "#2563EB", borderColor: "#1E3A8A" } },
+    { data: { id: "COMP1015", label: "COMP1015", shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
+    { data: { id: "COMP1010", label: "COMP1010", shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
+    { data: { id: "COMP1701", label: "COMP1701", shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "COMP1332", label: "COMP1332", shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "COMP1712", label: "COMP1712", shift: 2, degree: 1, color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "COMP1011", label: "COMP1011", shift: 3, degree: 5, color: "#F59E0B", borderColor: "#92400E" } },
+    { data: { id: "COMP1401", label: "COMP1401", shift: 3, degree: 3, color: "#F59E0B", borderColor: "#92400E" } },
+    { data: { id: "COMP1018", label: "COMP1018", shift: 4, degree: 3, color: "#8B5CF6", borderColor: "#5B21B6" } },
+    { data: { id: "COMP1017", label: "COMP1017", shift: 4, degree: 2, color: "#8B5CF6", borderColor: "#5B21B6" } },
   ],
   edges: [
-    { data: { id: "e1", source: "IT002", target: "IT001", weight: 42, weightLabel: "42 SV" } },
+    { data: { id: "e1", source: "COMP1016", target: "COMP1701", weight: 42, weightLabel: "42 SV" } },
   ],
 });
 assert.strictEqual(layoutHistory[0], "concentric", "Mặc định ban đầu phải dùng layout concentric");
