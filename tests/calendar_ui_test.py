@@ -282,13 +282,13 @@ assert.strictEqual(elements["calendar-empty-notice"].classList.contains("hidden"
 
 // 2. Nạp dữ liệu từ cấu trúc API GET /api/v1/exams/{id}/schedule (gộp nhiều phòng cùng môn + đủ 4 màu ca + ca ngày thứ 2 stt_ca=5)
 const apiScheduleItems = [
-  { ma_mon: "COMP1016", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A101", so_luong_sv: 100 },
-  { ma_mon: "COMP1016", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A102", so_luong_sv: 80 },
-  { ma_mon: "COMP1015", ten_mon: "An toàn & Bảo mật Thông tin", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "B201", so_luong_sv: 95 },
-  { ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", stt_ca: 2, ngay_thi: "2026-12-15", gio_bat_dau: "09:30:00", gio_ket_thuc: "11:00:00", ma_phong: "A101", so_luong_sv: 145 },
-  { ma_mon: "COMP1011", ten_mon: "Toán Rời rạc & Tổ hợp", stt_ca: 3, ngay_thi: "2026-12-15", gio_bat_dau: "13:30:00", gio_ket_thuc: "15:00:00", ma_phong: "A101", so_luong_sv: 175 },
-  { ma_mon: "COMP1018", ten_mon: "Hệ Quản trị CSDL PostgreSQL", stt_ca: 4, ngay_thi: "2026-12-15", gio_bat_dau: "15:30:00", gio_ket_thuc: "17:00:00", ma_phong: "B201", so_luong_sv: 132 },
-  { ma_mon: "COMP1010", ten_mon: "Giải tích 1", stt_ca: 5, ngay_thi: "2026-12-16", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A101", so_luong_sv: 190 },
+  { ma_mon: "COMP1016", ten_mon: "Cấu trúc dữ liệu", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A101", so_luong_sv: 100 },
+  { ma_mon: "COMP1016", ten_mon: "Cấu trúc dữ liệu", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A102", so_luong_sv: 80 },
+  { ma_mon: "COMP1015", ten_mon: "Nhập môn mạng máy tính", stt_ca: 1, ngay_thi: "2026-12-15", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "B201", so_luong_sv: 95 },
+  { ma_mon: "COMP1701", ten_mon: "Lý thuyết đồ thị và ứng dụng", stt_ca: 2, ngay_thi: "2026-12-15", gio_bat_dau: "09:30:00", gio_ket_thuc: "11:00:00", ma_phong: "A101", so_luong_sv: 145 },
+  { ma_mon: "COMP1011", ten_mon: "Kiến trúc máy tính và hợp ngữ", stt_ca: 3, ngay_thi: "2026-12-15", gio_bat_dau: "13:30:00", gio_ket_thuc: "15:00:00", ma_phong: "A101", so_luong_sv: 175 },
+  { ma_mon: "COMP1018", ten_mon: "Cơ sở dữ liệu", stt_ca: 4, ngay_thi: "2026-12-15", gio_bat_dau: "15:30:00", gio_ket_thuc: "17:00:00", ma_phong: "B201", so_luong_sv: 132 },
+  { ma_mon: "COMP1010", ten_mon: "Lập trình cơ bản", stt_ca: 5, ngay_thi: "2026-12-16", gio_bat_dau: "07:30:00", gio_ket_thuc: "09:00:00", ma_phong: "A101", so_luong_sv: 190 },
 ];
 const mapped = sandbox.mapScheduleApiItemsToEvents(apiScheduleItems);
 assert.strictEqual(mapped.length, 6, "2 phòng của COMP1016 phải được gộp thành 1 thẻ sự kiện");
@@ -398,7 +398,7 @@ const renderedDom = sandbox.renderCustomEventContent({ event: currentEvents[0] }
 assert.ok(renderedDom && Array.isArray(renderedDom.domNodes) && renderedDom.domNodes.length === 1);
 const cardNode = renderedDom.domNodes[0];
 assert.strictEqual(cardNode.children.length, 3);
-assert.ok(cardNode.children[0].textContent.includes("COMP1016 - Cấu trúc Dữ liệu & Giải thuật"));
+assert.ok(cardNode.children[0].textContent.includes("COMP1016 - Cấu trúc dữ liệu"));
 assert.strictEqual(cardNode.children[1].textContent, "Ca 1: 7h30 - 9h00");
 assert.ok(cardNode.children[2].textContent.includes("Phòng: A101, A102"));
 

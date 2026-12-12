@@ -199,11 +199,11 @@ vm.runInContext(`
       { label: "1 môn / ngày", students: 62 }, { label: "2 môn / ngày", students: 31 }, { label: "3+ môn / ngày", students: 7 }
     ],
     top_degree_courses: [
-      { ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", degree: 11, so_sv: 145, total_conflict_weight: 94, stt_ca: 1 },
-      { ma_mon: "COMP1016", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", degree: 10, so_sv: 180, total_conflict_weight: 88, stt_ca: 2 },
-      { ma_mon: "COMP1011", ten_mon: "Toán Rời rạc & Tổ hợp", degree: 9, so_sv: 175, total_conflict_weight: 76, stt_ca: 3 },
-      { ma_mon: "COMP1018", ten_mon: "Hệ Quản trị CSDL PostgreSQL", degree: 8, so_sv: 132, total_conflict_weight: 63, stt_ca: 4 },
-      { ma_mon: "COMP1015", ten_mon: "An toàn & Bảo mật Thông tin", degree: 7, so_sv: 95, total_conflict_weight: 51, stt_ca: 1 }
+      { ma_mon: "COMP1701", ten_mon: "Lý thuyết đồ thị và ứng dụng", degree: 11, so_sv: 145, total_conflict_weight: 94, stt_ca: 1 },
+      { ma_mon: "COMP1016", ten_mon: "Cấu trúc dữ liệu", degree: 10, so_sv: 180, total_conflict_weight: 88, stt_ca: 2 },
+      { ma_mon: "COMP1011", ten_mon: "Kiến trúc máy tính và hợp ngữ", degree: 9, so_sv: 175, total_conflict_weight: 76, stt_ca: 3 },
+      { ma_mon: "COMP1018", ten_mon: "Cơ sở dữ liệu", degree: 8, so_sv: 132, total_conflict_weight: 63, stt_ca: 4 },
+      { ma_mon: "COMP1015", ten_mon: "Nhập môn mạng máy tính", degree: 7, so_sv: 95, total_conflict_weight: 51, stt_ca: 1 }
     ]
   };
   STATS_EXAM_DATASETS.KTHK2_2025 = {
@@ -220,11 +220,11 @@ vm.runInContext(`
       { label: "1 môn / ngày", students: 56 }, { label: "2 môn / ngày", students: 24 }, { label: "3+ môn / ngày", students: 5 }
     ],
     top_degree_courses: [
-      { ma_mon: "MA001", ten_mon: "Giải tích 2", degree: 9, so_sv: 112, total_conflict_weight: 68, stt_ca: 1 },
-      { ma_mon: "COMP1401", ten_mon: "Mạng Máy tính", degree: 8, so_sv: 98, total_conflict_weight: 59, stt_ca: 2 },
+      { ma_mon: "COMP1010", ten_mon: "Lập trình cơ bản", degree: 9, so_sv: 112, total_conflict_weight: 68, stt_ca: 1 },
+      { ma_mon: "COMP1401", ten_mon: "Phân tích và thiết kế giải thuật", degree: 8, so_sv: 98, total_conflict_weight: 59, stt_ca: 2 },
       { ma_mon: "COMP1332", ten_mon: "Hệ điều hành", degree: 7, so_sv: 90, total_conflict_weight: 52, stt_ca: 3 },
-      { ma_mon: "COMP1017", ten_mon: "Lập trình Hướng đối tượng", degree: 6, so_sv: 86, total_conflict_weight: 44, stt_ca: 4 },
-      { ma_mon: "COMP1712", ten_mon: "Trí tuệ Nhân tạo", degree: 5, so_sv: 74, total_conflict_weight: 35, stt_ca: 1 }
+      { ma_mon: "COMP1017", ten_mon: "Lập trình hướng đối tượng", degree: 6, so_sv: 86, total_conflict_weight: 44, stt_ca: 4 },
+      { ma_mon: "COMP1712", ten_mon: "Học máy ứng dụng", degree: 5, so_sv: 74, total_conflict_weight: 35, stt_ca: 1 }
     ]
   };
 `, sandbox);

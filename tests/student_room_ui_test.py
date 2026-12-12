@@ -351,10 +351,10 @@ const mockDb = {
     { id: 1, ma_ky_thi: "KTHK1_2026", ten_ky_thi: "Thi Cuối Kỳ HK1 (2026 - 2027)", ngay_bat_dau: "2026-12-15", ngay_ket_thuc: "2026-12-22", so_ca_moi_ngay: 4, trang_thai: "cong_bo" },
   ],
   courses: [
-    { id: 10, ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", thoi_luong_phut: 90, so_tin_chi: 3 },
-    { id: 11, ma_mon: "COMP1015", ten_mon: "An toàn & Bảo mật", thoi_luong_phut: 90, so_tin_chi: 3 },
-    { id: 12, ma_mon: "COMP1332", ten_mon: "Trí tuệ Nhân tạo", thoi_luong_phut: 90, so_tin_chi: 3 },
-    { id: 13, ma_mon: "COMP1017", ten_mon: "Mạng Máy tính", thoi_luong_phut: 90, so_tin_chi: 3 },
+    { id: 10, ma_mon: "COMP1701", ten_mon: "Lý thuyết đồ thị và ứng dụng", thoi_luong_phut: 90, so_tin_chi: 3 },
+    { id: 11, ma_mon: "COMP1015", ten_mon: "Nhập môn mạng máy tính", thoi_luong_phut: 90, so_tin_chi: 3 },
+    { id: 12, ma_mon: "COMP1332", ten_mon: "Hệ điều hành", thoi_luong_phut: 90, so_tin_chi: 3 },
+    { id: 13, ma_mon: "COMP1017", ten_mon: "Lập trình hướng đối tượng", thoi_luong_phut: 90, so_tin_chi: 3 },
   ],
   students: [
     { id: 100, mssv: "22110399", ho_ten: "Bùi Thiên Phúc", email: "phuc.bt@univ.edu.vn", lop_sinh_hoat: "22CNTT1" },
@@ -366,8 +366,8 @@ const mockDb = {
     { id: 202, ma_phong: "C302", ten_phong: "Phòng máy C302", suc_chua: 40, toa_nha: "Nhà C", dang_su_dung: false },
   ],
   registrations: [
-    { id: 301, ky_thi_id: 1, sinh_vien_id: 100, mon_hoc_id: 10, ma_ky_thi: "KTHK1_2026", ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", mssv: "22110399", ho_ten: "Bùi Thiên Phúc", lop_sinh_hoat: "22CNTT1" },
-    { id: 302, ky_thi_id: 1, sinh_vien_id: 101, mon_hoc_id: 10, ma_ky_thi: "KTHK1_2026", ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", mssv: "22110001", ho_ten: "Nguyễn Văn An", lop_sinh_hoat: null },
+    { id: 301, ky_thi_id: 1, sinh_vien_id: 100, mon_hoc_id: 10, ma_ky_thi: "KTHK1_2026", ma_mon: "COMP1701", ten_mon: "Lý thuyết đồ thị và ứng dụng", mssv: "22110399", ho_ten: "Bùi Thiên Phúc", lop_sinh_hoat: "22CNTT1" },
+    { id: 302, ky_thi_id: 1, sinh_vien_id: 101, mon_hoc_id: 10, ma_ky_thi: "KTHK1_2026", ma_mon: "COMP1701", ten_mon: "Lý thuyết đồ thị và ứng dụng", mssv: "22110001", ho_ten: "Nguyễn Văn An", lop_sinh_hoat: null },
     { id: 303, ky_thi_id: 1, sinh_vien_id: 100, mon_hoc_id: 11, ma_ky_thi: "KTHK1_2026", ma_mon: "COMP1015", ten_mon: "An toàn & Bảo mật", mssv: "22110399", ho_ten: "Bùi Thiên Phúc", lop_sinh_hoat: "22CNTT1" },
   ],
 };
@@ -626,7 +626,7 @@ vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/
   assert.strictEqual(elements["registration-table-body"].children.length, it001Count);
   assert.ok(!elements["registration-count-label"].textContent.includes("COMP1701"));
   const it001Option = elements["registration-course-filter"].children.find((o) => o.value === "COMP1701");
-  assert.strictEqual(it001Option.textContent, "COMP1701 - Lý thuyết Đồ thị");
+  assert.strictEqual(it001Option.textContent, "COMP1701 - Lý thuyết đồ thị và ứng dụng");
 
   elements["registration-course-filter"].value = "ALL";
   sandbox.renderRegistrationTable();

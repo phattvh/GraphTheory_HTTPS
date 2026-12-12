@@ -177,11 +177,11 @@ vm.runInContext(code, context);
 context.initConflictGraph();
 context.renderGraphFromApiPayload({
   nodes: [
-    { data: { id: "COMP1016", label: "COMP1016", ma_mon: "COMP1016", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", so_sv: 180, shift: 1, degree: 4, rooms: ["A101", "A102"], color: "#2563EB", borderColor: "#1E3A8A" } },
-    { data: { id: "COMP1701", label: "COMP1701", ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", so_sv: 145, shift: 2, degree: 1, rooms: ["A101"], color: "#10B981", borderColor: "#065F46" } },
-    { data: { id: "COMP1011", label: "COMP1011", ma_mon: "COMP1011", ten_mon: "Toán Rời rạc", so_sv: 160, shift: 3, degree: 1, rooms: ["B201"], color: "#F59E0B", borderColor: "#92400E" } },
-    { data: { id: "COMP1018", label: "COMP1018", ma_mon: "COMP1018", ten_mon: "Hệ Quản trị CSDL", so_sv: 120, shift: 4, degree: 1, rooms: ["A102"], color: "#8B5CF6", borderColor: "#5B21B6" } },
-    { data: { id: "COMP1332", label: "COMP1332", ma_mon: "COMP1332", ten_mon: "Trí tuệ Nhân tạo", so_sv: 130, shift: 2, degree: 1, rooms: ["A101"], color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "COMP1016", label: "COMP1016", ma_mon: "COMP1016", ten_mon: "Cấu trúc dữ liệu", so_sv: 180, shift: 1, degree: 4, rooms: ["A101", "A102"], color: "#2563EB", borderColor: "#1E3A8A" } },
+    { data: { id: "COMP1701", label: "COMP1701", ma_mon: "COMP1701", ten_mon: "Lý thuyết đồ thị và ứng dụng", so_sv: 145, shift: 2, degree: 1, rooms: ["A101"], color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "COMP1011", label: "COMP1011", ma_mon: "COMP1011", ten_mon: "Kiến trúc máy tính và hợp ngữ", so_sv: 160, shift: 3, degree: 1, rooms: ["B201"], color: "#F59E0B", borderColor: "#92400E" } },
+    { data: { id: "COMP1018", label: "COMP1018", ma_mon: "COMP1018", ten_mon: "Cơ sở dữ liệu", so_sv: 120, shift: 4, degree: 1, rooms: ["A102"], color: "#8B5CF6", borderColor: "#5B21B6" } },
+    { data: { id: "COMP1332", label: "COMP1332", ma_mon: "COMP1332", ten_mon: "Hệ điều hành", so_sv: 130, shift: 2, degree: 1, rooms: ["A101"], color: "#10B981", borderColor: "#065F46" } },
   ],
   edges: [
     { data: { id: "e1", source: "COMP1016", target: "COMP1701", weight: 42, weightLabel: "42 SV" } },
@@ -202,7 +202,7 @@ assert.strictEqual(
 );
 assert.strictEqual(
   elementsById["node-modal-title"].textContent,
-  "Cấu trúc Dữ liệu & Giải thuật"
+  "Cấu trúc dữ liệu"
 );
 assert.strictEqual(elementsById["node-modal-code"].textContent, "COMP1016");
 assert.strictEqual(elementsById["node-modal-students"].textContent, "180 SV");

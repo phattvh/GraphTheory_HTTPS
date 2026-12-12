@@ -305,16 +305,16 @@ assert.strictEqual(capturedConfig.userPanningEnabled, true);
 
 sandbox.renderGraphFromApiPayload({
   nodes: [
-    { data: { id: "COMP1016", label: "COMP1016", ten_mon: "Cấu trúc Dữ liệu & Giải thuật", so_sv: 180, rooms: ["A101", "A102"], shift: 1, degree: 4, color: "#2563EB", borderColor: "#1E3A8A" } },
-    { data: { id: "COMP1015", label: "COMP1015", ten_mon: "An toàn & Bảo mật Thông tin", so_sv: 95, rooms: ["B201", "C301"], shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
-    { data: { id: "COMP1010", label: "COMP1010", ten_mon: "Phân tích & Thiết kế Hệ thống", so_sv: 90, rooms: ["B201", "C301"], shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
-    { data: { id: "COMP1701", label: "COMP1701", ten_mon: "Lý thuyết Đồ thị", so_sv: 145, rooms: ["A101", "B201"], shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
-    { data: { id: "COMP1332", label: "COMP1332", ten_mon: "Trí tuệ Nhân tạo", so_sv: 130, rooms: ["A101", "A102"], shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
-    { data: { id: "COMP1712", label: "COMP1712", ten_mon: "Học máy Ứng dụng", so_sv: 85, rooms: ["C301", "C302"], shift: 2, degree: 1, color: "#10B981", borderColor: "#065F46" } },
-    { data: { id: "COMP1011", label: "COMP1011", ten_mon: "Toán Rời rạc & Tổ hợp", so_sv: 160, rooms: ["A101", "B201"], shift: 3, degree: 5, color: "#F59E0B", borderColor: "#92400E" } },
-    { data: { id: "COMP1401", label: "COMP1401", ten_mon: "Lập trình Web", so_sv: 110, rooms: ["A102", "B201"], shift: 3, degree: 3, color: "#F59E0B", borderColor: "#92400E" } },
-    { data: { id: "COMP1018", label: "COMP1018", ten_mon: "Hệ Quản trị Cơ sở Dữ liệu PostgreSQL", so_sv: 120, rooms: ["A101", "A102"], shift: 4, degree: 3, color: "#8B5CF6", borderColor: "#5B21B6" } },
-    { data: { id: "COMP1017", label: "COMP1017", ten_mon: "Mạng Máy tính & Truyền thông", so_sv: 105, rooms: ["A102", "B201"], shift: 4, degree: 2, color: "#8B5CF6", borderColor: "#5B21B6" } },
+    { data: { id: "COMP1016", label: "COMP1016", ten_mon: "Cấu trúc dữ liệu", so_sv: 180, rooms: ["A101", "A102"], shift: 1, degree: 4, color: "#2563EB", borderColor: "#1E3A8A" } },
+    { data: { id: "COMP1015", label: "COMP1015", ten_mon: "Nhập môn mạng máy tính", so_sv: 95, rooms: ["B201", "C301"], shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
+    { data: { id: "COMP1010", label: "COMP1010", ten_mon: "Lập trình cơ bản", so_sv: 90, rooms: ["B201", "C301"], shift: 1, degree: 2, color: "#2563EB", borderColor: "#1E3A8A" } },
+    { data: { id: "COMP1701", label: "COMP1701", ten_mon: "Lý thuyết đồ thị và ứng dụng", so_sv: 145, rooms: ["A101", "B201"], shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "COMP1332", label: "COMP1332", ten_mon: "Hệ điều hành", so_sv: 130, rooms: ["A101", "A102"], shift: 2, degree: 4, color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "COMP1712", label: "COMP1712", ten_mon: "Học máy ứng dụng", so_sv: 85, rooms: ["C301", "C302"], shift: 2, degree: 1, color: "#10B981", borderColor: "#065F46" } },
+    { data: { id: "COMP1011", label: "COMP1011", ten_mon: "Kiến trúc máy tính và hợp ngữ", so_sv: 160, rooms: ["A101", "B201"], shift: 3, degree: 5, color: "#F59E0B", borderColor: "#92400E" } },
+    { data: { id: "COMP1401", label: "COMP1401", ten_mon: "Phân tích và thiết kế giải thuật", so_sv: 110, rooms: ["A102", "B201"], shift: 3, degree: 3, color: "#F59E0B", borderColor: "#92400E" } },
+    { data: { id: "COMP1018", label: "COMP1018", ten_mon: "Cơ sở dữ liệu", so_sv: 120, rooms: ["A101", "A102"], shift: 4, degree: 3, color: "#8B5CF6", borderColor: "#5B21B6" } },
+    { data: { id: "COMP1017", label: "COMP1017", ten_mon: "Lập trình hướng đối tượng", so_sv: 105, rooms: ["A102", "B201"], shift: 4, degree: 2, color: "#8B5CF6", borderColor: "#5B21B6" } },
   ],
   edges: [
     { data: { id: "e1", source: "COMP1016", target: "COMP1701", weight: 42, weightLabel: "42 SV" } },
@@ -381,7 +381,7 @@ assert.ok(dOff.x > 5 && dOff.y < -5);
 
 // Kiểm tra click node & click edge cập nhật Inspector
 eventHandlers["tap:node"]({ target: { id: () => "COMP1712" } });
-assert.strictEqual(elements["graph-inspector-heading"].textContent, "Học máy Ứng dụng");
+assert.strictEqual(elements["graph-inspector-heading"].textContent, "Học máy ứng dụng");
 assert.strictEqual(elements["graph-inspector-badge"].textContent, "Mã học phần: COMP1712 (Ca 2)");
 const inspectorLabels = elements["graph-inspector-details"].children.map((li) => li.children[0].textContent);
 const inspectorValues = elements["graph-inspector-details"].children.map((li) => li.children[1].textContent);
@@ -396,7 +396,7 @@ assert.strictEqual(inspectorValues[inspectorLabels.indexOf("Mã phòng")], "C301
 eventHandlers["tap:edge"]({ target: { data: () => ({ source: "COMP1016", target: "COMP1701", weight: 42 }) } });
 assert.strictEqual(
   elements["graph-inspector-heading"].textContent,
-  "Cấu trúc Dữ liệu & Giải thuật - Lý thuyết Đồ thị"
+  "Cấu trúc dữ liệu - Lý thuyết đồ thị và ứng dụng"
 );
 assert.strictEqual(elements["graph-inspector-badge"].textContent, "COMP1016 - COMP1701");
 
