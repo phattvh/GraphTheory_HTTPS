@@ -153,14 +153,14 @@ def test_exam_graph_api_sqlite() -> None:
                 ),
                 PhongThi(id=1, ma_phong="P101", ten_phong="Phòng P101", suc_chua=60, dang_su_dung=True),
                 PhongThi(id=2, ma_phong="P102", ten_phong="Phòng P102", suc_chua=40, dang_su_dung=True),
-                MonHoc(id=1, ma_mon="IT001", ten_mon="Lý thuyết Đồ thị", thoi_luong_phut=90, so_tin_chi=3),
-                MonHoc(id=2, ma_mon="IT002", ten_mon="Cấu trúc Dữ liệu", thoi_luong_phut=90, so_tin_chi=3),
-                MonHoc(id=3, ma_mon="IT003", ten_mon="Cơ sở Dữ liệu", thoi_luong_phut=90, so_tin_chi=3),
+                MonHoc(id=1, ma_mon="COMP1701", ten_mon="Lý thuyết Đồ thị", thoi_luong_phut=90, so_tin_chi=3),
+                MonHoc(id=2, ma_mon="COMP1016", ten_mon="Cấu trúc Dữ liệu", thoi_luong_phut=90, so_tin_chi=3),
+                MonHoc(id=3, ma_mon="COMP1018", ten_mon="Cơ sở Dữ liệu", thoi_luong_phut=90, so_tin_chi=3),
                 SinhVien(id=1, mssv="22110001", ho_ten="SV 1", lop_sinh_hoat="22CNTT1"),
                 SinhVien(id=2, mssv="22110002", ho_ten="SV 2", lop_sinh_hoat="22CNTT1"),
             ]
         )
-        # SV1 thi IT001, IT002, IT003 (tam giác K_3); SV2 thi IT001, IT002 -> cạnh (IT001, IT002) có weight=2
+        # SV1 thi COMP1701, COMP1016, COMP1018 (tam giác K_3); SV2 thi COMP1701, COMP1016 -> cạnh (COMP1701, COMP1016) có weight=2
         db.add_all(
             [
                 DangKyThi(id=1, ky_thi_id=1, sinh_vien_id=1, mon_hoc_id=1),
@@ -219,7 +219,7 @@ def test_exam_graph_api_sqlite() -> None:
             assert (d["color"], d["borderColor"]) == UNCOLORED_NODE_COLORS
             assert d["degree"] == 2 and d["deg"] == 2 and d["rooms"] == []
         edge_12 = next(
-            e["data"] for e in uncolored["edges"] if {e["data"]["source"], e["data"]["target"]} == {"IT001", "IT002"}
+            e["data"] for e in uncolored["edges"] if {e["data"]["source"], e["data"]["target"]} == {"COMP1701", "COMP1016"}
         )
         assert edge_12["weight"] == 2 and edge_12["trong_so_xung_dot"] == 2 and edge_12["weightLabel"] == "2 SV"
 

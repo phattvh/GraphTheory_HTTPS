@@ -248,10 +248,10 @@ def test_row_level_validation_and_duplicate_key_detection():
 
 def test_python_multipart_upload_file_integration():
     """Kiểm tra tích hợp đọc UploadFile & multipart/form-data thực tế qua python-multipart."""
-    payload = "ma_mon,ten_mon,thoi_luong_phut,so_tin_chi\nIT001,Nhập môn lập trình,120,4\n".encode("utf-8")
+    payload = "ma_mon,ten_mon,thoi_luong_phut,so_tin_chi\nCOMP1701,Lý thuyết đồ thị và ứng dụng,90,3\n".encode("utf-8")
     upload = StarletteUploadFile(filename="mon_hoc.csv", file=io.BytesIO(payload))
     parsed = asyncio.run(parse_upload_file("mon_hoc", upload))
-    assert parsed.is_valid and parsed.records[0].ma_mon == "IT001"
+    assert parsed.is_valid and parsed.records[0].ma_mon == "COMP1701"
 
     # Kiểm tra chặn sớm UploadFile vượt quá 5 MB khi đọc từng chunk
     oversize_upload = StarletteUploadFile(

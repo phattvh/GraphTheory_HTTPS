@@ -167,10 +167,10 @@ def _build_inmemory_test_db():
     db.add_all([exam_full, exam_empty])
 
     courses = [
-        MonHoc(id=1, ma_mon="IT001", ten_mon="Lý thuyết Đồ thị", thoi_luong_phut=90, so_tin_chi=3),
-        MonHoc(id=2, ma_mon="IT002", ten_mon="Cấu trúc Dữ liệu", thoi_luong_phut=90, so_tin_chi=3),
-        MonHoc(id=3, ma_mon="IT003", ten_mon="Cơ sở Dữ liệu", thoi_luong_phut=90, so_tin_chi=3),
-        MonHoc(id=4, ma_mon="IT004", ten_mon="Mạng Máy tính", thoi_luong_phut=90, so_tin_chi=3),
+        MonHoc(id=1, ma_mon="COMP1701", ten_mon="Lý thuyết Đồ thị", thoi_luong_phut=90, so_tin_chi=3),
+        MonHoc(id=2, ma_mon="COMP1016", ten_mon="Cấu trúc Dữ liệu", thoi_luong_phut=90, so_tin_chi=3),
+        MonHoc(id=3, ma_mon="COMP1018", ten_mon="Cơ sở Dữ liệu", thoi_luong_phut=90, so_tin_chi=3),
+        MonHoc(id=4, ma_mon="COMP1401", ten_mon="Mạng Máy tính", thoi_luong_phut=90, so_tin_chi=3),
     ]
     students = [
         SinhVien(id=1, mssv="22110001", ho_ten="Nguyễn Văn An", lop_sinh_hoat="22CNTT1"),
@@ -179,7 +179,7 @@ def _build_inmemory_test_db():
     ]
     db.add_all(courses + students)
 
-    # Tạo tam giác xung đột K3 (IT001-IT002-IT003) + 1 môn độc lập IT004 -> tối ưu đúng 3 ca thi
+    # Tạo tam giác xung đột K3 (COMP1701-COMP1016-COMP1018) + 1 môn độc lập COMP1401 -> tối ưu đúng 3 ca thi
     regs = [
         DangKyThi(id=1, ky_thi_id=1, sinh_vien_id=1, mon_hoc_id=1),
         DangKyThi(id=2, ky_thi_id=1, sinh_vien_id=1, mon_hoc_id=2),
@@ -536,7 +536,7 @@ def test_get_exam_schedule_admin_and_filters() -> None:
         assert first["ngay_thi"] == "2026-12-15"
         assert first["gio_bat_dau"] == "07:30:00"
         assert first["gio_ket_thuc"] == "09:00:00"
-        assert first["ma_mon"] == "IT001"
+        assert first["ma_mon"] == "COMP1701"
         assert first["ma_phong"] == "A101"
         assert first["toa_nha"] == "Nhà A"
         assert first["suc_chua"] == 60
@@ -548,10 +548,10 @@ def test_get_exam_schedule_admin_and_filters() -> None:
             "GET", "/api/v1/exams/1/schedule", token=admin_token, params={"mon_hoc_id": 1}
         )
         assert code == 200 and by_course_id["total_items"] == 2
-        assert all(it["ma_mon"] == "IT001" for it in by_course_id["items"])
+        assert all(it["ma_mon"] == "COMP1701" for it in by_course_id["items"])
 
         code, _, by_course_code = request_api(
-            "GET", "/api/v1/exams/1/schedule", token=admin_token, params={"ma_mon": "it002"}
+            "GET", "/api/v1/exams/1/schedule", token=admin_token, params={"ma_mon": "comp1016"}
         )
         assert code == 200 and by_course_code["total_items"] == 1
         assert by_course_code["items"][0]["lich_thi_id"] == 103
@@ -574,7 +574,7 @@ def test_get_exam_schedule_admin_and_filters() -> None:
             "GET",
             "/api/v1/exams/1/schedule",
             token=admin_token,
-            params={"ma_mon": "IT001", "ma_phong": "B201"},
+            params={"ma_mon": "COMP1701", "ma_phong": "B201"},
         )
         assert code == 200 and combined["total_items"] == 1
         assert combined["items"][0]["lich_thi_id"] == 102
