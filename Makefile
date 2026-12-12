@@ -13,8 +13,8 @@ help:
 	@echo "  make seed-demo     Nạp dữ liệu mẫu + chạy xếp lịch DSatur + công bố kỳ thi (sẵn sàng demo Admin & SV)"
 	@echo "  make db-reset      Khởi tạo lại toàn bộ volume PostgreSQL (chạy lại init.sql) và nạp lại dữ liệu mẫu (chỉ dùng cho dev)"
 	@echo "  make lint          Kiểm tra cú pháp Python, phụ thuộc/license (DEPENDENCIES.md) & toàn vẹn tài liệu"
-	@echo "  make test          Chạy toàn bộ 53 bộ kiểm thử (host + container fastapi)"
-	@echo "  make test-host     Chạy 26 bộ kiểm thử HTTP / Frontend / Docs / OSS Craft từ máy host"
+	@echo "  make test          Chạy toàn bộ 54 bộ kiểm thử (host + container fastapi)"
+	@echo "  make test-host     Chạy 27 bộ kiểm thử HTTP / Frontend / Docs / OSS Craft từ máy host"
 	@echo "  make test-backend  Chạy 27 bộ kiểm thử CSDL / Thuật toán / RBAC trong container"
 	@echo "  make clean         Dọn thư mục cache (__pycache__, .pytest_cache, .ruff_cache)"
 
