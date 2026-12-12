@@ -39,4 +39,10 @@ caddy_config/
 .DS_Store
 Thumbs.db
 
+# Docusaurus docs website
+website/node_modules/
+website/build/
+website/.docusaurus/
+
 AGENTS.md
+.aider*
