@@ -42,10 +42,13 @@
           y: 0,
           scale: 1,
           opacity: 1,
-          duration: 0.18,
+          duration: 0.16,
           ease: "power2.out",
           overwrite: true,
           clearProps: "transform,opacity",
+          onComplete: () => {
+            if (typeof mm.kill === "function") mm.kill();
+          },
         }
       );
     });
@@ -63,10 +66,13 @@
         {
           y: 0,
           opacity: 1,
-          duration: 0.18,
+          duration: 0.16,
           ease: "power2.out",
           overwrite: true,
           clearProps: "transform,opacity",
+          onComplete: () => {
+            if (typeof mm.kill === "function") mm.kill();
+          },
         }
       );
     });
