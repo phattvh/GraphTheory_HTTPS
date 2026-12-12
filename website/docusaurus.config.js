@@ -13,9 +13,28 @@ async function createConfig() {
     favicon: 'img/logo.svg',
     url: 'https://phattvh.github.io',
     baseUrl: '/GraphTheory_HTTPS/',
+    trailingSlash: false,
     organizationName: 'phattvh',
     projectName: 'GraphTheory_HTTPS',
     onBrokenLinks: 'warn',
+    headTags: [
+      {
+        tagName: 'link',
+        attributes: {
+          rel: 'preconnect',
+          href: 'https://cdn.jsdelivr.net',
+          crossorigin: 'anonymous',
+        },
+      },
+      {
+        tagName: 'link',
+        attributes: {
+          rel: 'preload',
+          as: 'image',
+          href: '/GraphTheory_HTTPS/img/architecture.svg',
+        },
+      },
+    ],
     i18n: {
       defaultLocale: 'vi',
       locales: ['vi'],
@@ -58,7 +77,7 @@ async function createConfig() {
             routeBasePath: 'docs',
             sidebarPath: require.resolve('./sidebars.js'),
             remarkPlugins: [remarkMath],
-            rehypePlugins: [rehypeKatex],
+            rehypePlugins: [[rehypeKatex, { strict: false }]],
             editUrl: 'https://github.com/phattvh/GraphTheory_HTTPS/tree/main/',
           },
           blog: {
@@ -78,6 +97,12 @@ async function createConfig() {
       ],
     ],
     themeConfig: {
+      docs: {
+        sidebar: {
+          hideable: true,
+          autoCollapseCategories: true,
+        },
+      },
       colorMode: {
         defaultMode: 'light',
         respectPrefersColorScheme: false,

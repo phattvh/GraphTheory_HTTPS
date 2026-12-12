@@ -183,6 +183,9 @@ export default function Home() {
               <img
                 className={styles.diagram}
                 src={archImgUrl}
+                width="960"
+                height="390"
+                decoding="async"
                 alt="Sơ đồ kiến trúc hệ thống GraphTheory_HTTPS"
               />
             </div>
