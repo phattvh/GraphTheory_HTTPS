@@ -87,7 +87,7 @@ const IMPORT_SCHEMAS = {
     label: "Môn học",
     headers: ["ma_mon", "ten_mon", "thoi_luong_phut", "so_tin_chi"],
     required: ["ma_mon", "ten_mon"],
-    sampleRow: ["IT3010", "Lý thuyết Đồ thị nâng cao", "90", "3"],
+    sampleRow: ["COMP1701", "Lý thuyết đồ thị và ứng dụng", "90", "3"],
     validateRow(row) {
       const errors = [];
       const maRes = neutralizeFormulaCell(row.ma_mon);
@@ -208,7 +208,7 @@ const IMPORT_SCHEMAS = {
     label: "Đăng ký thi",
     headers: ["ma_ky_thi", "ma_mon", "mssv"],
     required: ["ma_ky_thi", "ma_mon", "mssv"],
-    sampleRow: ["KTHK1_2026", "IT001", "22110001"],
+    sampleRow: ["KTHK1_2026", "COMP1701", "22110001"],
     validateRow(row) {
       const errors = [];
       const kyThiRes = neutralizeFormulaCell(row.ma_ky_thi);
