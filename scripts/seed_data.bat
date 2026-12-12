@@ -21,7 +21,7 @@ if errorlevel 1 (
 )
 
 echo Chon che do khoi tao du lieu mau:
-echo   [1] Nap du lieu mau co ban (KTHK1_2026 chuan 15 mon + KTDEMO_2026 gon dep 9 mon)
+echo   [1] Nap du lieu mau co ban (1 ky thi KTHK1_2026: 9 mon, 14 canh, 42 SV, 10 phong)
 echo   [2] Nap du lieu mau + Xep lich DSatur + Cong bo (Khuyen dung de Demo)
 echo   [3] Reset sach CSDL (xoa volume) + Nap lai du lieu mau day du (--demo)
 echo   [0] Thoat
