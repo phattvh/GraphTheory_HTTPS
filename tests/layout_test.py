@@ -306,7 +306,7 @@ const sandbox = {
   apiFetch: async (endpoint, opts = {}) => {
     apiCalls.push({ endpoint, method: opts.method || "GET", body: opts.body });
     if ((opts.method || "GET") === "GET" && endpoint.startsWith("/mon-hoc")) {
-      return [{ id: 101, ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", thoi_luong_phut: 90, so_tin_chi: 3 }];
+      return [{ id: 101, ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", thoi_luong_phut: 90, so_tin_chi: 3 }];
     }
     if ((opts.method || "GET") === "DELETE") {
       return null;
@@ -325,9 +325,9 @@ vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/
   assert.strictEqual(beforeCount, 1);
 
   // 1. Click Delete must open alert dialog and NOT delete immediately
-  sandbox.deleteCourse("IT001");
+  sandbox.deleteCourse("COMP1701");
   assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
-  assert.ok(elements["delete-alert-message"].textContent.includes("IT001"));
+  assert.ok(elements["delete-alert-message"].textContent.includes("COMP1701"));
   assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount);
 
   // 2. Cancelling alert must keep record untouched
@@ -336,7 +336,7 @@ vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/
   assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount);
 
   // 3. Confirming alert must call DELETE /mon-hoc/101, remove record and close dialog
-  sandbox.deleteCourse("IT001");
+  sandbox.deleteCourse("COMP1701");
   await sandbox.confirmPendingDelete();
   assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
   assert.strictEqual(vm.runInContext("courseRecords.length", sandbox), beforeCount - 1);
@@ -346,7 +346,7 @@ vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/
   assert.strictEqual(sandbox.sanitizeCsvCell("=SUM(A1:A2)"), `"'=SUM(A1:A2)"`);
   assert.strictEqual(sandbox.sanitizeCsvCell("+1+2"), `"'+1+2"`);
   assert.strictEqual(sandbox.sanitizeCsvCell("@cmd"), `"'@cmd"`);
-  assert.strictEqual(sandbox.sanitizeCsvCell("IT002"), `"IT002"`);
+  assert.strictEqual(sandbox.sanitizeCsvCell("COMP1016"), `"COMP1016"`);
 })().catch((err) => {
   console.error(err);
   process.exit(1);

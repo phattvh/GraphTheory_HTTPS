@@ -90,13 +90,13 @@ const makeJwt = (payload) => {
   sandbox.saveAuthSession({ access_token: adminJwt });
 
   // 1. JSON POST auto-prefixes /api/v1, attaches Bearer JWT & serializes JSON body
-  const created = await sandbox.apiPost("/mon-hoc", { ma_mon: "IT001", ten_mon: "Đồ thị" });
+  const created = await sandbox.apiPost("/mon-hoc", { ma_mon: "COMP1701", ten_mon: "Đồ thị" });
   assert.strictEqual(created.ok, true);
   assert.strictEqual(lastFetchCall.url, "/api/v1/mon-hoc");
   assert.strictEqual(lastFetchCall.init.method, "POST");
   assert.strictEqual(lastFetchCall.init.headers.Authorization, `Bearer ${adminJwt}`);
   assert.strictEqual(lastFetchCall.init.headers["Content-Type"], "application/json");
-  assert.strictEqual(lastFetchCall.init.body, JSON.stringify({ ma_mon: "IT001", ten_mon: "Đồ thị" }));
+  assert.strictEqual(lastFetchCall.init.body, JSON.stringify({ ma_mon: "COMP1701", ten_mon: "Đồ thị" }));
 
   // 2. FormData upload strips Content-Type so browser sets multipart boundary automatically
   const fd = new MockFormData();

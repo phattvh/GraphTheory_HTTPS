@@ -187,12 +187,12 @@ vm.runInNewContext(code, sandbox);
   // 1. Seed courses + registrations
   vm.runInContext(`
     courseRecords = [
-      { id: 1, ma_mon: "IT001", ten_mon: "Lý thuyết Đồ thị", thoi_luong_phut: 90, so_tin_chi: 3 },
-      { id: 2, ma_mon: "IT002", ten_mon: "Cấu trúc Dữ liệu", thoi_luong_phut: 90, so_tin_chi: 4 },
+      { id: 1, ma_mon: "COMP1701", ten_mon: "Lý thuyết Đồ thị", thoi_luong_phut: 90, so_tin_chi: 3 },
+      { id: 2, ma_mon: "COMP1016", ten_mon: "Cấu trúc Dữ liệu", thoi_luong_phut: 90, so_tin_chi: 4 },
       { id: 3, ma_mon: "MA001", ten_mon: "Giải tích 1", thoi_luong_phut: 90, so_tin_chi: 4 }
     ];
     registrationRecords = [
-      { id: 100, ky_thi_id: 10, mon_hoc_id: 1, sinh_vien_id: 20, ma_mon: "IT001", mssv: "22110001" },
+      { id: 100, ky_thi_id: 10, mon_hoc_id: 1, sinh_vien_id: 20, ma_mon: "COMP1701", mssv: "22110001" },
       { id: 101, ky_thi_id: 10, mon_hoc_id: 3, sinh_vien_id: 20, ma_mon: "MA001", mssv: "22110001" }
     ];
     renderCourseTable();
@@ -209,8 +209,8 @@ vm.runInNewContext(code, sandbox);
   assert.strictEqual(elements["bulk-count-mon_hoc"].textContent, "Đã chọn 1 môn học");
   assert.strictEqual(elements["btn-bulk-delete-mon_hoc"].textContent, "Xóa đã chọn (1)");
 
-  // 3. Filter to "IT" -> Select All only selects IT001 & IT002 (NOT MA001)
-  elements["course-search-input"].value = "IT";
+  // 3. Filter to "COMP" -> Select All only selects COMP1701 & COMP1016 (NOT MA001)
+  elements["course-search-input"].value = "COMP";
   sandbox.renderCourseTable();
   sandbox.toggleSelectAllEntity("mon_hoc", true);
   assert.strictEqual(elements["select-all-mon_hoc"].checked, true);
@@ -218,7 +218,7 @@ vm.runInNewContext(code, sandbox);
 
   // 4. Bulk delete selected courses -> cascade warning shown & API called with [1, 2]
   sandbox.bulkDeleteEntity("mon_hoc");
-  assert.ok(elements["delete-alert-message"].textContent.includes("IT001, IT002"));
+  assert.ok(elements["delete-alert-message"].textContent.includes("COMP1701, COMP1016"));
   assert.ok(elements["delete-alert-message"].textContent.includes("đăng ký thi"));
 
   nextApiResponse = { deleted_count: 2, deleted_ids: [1, 2], failed: [] };

@@ -255,10 +255,10 @@ assert.strictEqual(badDateExam.ok, false);
 
 const protoCsv = sandbox.validateImportCsvText(
   "mon_hoc",
-  "__proto__,ma_mon,ten_mon\npolluted,it001,Lý thuyết Đồ thị Updated"
+  "__proto__,ma_mon,ten_mon\npolluted,comp1701,Lý thuyết Đồ thị Updated"
 );
 assert.strictEqual(protoCsv.ok, true);
-assert.strictEqual(protoCsv.records[0].ma_mon, "IT001");
+assert.strictEqual(protoCsv.records[0].ma_mon, "COMP1701");
 assert.strictEqual(({}).polluted, undefined);
 
 sandbox.closeAllCrudModals();
