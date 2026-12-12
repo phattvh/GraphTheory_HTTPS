@@ -60,6 +60,8 @@ def test_snowfall_visibility_and_fps_throttling():
     assert "visibilitychange" in js, "snowfall.js phải tạm dừng rAF khi chuyển tab qua visibilitychange"
     assert "FRAME_INTERVAL_MS" in js, "snowfall.js phải giới hạn khung hình (FPS cap) để giảm tải CPU/GPU"
     assert "cancelAnimationFrame" in js, "snowfall.js phải hủy rAF khi ẩn tab"
+    assert "ctx.shadowBlur" not in js, "snowfall.js không được dùng ctx.shadowBlur gây lag GPU/CPU mỗi frame"
+    assert "ctx.drawImage(" in js, "snowfall.js phải pre-render sprite offscreen và dùng ctx.drawImage()"
 
 
 def test_caddyfile_static_caching_rules():
