@@ -327,8 +327,6 @@ def benchmark_exam_algorithms(
 
     graph_metrics: Optional[Dict[str, Any]] = None
 
-    from backend.services.scheduler_service import execute_scheduling_pipeline
-
     def _run_pipeline_timed(algo_name: str, chromatic_colors: int, coloring_ms: float) -> Dict[str, Any]:
         nonlocal graph_metrics
         t_start = time.perf_counter()

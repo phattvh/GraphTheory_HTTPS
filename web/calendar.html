@@ -133,11 +133,23 @@
       border-top-style: solid;
     }
     #admin-fullcalendar.is-shift-axis .fc-timegrid-event-harness {
-      left: 4px !important;
-      right: 4px !important;
+      left: 6px !important;
+      right: 6px !important;
+      padding: 4px 0 !important;
+      box-sizing: border-box;
     }
-    #admin-fullcalendar .fc-timegrid-event {
-      margin: 4px 4px !important;
+    #admin-fullcalendar.is-shift-axis .fc-timegrid-event {
+      height: 100%;
+      margin: 0 !important;
+      padding: 8px 12px;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    #admin-fullcalendar .fc-timegrid-event .fc-event-main {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      padding: 0;
     }
     #calendar-search-input::-webkit-calendar-picker-indicator {
       display: none !important;
@@ -170,6 +182,9 @@
       position: relative;
       display: inline-flex;
       align-items: center;
+    }
+    .https-outlined-select-group.hidden {
+      display: none;
     }
     .https-outlined-select-label {
       position: absolute;

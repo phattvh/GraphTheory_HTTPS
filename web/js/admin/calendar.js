@@ -412,15 +412,27 @@ function adjustCalendarColumnWidths(eventsList = activeFilteredEvents) {
  * Hủy lịch đồng bộ cũ trước khi đặt lịch mới để tránh race condition khi gõ tìm kiếm nhanh.
  */
 function scheduleCalendarLayoutSync(eventsList = activeFilteredEvents) {
-  adjustCalendarColumnWidths(eventsList);
+  const runSync = () => {
+    if (adminCalendarInstance && typeof adminCalendarInstance.updateSize === "function") {
+      adminCalendarInstance.updateSize();
+    }
+    adjustCalendarColumnWidths(activeFilteredEvents);
+  };
+
+  runSync();
   if (typeof setTimeout === "function") {
     if (layoutSyncTimerId !== null && typeof clearTimeout === "function") {
       clearTimeout(layoutSyncTimerId);
     }
     layoutSyncTimerId = setTimeout(() => {
       layoutSyncTimerId = null;
-      adjustCalendarColumnWidths(activeFilteredEvents);
-    }, 0);
+      runSync();
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => {
+          runSync();
+        });
+      }
+    }, 60);
   }
 }
 
@@ -571,7 +583,7 @@ function getMaxCoursesPerShiftSlot(rawEvents = loadedCalendarEvents) {
 function syncUniformShiftRowHeight(rawEvents = activeFilteredEvents) {
   const calendarEl = document.getElementById("admin-fullcalendar");
   const uniformCapacity = getMaxCoursesPerShiftSlot(rawEvents);
-  const rowHeightRem = (uniformCapacity * 5.25).toFixed(2);
+  const rowHeightRem = (uniformCapacity * 6.25).toFixed(2);
   if (calendarEl && calendarEl.style && typeof calendarEl.style.setProperty === "function") {
     calendarEl.style.setProperty("--https-shift-row-height", `${rowHeightRem}rem`);
   }
@@ -919,9 +931,19 @@ function filterCalendarEvents() {
   activeFilteredEvents = filtered;
 
   if (adminCalendarInstance && typeof adminCalendarInstance.removeAllEvents === "function") {
-    adminCalendarInstance.removeAllEvents();
     const fcEvents = buildFullCalendarEvents(filtered, "shift");
-    fcEvents.forEach((ev) => adminCalendarInstance.addEvent(ev));
+    const applyEvents = () => {
+      adminCalendarInstance.removeAllEvents();
+      fcEvents.forEach((ev) => adminCalendarInstance.addEvent(ev));
+    };
+    if (typeof adminCalendarInstance.batchRendering === "function") {
+      adminCalendarInstance.batchRendering(applyEvents);
+    } else {
+      applyEvents();
+    }
+    if (typeof adminCalendarInstance.render === "function") {
+      adminCalendarInstance.render();
+    }
   }
 
   updateCalendarEmptyNotice(filtered);
@@ -1441,6 +1463,7 @@ async function loadCalendarScheduleFromApi(preferredExamId = null, options = {})
 
     const items = await fetchAllExamScheduleItems(chosen.id);
     const mappedEvents = mapScheduleApiItemsToEvents(items);
+    syncUniformShiftRowHeight(mappedEvents);
     const focusDate = syncPeriodSelectorsFromExamAndEvents(chosen, mappedEvents) || chosen.ngay_bat_dau;
 
     if (
