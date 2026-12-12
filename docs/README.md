@@ -6,26 +6,26 @@ Thư mục `docs/` chứa toàn bộ tài liệu cài đặt, hướng dẫn s�
 
 ## Bắt đầu và vận hành
 
-- [10. Hướng dẫn cài đặt và triển khai](10.%20Setup%20and%20deployment%20guide.md)
-- [11. Hướng dẫn sử dụng cho quản trị viên và sinh viên](11.%20User%20guide.md)
+- [Hướng dẫn cài đặt và triển khai](10.%20Setup%20and%20deployment%20guide.md)
+- [Hướng dẫn sử dụng cho quản trị viên và sinh viên](11.%20User%20guide.md)
 
 ## Phân tích và yêu cầu
 
-- [01. Tính năng sản phẩm](01.%20Product%20features.md)
-- [02. Sơ đồ Use Case](02.%20Use%20case%20diagram.md)
-- [05. Lưu đồ quy trình](05.%20Flow%20diagrams.md)
+- [Tính năng sản phẩm](01.%20Product%20features.md)
+- [Sơ đồ Use Case](02.%20Use%20case%20diagram.md)
+- [Lưu đồ quy trình](05.%20Flow%20diagrams.md)
 
 ## Kiến trúc, CSDL và bảo mật
 
-- [03. Kiến trúc và thuật toán đồ thị (DSatur, Welsh–Powell, FFD)](03.%20Architecture%20and%20algorithms.md)
-- [04. Thiết kế cơ sở dữ liệu PostgreSQL (3NF — 9 bảng)](04.%20Database%20design.md)
-- [06. Bảo mật và phân quyền RBAC / chống IDOR](06.%20Security%20and%20authorization.md)
-- [07. Ngăn xếp công nghệ](07.%20Technology%20stack.md)
+- [Kiến trúc và thuật toán đồ thị (DSatur, Welsh–Powell, FFD)](03.%20Architecture%20and%20algorithms.md)
+- [Thiết kế cơ sở dữ liệu PostgreSQL (3NF — 9 bảng)](04.%20Database%20design.md)
+- [Bảo mật và phân quyền RBAC / chống IDOR](06.%20Security%20and%20authorization.md)
+- [Công nghệ sử dụng](07.%20Technology%20stack.md)
 
 ## Kế hoạch và tổ chức mã nguồn
 
-- [08. Kế hoạch triển khai 14 ngày (5 thành viên)](08.%20Implementation%20plan.md)
-- [09. Cấu trúc thư mục dự án](09.%20Project%20structure.md)
+- [Kế hoạch triển khai 14 ngày (5 thành viên)](08.%20Implementation%20plan.md)
+- [Cấu trúc thư mục dự án](09.%20Project%20structure.md)
 - [Lộ trình phát triển](roadmap.md)
 
 ## Tài liệu quản trị kho mã nguồn
