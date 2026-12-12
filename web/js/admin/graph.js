@@ -710,7 +710,7 @@ function runAutoSchedule() {
   updateClearFocusButtonVisibility();
 
   const firstNode = getGraphNodesList()[0];
-  const selectedId = activeFocusedNodeId || (firstNode ? firstNode.data.id : "IT002");
+  const selectedId = activeFocusedNodeId || (firstNode ? firstNode.data.id : "COMP1701");
   renderNodeInspector(selectedId);
 
   const algoLabel = activeAlgorithm === "WELSH_POWELL" ? "Welsh-Powell" : "DSatur";
