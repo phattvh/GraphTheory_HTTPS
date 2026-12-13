@@ -122,9 +122,18 @@ const adminElements = {
   "graph-inspector-details": makeEl("ul"),
   "graph-zoom-label": makeEl("span"),
   "graph-status-banner": makeEl("span"),
+  "graph-feedback-banner": makeEl("div", ["hidden"]),
+  "graph-feedback-text": makeEl("span"),
 };
 
 const apiCalls = [];
+let mockGraphPayload = {
+  nodes: [{ id: "COMP1701", ten_mon: "Lý thuyết Đồ thị", so_sv: 45, shift: 1 }],
+  edges: [],
+};
+let mockExamsPayload = [
+  { id: 42, ma_ky_thi: "KTHK1_2026", ten_ky_thi: "Thi HK1", nam_hoc: "2026 - 2027", trang_thai: "da_xep_lich" },
+];
 const adminCtx = {
   console,
   setTimeout,
@@ -154,10 +163,10 @@ const adminCtx = {
   apiFetch: async (endpoint, opts = {}) => {
     apiCalls.push({ endpoint, method: opts.method || "GET", body: opts.body || null });
     if (endpoint === "/ky-thi") {
-      return [{ id: 42, ma_ky_thi: "KTHK1_2026", ten_ky_thi: "Thi HK1", nam_hoc: "2026 - 2027", trang_thai: "da_xep_lich" }];
+      return mockExamsPayload;
     }
-    if (endpoint === "/exams/42/graph") {
-      return { nodes: [], edges: [] };
+    if (endpoint === "/exams/42/graph" || endpoint === "/exams/43/graph") {
+      return mockGraphPayload;
     }
     if (endpoint === "/ky-thi/42" && opts.method === "PUT") {
       return { id: 42, ma_ky_thi: "KTHK1_2026", trang_thai: opts.body.trang_thai };
@@ -192,6 +201,30 @@ vm.createContext(studentCtx);
 vm.runInContext(fs.readFileSync("web/js/student/portal.js", "utf8"), studentCtx);
 
 (async () => {
+  // 1a. Kỳ thi chưa xếp lịch (khoi_tao / không có ca thi) -> phải chặn công bố và hiện banner lỗi
+  mockExamsPayload = [
+    { id: 43, ma_ky_thi: "KT_CHUA_XEP", ten_ky_thi: "Thi chưa xếp", nam_hoc: "2026 - 2027", trang_thai: "khoi_tao" },
+  ];
+  mockGraphPayload = { nodes: [], edges: [] };
+  await adminCtx.loadGraphPageData();
+  const blockedResult = await adminCtx.publishCurrentExamSchedule();
+  assert.strictEqual(blockedResult, null, "Kỳ thi chưa xếp lịch phải bị chặn công bố");
+  assert.strictEqual(
+    apiCalls.some((c) => c.endpoint === "/ky-thi/43" && c.method === "PUT"),
+    false,
+    "Không được gọi PUT /ky-thi/43 khi kỳ thi chưa được xếp lịch"
+  );
+  assert.strictEqual(adminElements["graph-feedback-banner"].classList.contains("is-error"), true);
+  assert(adminElements["graph-feedback-text"].textContent.includes("chưa được xếp lịch"));
+
+  // 1b. Kỳ thi đã xếp lịch (có ca thi) -> công bố thành công
+  mockExamsPayload = [
+    { id: 42, ma_ky_thi: "KTHK1_2026", ten_ky_thi: "Thi HK1", nam_hoc: "2026 - 2027", trang_thai: "da_xep_lich" },
+  ];
+  mockGraphPayload = {
+    nodes: [{ id: "COMP1701", ten_mon: "Lý thuyết Đồ thị", so_sv: 45, shift: 1 }],
+    edges: [],
+  };
   await adminCtx.loadGraphPageData();
   assert.strictEqual(adminElements["btn-publish-schedule"].disabled, false, "Kỳ thi chưa công bố phải bật nút Công bố lịch thi");
 
@@ -202,6 +235,7 @@ vm.runInContext(fs.readFileSync("web/js/student/portal.js", "utf8"), studentCtx)
   assert.strictEqual(adminElements["btn-publish-schedule"].disabled, true, "Sau khi công bố phải khóa nút tránh bấm trùng");
   assert.strictEqual(adminElements["btn-publish-schedule-label"].textContent, "Đã công bố");
   assert(adminElements["graph-status-banner"].textContent.includes("Đã công bố lịch thi"));
+  assert.strictEqual(adminElements["graph-feedback-banner"].classList.contains("is-success"), true);
 
   // Student: kỳ thi chưa công bố (khoi_tao / da_xep_lich) -> không được hiển thị lịch
   const hiddenRes = studentCtx.renderStudentScheduleState({
