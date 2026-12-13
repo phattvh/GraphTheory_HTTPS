@@ -247,7 +247,7 @@ CYTOSCAPE_SHIFT_COLOR_PALETTE: Tuple[Tuple[str, str], ...] = (
     ("#F97316", "#9A3412"),  # Ca 9 - Orange
     ("#6366F1", "#3730A3"),  # Ca 10 - Indigo
 )
-UNCOLORED_NODE_COLORS: Tuple[str, str] = ("#CBD5E1", "#64748B")
+UNCOLORED_NODE_COLORS: Tuple[str, str] = ("#FFFFFF", "#0F172A")
 
 SQL_FETCH_EXAM_GRAPH_META = text(
     """

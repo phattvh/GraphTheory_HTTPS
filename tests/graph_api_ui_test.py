@@ -243,7 +243,7 @@ vm.runInContext(code, context);
   assert.strictEqual(cs101.data.color, "#2563EB", "CS101 phải nhận màu từ API");
   assert.strictEqual(cs101.data.degree, 1, "Phải tự tính bậc đỉnh deg(CS101) = 1");
   assert.strictEqual(cs102.data.color, "#10B981", "CS102 phải nhận màu Ca 2 từ bảng màu");
-  assert.strictEqual(cs103.data.color, "#CBD5E1", "CS103 chưa xếp ca phải dùng màu chưa tô");
+  assert.strictEqual(cs103.data.color, "#FFFFFF", "CS103 chưa xếp ca phải dùng màu nền trắng chưa tô");
   assert(layoutRunCount >= 1, "Phải chạy layout Cytoscape sau khi nạp elements mới");
 
   assert.strictEqual(
