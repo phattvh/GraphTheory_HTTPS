@@ -102,13 +102,13 @@ const COMPONENTS = [
 ];
 
 const NEWS = [
-  { date: '13/12/2026', title: 'GraphTheory_HTTPS 1.4.0 được phát hành', to: '/news/v1-4-0' },
-  { date: '13/12/2026', title: 'GraphTheory_HTTPS 1.3.1 được phát hành', to: '/news/v1-3-1' },
-  { date: '13/12/2026', title: 'GraphTheory_HTTPS 1.3.0 được phát hành', to: '/news/v1-3-0' },
-  { date: '12/12/2026', title: 'GraphTheory_HTTPS 1.2.1 được phát hành', to: '/news/v1-2-1' },
-  { date: '09/12/2026', title: 'GraphTheory_HTTPS 1.2.0 được phát hành', to: '/news/v1-2-0' },
-  { date: '09/12/2026', title: 'GraphTheory_HTTPS 1.1.0 được phát hành', to: '/news/v1-1-0' },
-  { date: '06/12/2026', title: 'GraphTheory_HTTPS 1.0.0 được phát hành', to: '/news/v1-0-0' },
+  { date: '13/12/2026', title: 'HTTPS 1.4.0 được phát hành', to: '/news/v1-4-0' },
+  { date: '13/12/2026', title: 'HTTPS 1.3.1 được phát hành', to: '/news/v1-3-1' },
+  { date: '13/12/2026', title: 'HTTPS 1.3.0 được phát hành', to: '/news/v1-3-0' },
+  { date: '12/12/2026', title: 'HTTPS 1.2.1 được phát hành', to: '/news/v1-2-1' },
+  { date: '09/12/2026', title: 'HTTPS 1.2.0 được phát hành', to: '/news/v1-2-0' },
+  { date: '09/12/2026', title: 'HTTPS 1.1.0 được phát hành', to: '/news/v1-1-0' },
+  { date: '06/12/2026', title: 'HTTPS 1.0.0 được phát hành', to: '/news/v1-0-0' },
 ];
 
 export default function Home() {
@@ -129,7 +129,7 @@ export default function Home() {
                 Xếp lịch thi đại học tự động bằng lý thuyết đồ thị
               </h1>
               <p className={styles.lead}>
-                GraphTheory_HTTPS là phần mềm mã nguồn mở hỗ trợ xếp lịch thi tập trung cho phòng khảo thí: nạp danh sách đăng ký, dựng đồ thị xung đột, tô màu bằng DSatur hoặc Welsh–Powell, chia phòng theo FFD và công bố lịch cho sinh viên tra cứu qua HTTPS.
+                HTTPS là hệ thống mã nguồn mở hỗ trợ xếp lịch thi tập trung cho phòng khảo thí: nạp danh sách đăng ký, dựng đồ thị xung đột, tô màu bằng DSatur hoặc Welsh–Powell, chia phòng theo FFD và công bố lịch cho sinh viên tra cứu qua HTTPS.
               </p>
               <div className={styles.actions}>
                 <Link
@@ -189,7 +189,7 @@ export default function Home() {
                 width="960"
                 height="390"
                 decoding="async"
-                alt="Sơ đồ kiến trúc hệ thống GraphTheory_HTTPS"
+                alt="Sơ đồ kiến trúc hệ thống HTTPS"
               />
             </div>
             <p className={styles.caption}>

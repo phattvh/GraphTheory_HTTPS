@@ -8,7 +8,7 @@ async function createConfig() {
   const rehypeKatex = (await import('rehype-katex')).default;
 
   return {
-    title: 'GraphTheory_HTTPS',
+    title: 'HTTPS',
     tagline: 'Hệ thống xếp lịch thi đại học tự động bằng lý thuyết đồ thị',
     favicon: 'img/logo.svg',
     url: 'https://https.runs-on.dev',
@@ -85,7 +85,7 @@ async function createConfig() {
             routeBasePath: 'news',
             showReadingTime: false,
             blogTitle: 'Tin tức phát hành',
-            blogDescription: 'Cập nhật phiên bản mới của GraphTheory_HTTPS',
+            blogDescription: 'Cập nhật phiên bản mới của hệ thống xếp lịch thi HTTPS',
             postsPerPage: 10,
             onInlineAuthors: 'ignore',
             onUntruncatedBlogPosts: 'ignore',
@@ -108,9 +108,9 @@ async function createConfig() {
         respectPrefersColorScheme: false,
       },
       navbar: {
-        title: 'GraphTheory_HTTPS',
+        title: 'HTTPS',
         logo: {
-          alt: 'GraphTheory_HTTPS',
+          alt: 'HTTPS',
           src: 'img/logo.svg',
         },
         items: [
@@ -192,7 +192,7 @@ async function createConfig() {
             ],
           },
         ],
-        copyright: 'Bản quyền © 2026 GraphTheory_HTTPS contributors. Phát hành theo giấy phép Apache-2.0.',
+        copyright: 'Bản quyền © 2026 Nhóm HTTPS. Phát hành theo giấy phép Apache-2.0.',
       },
       prism: {
         theme: lightCodeTheme,

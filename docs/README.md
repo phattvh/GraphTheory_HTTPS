@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# Tài liệu dự án GraphTheory_HTTPS
+# Tài liệu dự án HTTPS
 
 Thư mục `docs/` chứa toàn bộ tài liệu cài đặt, hướng dẫn sử dụng, phân tích yêu cầu, thiết kế kiến trúc, cơ sở dữ liệu, bảo mật và kế hoạch triển khai của hệ thống xếp lịch thi tập trung bằng thuật toán tô màu đồ thị.
 
