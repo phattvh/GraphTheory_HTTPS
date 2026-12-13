@@ -125,6 +125,24 @@ const CYTOSCAPE_STYLE = [
       opacity: 1,
     },
   },
+  {
+    selector: "node.demo-active",
+    style: {
+      "border-width": 4.5,
+      "underlay-color": "#2563EB",
+      "underlay-padding": 8,
+      "underlay-opacity": 0.28,
+      "z-index": 20,
+    },
+  },
+  {
+    selector: "edge.demo-blocking",
+    style: {
+      "line-color": "#2563EB",
+      width: 3.5,
+      "z-index": 15,
+    },
+  },
 ];
 
 let cyInstance = null;
@@ -191,8 +209,12 @@ function computeGraphColoring(algorithm = "DSATUR") {
     });
     ordered.forEach((nodeId, idx) => {
       const neighborColors = new Set();
+      const blockingNeighbors = [];
       adj[nodeId].forEach((nb) => {
-        if (shiftByNode[nb]) neighborColors.add(shiftByNode[nb]);
+        if (shiftByNode[nb]) {
+          neighborColors.add(shiftByNode[nb]);
+          blockingNeighbors.push(nb);
+        }
       });
       let color = 1;
       while (neighborColors.has(color)) color += 1;
@@ -204,6 +226,8 @@ function computeGraphColoring(algorithm = "DSATUR") {
         shift: color,
         degree: adj[nodeId].size,
         saturation: neighborColors.size,
+        forbiddenShifts: Array.from(neighborColors).sort((a, b) => a - b),
+        blockingNeighbors,
       });
     });
   } else {
@@ -233,8 +257,12 @@ function computeGraphColoring(algorithm = "DSATUR") {
       });
 
       const used = new Set();
+      const blockingNeighbors = [];
       adj[chosen].forEach((nb) => {
-        if (shiftByNode[nb]) used.add(shiftByNode[nb]);
+        if (shiftByNode[nb]) {
+          used.add(shiftByNode[nb]);
+          blockingNeighbors.push(nb);
+        }
       });
       let color = 1;
       while (used.has(color)) color += 1;
@@ -247,6 +275,8 @@ function computeGraphColoring(algorithm = "DSATUR") {
         shift: color,
         degree: bestDeg,
         saturation: bestSat,
+        forbiddenShifts: Array.from(used).sort((a, b) => a - b),
+        blockingNeighbors,
       });
       stepIndex += 1;
     }
@@ -721,6 +751,314 @@ function updateAlgorithmButtons() {
     btnWp.className = !isDsatur ? activeClass : inactiveClass;
     btnWp.setAttribute("aria-pressed", !isDsatur ? "true" : "false");
   }
+}
+
+const DEMO_SPEED_MS = {
+  0.5: 1400,
+  1: 800,
+  2: 400,
+};
+
+const demoPlayerState = {
+  algorithm: "DSATUR",
+  result: null,
+  steps: [],
+  stepIndex: 0,
+  playing: false,
+  active: false,
+  speed: 1,
+  timerId: null,
+};
+
+function clearDemoGraphHighlights() {
+  if (!cyInstance || typeof cyInstance.elements !== "function") return;
+  const all = cyInstance.elements();
+  if (all && typeof all.removeClass === "function") {
+    all.removeClass("demo-active demo-blocking");
+  }
+}
+
+function pauseDemoPlayback() {
+  if (demoPlayerState.timerId !== null && typeof clearInterval === "function") {
+    clearInterval(demoPlayerState.timerId);
+    demoPlayerState.timerId = null;
+  }
+  demoPlayerState.playing = false;
+  updateDemoPlayerControls();
+}
+
+function formatDemoStepNarration(stepObj, totalSteps, algo, result) {
+  const algoLabel = algo === "WELSH_POWELL" ? "Welsh-Powell" : "DSatur";
+  if (!stepObj) {
+    if (totalSteps === 0) {
+      return "Chưa có dữ liệu đồ thị để chạy mô phỏng.";
+    }
+    return `${algoLabel} sẵn sàng (${totalSteps} đỉnh). Nhấn Phát (▶) hoặc Bước tiếp (›) để xem từng bước tô màu.`;
+  }
+  const forbidden =
+    Array.isArray(stepObj.forbiddenShifts) && stepObj.forbiddenShifts.length > 0
+      ? `đỉnh kề đã dùng {${stepObj.forbiddenShifts.map((c) => `Ca ${c}`).join(", ")}}`
+      : "chưa có đỉnh kề tô màu";
+  const reason =
+    algo === "WELSH_POWELL"
+      ? `bậc giảm dần (deg=${stepObj.degree})`
+      : `độ bão hòa sat=${stepObj.saturation}, bậc deg=${stepObj.degree}`;
+  const finishNote =
+    stepObj.step === totalSteps && result
+      ? ` · Hoàn tất: χ(G) = ${result.chromaticNumber} ca, 0 xung đột.`
+      : "";
+  return `Bước ${stepObj.step}/${totalSteps} — ${algoLabel} chọn ${stepObj.nodeId} (${reason}) → ${forbidden} → tô Ca ${stepObj.shift}.${finishNote}`;
+}
+
+function updateDemoPlayerControls() {
+  const total = demoPlayerState.steps.length;
+  const cur = demoPlayerState.stepIndex;
+
+  const dsaturBtn = document.getElementById("demo-algo-dsatur");
+  const wpBtn = document.getElementById("demo-algo-wp");
+  if (dsaturBtn) {
+    const isDsatur = demoPlayerState.algorithm === "DSATUR";
+    if (dsaturBtn.classList) {
+      if (isDsatur) dsaturBtn.classList.add("is-active");
+      else dsaturBtn.classList.remove("is-active");
+    }
+    if (typeof dsaturBtn.setAttribute === "function") {
+      dsaturBtn.setAttribute("aria-pressed", isDsatur ? "true" : "false");
+    }
+  }
+  if (wpBtn) {
+    const isWp = demoPlayerState.algorithm === "WELSH_POWELL";
+    if (wpBtn.classList) {
+      if (isWp) wpBtn.classList.add("is-active");
+      else wpBtn.classList.remove("is-active");
+    }
+    if (typeof wpBtn.setAttribute === "function") {
+      wpBtn.setAttribute("aria-pressed", isWp ? "true" : "false");
+    }
+  }
+
+  const playIcon = document.getElementById("demo-play-icon");
+  const playLabel = document.getElementById("demo-play-label");
+  if (playIcon) playIcon.textContent = demoPlayerState.playing ? "⏸" : "▶";
+  if (playLabel) playLabel.textContent = demoPlayerState.playing ? "Tạm dừng" : "Phát";
+
+  const playBtn = document.getElementById("btn-demo-play");
+  const prevBtn = document.getElementById("btn-demo-prev");
+  const nextBtn = document.getElementById("btn-demo-next");
+  const resetBtn = document.getElementById("btn-demo-reset");
+  if (playBtn) playBtn.disabled = total === 0;
+  if (prevBtn) prevBtn.disabled = total === 0 || cur <= 0;
+  if (nextBtn) nextBtn.disabled = total === 0 || cur >= total;
+  if (resetBtn) resetBtn.disabled = total === 0 || (cur === 0 && !demoPlayerState.active);
+
+  const slider = document.getElementById("demo-step-slider");
+  if (slider) {
+    slider.max = String(total);
+    slider.value = String(cur);
+    slider.disabled = total === 0;
+  }
+
+  const counter = document.getElementById("demo-step-counter");
+  if (counter) {
+    counter.textContent = `Bước ${cur} / ${total}`;
+  }
+
+  const restoreBtn = document.getElementById("btn-demo-restore");
+  if (restoreBtn && restoreBtn.classList) {
+    const showRestore = demoPlayerState.active && hasScheduledShifts();
+    if (showRestore) restoreBtn.classList.remove("hidden");
+    else restoreBtn.classList.add("hidden");
+  }
+}
+
+function syncDemoPlayerWithGraph() {
+  pauseDemoPlayback();
+  clearDemoGraphHighlights();
+  const nodes = getGraphNodesList();
+  demoPlayerState.active = false;
+  demoPlayerState.stepIndex = 0;
+  if (nodes.length > 0) {
+    demoPlayerState.result = computeGraphColoring(demoPlayerState.algorithm);
+    demoPlayerState.steps = demoPlayerState.result.steps || [];
+  } else {
+    demoPlayerState.result = null;
+    demoPlayerState.steps = [];
+  }
+  const narrationEl = document.getElementById("demo-step-narration");
+  if (narrationEl) {
+    narrationEl.textContent = formatDemoStepNarration(
+      null,
+      demoPlayerState.steps.length,
+      demoPlayerState.algorithm,
+      demoPlayerState.result
+    );
+  }
+  updateDemoPlayerControls();
+}
+
+function renderDemoStep(targetStep) {
+  const nodes = getGraphNodesList();
+  if (nodes.length === 0) return;
+
+  if (!demoPlayerState.result || demoPlayerState.steps.length !== nodes.length) {
+    demoPlayerState.result = computeGraphColoring(demoPlayerState.algorithm);
+    demoPlayerState.steps = demoPlayerState.result.steps || [];
+  }
+
+  const total = demoPlayerState.steps.length;
+  const clamped = Math.max(0, Math.min(total, Math.round(Number(targetStep) || 0)));
+  demoPlayerState.stepIndex = clamped;
+  demoPlayerState.active = true;
+
+  activeShiftFilter = null;
+  activeFocusedNodeId = null;
+  activeFocusedEdgeId = null;
+  if (cyInstance && typeof cyInstance.elements === "function") {
+    const all = cyInstance.elements();
+    if (all && typeof all.removeClass === "function") {
+      all.removeClass("dimmed highlighted demo-active demo-blocking");
+    }
+    if (all && typeof all.unselect === "function") all.unselect();
+  }
+  updateClearFocusButtonVisibility();
+
+  const partialMap = {};
+  for (let i = 0; i < clamped; i += 1) {
+    const s = demoPlayerState.steps[i];
+    partialMap[s.nodeId] = s.shift;
+  }
+  applyColoringToCytoscape(partialMap);
+
+  const curStep = clamped > 0 ? demoPlayerState.steps[clamped - 1] : null;
+  if (curStep && cyInstance && typeof cyInstance.getElementById === "function") {
+    const activeNode = cyInstance.getElementById(curStep.nodeId);
+    if (activeNode && typeof activeNode.addClass === "function") {
+      activeNode.addClass("demo-active");
+    }
+    const blockingSet = new Set(curStep.blockingNeighbors || []);
+    if (blockingSet.size > 0 && typeof cyInstance.edges === "function") {
+      cyInstance.edges().forEach((edge) => {
+        if (!edge || typeof edge.data !== "function" || typeof edge.addClass !== "function") return;
+        const src = edge.data("source");
+        const tgt = edge.data("target");
+        if (
+          (src === curStep.nodeId && blockingSet.has(tgt)) ||
+          (tgt === curStep.nodeId && blockingSet.has(src))
+        ) {
+          edge.addClass("demo-blocking");
+        }
+      });
+    }
+    renderNodeInspector(curStep.nodeId);
+  }
+
+  const narrationEl = document.getElementById("demo-step-narration");
+  if (narrationEl) {
+    narrationEl.textContent = formatDemoStepNarration(
+      curStep,
+      total,
+      demoPlayerState.algorithm,
+      demoPlayerState.result
+    );
+  }
+  updateDemoPlayerControls();
+}
+
+function setDemoAlgorithm(algo) {
+  pauseDemoPlayback();
+  demoPlayerState.algorithm = algo === "WELSH_POWELL" ? "WELSH_POWELL" : "DSATUR";
+  const nodes = getGraphNodesList();
+  demoPlayerState.result = nodes.length > 0 ? computeGraphColoring(demoPlayerState.algorithm) : null;
+  demoPlayerState.steps = demoPlayerState.result ? demoPlayerState.result.steps : [];
+  renderDemoStep(0);
+}
+
+function stepDemoNext() {
+  pauseDemoPlayback();
+  if (demoPlayerState.steps.length === 0) return;
+  renderDemoStep(demoPlayerState.stepIndex + 1);
+}
+
+function stepDemoPrev() {
+  pauseDemoPlayback();
+  if (demoPlayerState.steps.length === 0) return;
+  renderDemoStep(demoPlayerState.stepIndex - 1);
+}
+
+function seekDemoStep(stepValue) {
+  pauseDemoPlayback();
+  renderDemoStep(stepValue);
+}
+
+function resetDemoPlayer() {
+  pauseDemoPlayback();
+  renderDemoStep(0);
+}
+
+function setDemoSpeed(speedValue) {
+  const parsed = Number(speedValue);
+  demoPlayerState.speed = DEMO_SPEED_MS[parsed] ? parsed : 1;
+  if (demoPlayerState.playing) {
+    pauseDemoPlayback();
+    toggleDemoPlayback();
+  }
+}
+
+function toggleDemoPlayback() {
+  if (demoPlayerState.playing) {
+    pauseDemoPlayback();
+    return;
+  }
+  const nodes = getGraphNodesList();
+  if (nodes.length === 0) return;
+  if (!demoPlayerState.result || demoPlayerState.steps.length !== nodes.length) {
+    demoPlayerState.result = computeGraphColoring(demoPlayerState.algorithm);
+    demoPlayerState.steps = demoPlayerState.result.steps || [];
+  }
+  if (demoPlayerState.steps.length === 0) return;
+
+  if (!demoPlayerState.active || demoPlayerState.stepIndex >= demoPlayerState.steps.length) {
+    renderDemoStep(0);
+  }
+
+  demoPlayerState.playing = true;
+  updateDemoPlayerControls();
+
+  const advance = () => {
+    if (demoPlayerState.stepIndex >= demoPlayerState.steps.length) {
+      pauseDemoPlayback();
+      return;
+    }
+    renderDemoStep(demoPlayerState.stepIndex + 1);
+    if (demoPlayerState.stepIndex >= demoPlayerState.steps.length) {
+      pauseDemoPlayback();
+    }
+  };
+
+  advance();
+  if (demoPlayerState.playing && typeof setInterval === "function") {
+    const intervalMs = DEMO_SPEED_MS[demoPlayerState.speed] || 800;
+    demoPlayerState.timerId = setInterval(advance, intervalMs);
+  }
+}
+
+function restoreSavedGraphSchedule() {
+  pauseDemoPlayback();
+  clearDemoGraphHighlights();
+  demoPlayerState.active = false;
+  demoPlayerState.stepIndex = 0;
+  applyColoringToCytoscape(currentShiftByNode);
+  renderGraphLegend();
+  const narrationEl = document.getElementById("demo-step-narration");
+  if (narrationEl) {
+    narrationEl.textContent = formatDemoStepNarration(
+      null,
+      demoPlayerState.steps.length,
+      demoPlayerState.algorithm,
+      demoPlayerState.result
+    );
+  }
+  updateDemoPlayerControls();
 }
 
 function stopColoringSimulation(restoreColors = true) {
@@ -1523,6 +1861,7 @@ function renderGraphFromApiPayload(payload) {
   renderGraphLegend();
   updateClearFocusButtonVisibility();
   updateZoomStatusLabel();
+  syncDemoPlayerWithGraph();
 
   const nodes = getGraphNodesList();
   if (nodes.length > 0) {
@@ -1678,6 +2017,7 @@ function initConflictGraph() {
     renderNodeInspector(firstNode.data.id);
   }
   updateZoomStatusLabel();
+  syncDemoPlayerWithGraph();
 
   if (typeof apiFetch === "function" || typeof fetch === "function") {
     loadGraphPageData();
@@ -2213,9 +2553,29 @@ async function publishCurrentExamSchedule() {
 }
 
 document.addEventListener("keydown", (event) => {
-  if (event && event.key === "Escape") {
+  if (!event) return;
+  if (event.key === "Escape") {
     closeGraphNodeModal();
     closeScheduleModal();
+    return;
+  }
+  const target = event.target;
+  const tag = target && target.tagName ? String(target.tagName).toUpperCase() : "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  const nodeModal = document.getElementById("graph-node-modal");
+  const schedModal = document.getElementById("schedule-run-modal");
+  const modalOpen =
+    (nodeModal && nodeModal.classList && !nodeModal.classList.contains("hidden")) ||
+    (schedModal && schedModal.classList && !schedModal.classList.contains("hidden"));
+  if (modalOpen) return;
+
+  if (event.key === " " || event.code === "Space") {
+    if (typeof event.preventDefault === "function") event.preventDefault();
+    toggleDemoPlayback();
+  } else if (event.key === "ArrowRight") {
+    stepDemoNext();
+  } else if (event.key === "ArrowLeft") {
+    stepDemoPrev();
   }
 });
 
