@@ -30,6 +30,22 @@
       display: none !important;
       -webkit-appearance: none;
     }
+    #graph-zoom-slider {
+      width: 180px;
+      height: 8px;
+      accent-color: #2563eb;
+      cursor: pointer;
+    }
+    #graph-zoom-slider::-webkit-slider-thumb {
+      width: 18px;
+      height: 18px;
+      cursor: grab;
+    }
+    #graph-zoom-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      cursor: grab;
+    }
     :root {
       --graph-drag-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
     }
@@ -224,24 +240,36 @@
             </button>
 
             <!-- Cụm điều khiển Zoom nổi góc dưới phải -->
-            <nav aria-label="Điều khiển thu phóng đồ thị" class="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1 no-print">
+            <nav aria-label="Điều khiển thu phóng đồ thị" class="absolute bottom-3 right-3 z-10 inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/95 border border-slate-200 shadow-xs no-print">
               <button
                 id="btn-graph-zoom-out"
                 type="button"
                 onclick="zoomOutGraph()"
-                title="Thu nhỏ"
+                title="Thu nhỏ (-10%)"
                 aria-label="Thu nhỏ đồ thị"
-                class="w-7 h-7 rounded-md text-xs font-bold bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer"
+                class="w-7 h-7 rounded-md text-sm font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 −
               </button>
+              <input
+                id="graph-zoom-slider"
+                type="range"
+                min="40"
+                max="200"
+                step="1"
+                value="100"
+                oninput="setGraphZoomPercent(this.value)"
+                title="Kéo để thu phóng đồ thị (40% – 200%)"
+                aria-label="Mức thu phóng đồ thị (%)"
+                class="w-36 sm:w-44 h-2.5 accent-blue-600 cursor-pointer"
+              />
               <button
                 id="btn-graph-zoom-in"
                 type="button"
                 onclick="zoomInGraph()"
-                title="Phóng to"
+                title="Phóng to (+10%)"
                 aria-label="Phóng to đồ thị"
-                class="w-7 h-7 rounded-md text-xs font-bold bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer"
+                class="w-7 h-7 rounded-md text-sm font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 +
               </button>
@@ -250,11 +278,11 @@
                 type="button"
                 onclick="resetGraphView()"
                 title="Căn vừa khung hình"
-                class="px-2.5 h-7 rounded-md text-xs font-medium bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer"
+                class="px-2.5 h-7 rounded-md text-xs font-medium bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center transition cursor-pointer shrink-0"
               >
                 Mặc định
               </button>
-              <span id="graph-zoom-label" class="h-7 px-2 rounded-md bg-white/95 border border-slate-200 inline-flex items-center text-[11px] font-mono font-semibold text-slate-600 tabular-nums">100%</span>
+              <span id="graph-zoom-label" class="h-7 min-w-[3rem] px-2 rounded-md bg-slate-50 border border-slate-200 inline-flex items-center justify-center text-xs font-mono font-semibold text-slate-700 tabular-nums shrink-0">100%</span>
             </nav>
 
             <!-- Chú thích ngắn gọn cho trọng số cạnh -->

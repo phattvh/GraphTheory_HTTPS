@@ -24,8 +24,8 @@ const EXTRA_SHIFT_COLORS = [
 ];
 
 const UNCOLORED_NODE_STYLE = {
-  bg: "#CBD5E1",
-  border: "#64748B",
+  bg: "#FFFFFF",
+  border: "#0F172A",
 };
 
 let graphExamOptions = [];
@@ -38,6 +38,16 @@ function deriveGraphAcademicYear(dateStr) {
   return month >= 8 ? `${year} - ${year + 1}` : `${year - 1} - ${year}`;
 }
 
+function formatNodeDisplayLabel(rawLabel) {
+  const text = String(rawLabel || "").trim();
+  if (text.length < 6 || text.includes("\n")) return text;
+  const match = text.match(/^([A-Za-z]{2,})[-_\s]?(\d[\w]*)$/);
+  if (match) {
+    return `${match[1]}\n${match[2]}`;
+  }
+  return text;
+}
+
 const CYTOSCAPE_STYLE = [
   {
     selector: "node",
@@ -45,10 +55,12 @@ const CYTOSCAPE_STYLE = [
       "background-color": "data(color)",
       "border-color": "data(borderColor)",
       "border-width": 3,
-      label: "data(label)",
-      color: "#FFFFFF",
-      "font-size": "10.5px",
+      label: (ele) => formatNodeDisplayLabel(ele.data("label")),
+      color: (ele) => (Number(ele.data("shift")) > 0 ? "#FFFFFF" : "#0F172A"),
+      "font-size": "12px",
       "font-weight": "bold",
+      "text-wrap": "wrap",
+      "line-height": 1.15,
       "text-valign": "center",
       "text-halign": "center",
       width: "mapData(degree, 1, 5, 66, 82)",
@@ -61,12 +73,12 @@ const CYTOSCAPE_STYLE = [
     selector: "edge",
     style: {
       width: "mapData(weight, 5, 45, 1.5, 4.5)",
-      "line-color": "#94A3B8",
+      "line-color": "#0F172A",
       "curve-style": "bezier",
       label: "data(weightLabel)",
       "font-size": "13px",
       "font-weight": 700,
-      color: "#334155",
+      color: "#0F172A",
       "text-rotation": "none",
       "text-margin-x": "data(labelOffsetX)",
       "text-margin-y": "data(labelOffsetY)",
@@ -863,37 +875,56 @@ function handleGraphExamChange() {
   return runAutoSchedule();
 }
 
+const GRAPH_MIN_ZOOM = 0.4;
+const GRAPH_MAX_ZOOM = 2.0;
+const GRAPH_ZOOM_STEP = 0.1;
+
 function updateZoomStatusLabel() {
-  const zoomLabel = document.getElementById("graph-zoom-label");
-  if (!zoomLabel || !cyInstance || typeof cyInstance.zoom !== "function") return;
+  if (!cyInstance || typeof cyInstance.zoom !== "function") return;
   const pct = Math.round(cyInstance.zoom() * 100);
-  zoomLabel.textContent = `${pct}%`;
+  const clampedPct = Math.max(
+    Math.round(GRAPH_MIN_ZOOM * 100),
+    Math.min(Math.round(GRAPH_MAX_ZOOM * 100), pct)
+  );
+  const zoomLabel = document.getElementById("graph-zoom-label");
+  if (zoomLabel) {
+    zoomLabel.textContent = `${clampedPct}%`;
+  }
+  const zoomSlider = document.getElementById("graph-zoom-slider");
+  if (zoomSlider) {
+    zoomSlider.value = String(clampedPct);
+  }
+}
+
+function setGraphZoomLevel(level) {
+  if (!cyInstance || typeof cyInstance.zoom !== "function") return;
+  const clamped = Math.max(GRAPH_MIN_ZOOM, Math.min(GRAPH_MAX_ZOOM, Number(level) || 1));
+  cyInstance.zoom({
+    level: clamped,
+    renderedPosition: {
+      x: (cyInstance.width ? cyInstance.width() : 600) / 2,
+      y: (cyInstance.height ? cyInstance.height() : 500) / 2,
+    },
+  });
+  updateZoomStatusLabel();
+}
+
+function setGraphZoomPercent(percentValue) {
+  const num = Number(percentValue);
+  if (!Number.isFinite(num)) return;
+  setGraphZoomLevel(num / 100);
 }
 
 function zoomInGraph() {
   if (!cyInstance || typeof cyInstance.zoom !== "function") return;
-  const next = Math.min(2.5, cyInstance.zoom() * 1.2);
-  cyInstance.zoom({
-    level: next,
-    renderedPosition: {
-      x: (cyInstance.width ? cyInstance.width() : 600) / 2,
-      y: (cyInstance.height ? cyInstance.height() : 500) / 2,
-    },
-  });
-  updateZoomStatusLabel();
+  const next = Math.round((cyInstance.zoom() + GRAPH_ZOOM_STEP) * 100) / 100;
+  setGraphZoomLevel(next);
 }
 
 function zoomOutGraph() {
   if (!cyInstance || typeof cyInstance.zoom !== "function") return;
-  const next = Math.max(0.4, cyInstance.zoom() / 1.2);
-  cyInstance.zoom({
-    level: next,
-    renderedPosition: {
-      x: (cyInstance.width ? cyInstance.width() : 600) / 2,
-      y: (cyInstance.height ? cyInstance.height() : 500) / 2,
-    },
-  });
-  updateZoomStatusLabel();
+  const next = Math.round((cyInstance.zoom() - GRAPH_ZOOM_STEP) * 100) / 100;
+  setGraphZoomLevel(next);
 }
 
 function resetGraphView() {
@@ -1417,8 +1448,8 @@ function applyGraphElementsToCytoscape(elements) {
     elements,
     style: CYTOSCAPE_STYLE,
     layout: getGraphLayoutOptions(activeGraphLayout),
-    minZoom: 0.4,
-    maxZoom: 2.5,
+    minZoom: GRAPH_MIN_ZOOM,
+    maxZoom: GRAPH_MAX_ZOOM,
     userZoomingEnabled: true,
     userPanningEnabled: true,
     boxSelectionEnabled: false,
@@ -1583,8 +1614,8 @@ function initConflictGraph() {
     elements: currentGraphElements,
     style: CYTOSCAPE_STYLE,
     layout: getGraphLayoutOptions(activeGraphLayout),
-    minZoom: 0.4,
-    maxZoom: 2.5,
+    minZoom: GRAPH_MIN_ZOOM,
+    maxZoom: GRAPH_MAX_ZOOM,
     userZoomingEnabled: true,
     userPanningEnabled: true,
     boxSelectionEnabled: false,
