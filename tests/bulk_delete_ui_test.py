@@ -192,8 +192,8 @@ vm.runInNewContext(code, sandbox);
       { id: 3, ma_mon: "MA001", ten_mon: "Giải tích 1", thoi_luong_phut: 90, so_tin_chi: 4 }
     ];
     registrationRecords = [
-      { id: 100, ky_thi_id: 10, mon_hoc_id: 1, sinh_vien_id: 20, ma_mon: "COMP1701", mssv: "22110001" },
-      { id: 101, ky_thi_id: 10, mon_hoc_id: 3, sinh_vien_id: 20, ma_mon: "MA001", mssv: "22110001" }
+      { id: 100, ky_thi_id: 10, mon_hoc_id: 1, sinh_vien_id: 20, ma_mon: "COMP1701", mssv: "51.01.104.001" },
+      { id: 101, ky_thi_id: 10, mon_hoc_id: 3, sinh_vien_id: 20, ma_mon: "MA001", mssv: "51.01.104.001" }
     ];
     renderCourseTable();
   `, sandbox);

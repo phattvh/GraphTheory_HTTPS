@@ -225,7 +225,7 @@ assert.strictEqual(navCount, 0);
   let failNext = false;
 
   sandbox.getAccessToken = () => "student-jwt-token";
-  sandbox.getCurrentUser = () => ({ vai_tro: "sinh_vien", mssv: "22110001", ho_ten: "Nguyễn Văn Bình" });
+  sandbox.getCurrentUser = () => ({ vai_tro: "sinh_vien", mssv: "51.01.104.001", ho_ten: "Nguyễn Văn Bình" });
   sandbox.apiFetch = async (path) => {
     calledPaths.push(path);
     if (failNext) {

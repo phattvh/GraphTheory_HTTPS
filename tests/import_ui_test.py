@@ -178,7 +178,7 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/admin/crud/exams.js","web/js/admin/crud/courses.js","web/js/admin/crud/rooms.js","web/js/admin/crud/registrations.js","web/js/admin/crud/import_export.js"].map((p) => fs.readFileSync(p, "utf8")).join("\n"), sandbox);
 // Nạp 1 bản ghi sinh viên sẵn có trong bộ nhớ test để kiểm chứng cả nhánh thêm mới & cập nhật của CSV import
-vm.runInContext('studentRecords = [{ id: 1, mssv: "22110001", ho_ten: "Nguyễn Văn An", email: "an.nv@univ.edu.vn", lop_sinh_hoat: "22CNTT1" }];', sandbox);
+vm.runInContext('studentRecords = [{ id: 1, mssv: "51.01.104.001", ho_ten: "Nguyễn Văn An", email: "5101104001@student.hcmue.edu.vn", lop_sinh_hoat: "51.CNTT.A" }];', sandbox);
 
 // 1. Open modal for sinh_vien updates schema guide
 sandbox.openImportModal("sinh_vien");
@@ -205,7 +205,7 @@ assert.ok(elements["import-form-status"].textContent.includes("sinh_vien_templat
 
 // 5. All-or-nothing rollback when CSV has an invalid row (bad email)
 const initialStudents = vm.runInContext("studentRecords.length", sandbox);
-const badStudentCsv = "mssv,ho_ten,email,lop_sinh_hoat\n22119001,Sinh Viên Tốt,tot@univ.edu.vn,22CNTT1\n22119002,Sinh Viên Lỗi,not-an-email,22CNTT1";
+const badStudentCsv = "mssv,ho_ten,email,lop_sinh_hoat\n51.01.104.114,Sinh Viên Tốt,5101104114@student.hcmue.edu.vn,51.CNTT.A\n51.01.103.072,Sinh Viên Lỗi,not-an-email,51.SPTIN.A";
 sandbox.selectImportFile({ name: "sv_bad.csv", size: 512, text: () => badStudentCsv });
 sandbox.submitImportForm({ preventDefault: () => {} });
 assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), initialStudents);
@@ -213,11 +213,11 @@ assert.ok(elements["import-form-error"].textContent.includes("rollback"));
 assert.ok(elements["import-preview-list"].children.some((li) => li.textContent.includes("Dòng 3")));
 
 // 6. Valid student CSV import (including Formula Injection neutralization) updates studentRecords
-const goodStudentCsv = "\uFEFFmssv,ho_ten,email,lop_sinh_hoat\n22119001,=CMD(),khoi@univ.edu.vn,22CNTT1\n22110001,Nguyễn Văn An Cập Nhật,an.nv@univ.edu.vn,22CNTT1";
+const goodStudentCsv = "\uFEFFmssv,ho_ten,email,lop_sinh_hoat\n51.01.104.114,=CMD(),5101104114@student.hcmue.edu.vn,51.CNTT.A\n51.01.104.001,Nguyễn Văn An Cập Nhật,5101104001@student.hcmue.edu.vn,51.CNTT.A";
 sandbox.selectImportFile({ name: "sv_good.csv", size: 512, text: () => goodStudentCsv });
 sandbox.submitImportForm({ preventDefault: () => {} });
 assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), initialStudents + 1);
-const importedSv = vm.runInContext("studentRecords.find(s => s.mssv === '22119001')", sandbox);
+const importedSv = vm.runInContext("studentRecords.find(s => s.mssv === '51.01.104.114')", sandbox);
 assert.strictEqual(importedSv.ho_ten, "'=CMD()");
 assert.ok(elements["import-form-status"].textContent.includes("thêm mới: 1, cập nhật: 1"));
 

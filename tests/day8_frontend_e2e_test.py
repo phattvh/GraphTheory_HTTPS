@@ -425,7 +425,7 @@ def test_live_http_and_caddy_both_origins() -> None:
         assert admin_user["vai_tro"] == "admin"
         sv_tok, sv_user = api_login(base, "sv01", "student123")
         assert sv_user["vai_tro"] == "sinh_vien"
-        assert sv_user["mssv"] == "22110001"
+        assert sv_user["mssv"] == "51.01.104.001"
 
         me_admin = HTTP.get(
             f"{base}/api/v1/auth/me",
@@ -439,7 +439,7 @@ def test_live_http_and_caddy_both_origins() -> None:
             headers={"Authorization": f"Bearer {sv_tok}"},
             timeout=10,
         )
-        assert me_sv.status_code == 200 and me_sv.json()["mssv"] == "22110001"
+        assert me_sv.status_code == 200 and me_sv.json()["mssv"] == "51.01.104.001"
 
         assert HTTP.get(f"{base}/api/v1/auth/me", timeout=10).status_code == 401
         assert (
@@ -728,7 +728,7 @@ def test_browser_e2e_auth_and_student_portal(cdp: CDPClient) -> None:
         """,
         await_promise=False,
     )
-    assert sv_ui["display"] == "Nguyễn Văn Bình | 22110001", sv_ui
+    assert sv_ui["display"] == "Nguyễn Văn Bình | 51.01.104.001", sv_ui
     assert sv_ui.get("roleBadge") is None and sv_ui.get("mssvBadge") is None, sv_ui
     assert sv_ui["heading"] == "Danh sách môn thi cá nhân", sv_ui
     assert sv_ui["h1Size"] > sv_ui["h2Size"] > sv_ui["h3Size"], (
@@ -874,7 +874,7 @@ def test_browser_e2e_admin_crud_flows(cdp: CDPClient) -> None:
             desc="exam E2E_KT_1 created",
         )
 
-        # 4. Tạo Sinh viên E2E_SV_1 + kiểm tra 409 khi xóa sinh viên gắn nguoi_dung (22110001)
+        # 4. Tạo Sinh viên E2E_SV_1 + kiểm tra 409 khi xóa sinh viên gắn nguoi_dung (51.01.104.001)
         cdp.eval("switchCrudEntity('sinh_vien'); openStudentModal();", await_promise=False)
         cdp.eval(
             """
@@ -896,21 +896,21 @@ def test_browser_e2e_admin_crud_flows(cdp: CDPClient) -> None:
 
         # Raw API DELETE /sinh-vien/{id} (không truyền xoa_tai_khoan=true) vẫn chặn 409 khi SV có tài khoản liên kết
         admin_tok_check, _ = api_login(HTTPS_BASE, "admin", "admin123")
-        sv_22110001_list = requests.get(
-            f"{HTTPS_BASE}/api/v1/sinh-vien?q=22110001&limit=5",
+        sv_demo_list = requests.get(
+            f"{HTTPS_BASE}/api/v1/sinh-vien?q=51.01.104.001&limit=5",
             headers={"Authorization": f"Bearer {admin_tok_check}"},
             verify=False,
             timeout=5,
         ).json()
-        sv_22110001 = next((s for s in sv_22110001_list if s.get("mssv") == "22110001"), None)
-        assert sv_22110001 is not None, "Không tìm thấy sinh viên seed 22110001"
+        sv_demo = next((s for s in sv_demo_list if s.get("mssv") == "51.01.104.001"), None)
+        assert sv_demo is not None, "Không tìm thấy sinh viên seed 51.01.104.001"
         r_del_409 = requests.delete(
-            f"{HTTPS_BASE}/api/v1/sinh-vien/{sv_22110001['id']}",
+            f"{HTTPS_BASE}/api/v1/sinh-vien/{sv_demo['id']}",
             headers={"Authorization": f"Bearer {admin_tok_check}"},
             verify=False,
             timeout=5,
         )
-        assert r_del_409.status_code == 409, f"Raw DELETE /sinh-vien/22110001 phải trả 409, nhận {r_del_409.status_code}"
+        assert r_del_409.status_code == 409, f"Raw DELETE /sinh-vien/51.01.104.001 phải trả 409, nhận {r_del_409.status_code}"
 
         # 5. Tạo Đăng ký thi (E2E_KT_1 + E2E_MON_1 + E2E_SV_1), sửa tên môn & tên SV -> bảng Đăng ký thi tự cập nhật
         cdp.eval("switchCrudEntity('dang_ky_thi'); openRegistrationModal();", await_promise=False)
@@ -1002,21 +1002,21 @@ def test_browser_e2e_admin_crud_flows(cdp: CDPClient) -> None:
             (() => {
               document.getElementById('reg-form-ky-thi').value = 'E2E_KT_1';
               document.getElementById('reg-form-ma-mon').value = 'e2e_low_ui';
-              document.getElementById('reg-form-mssv').value = '22110001';
+              document.getElementById('reg-form-mssv').value = '51.01.104.001';
               document.getElementById('registration-crud-form').requestSubmit();
             })()
             """,
             await_promise=False,
         )
         cdp.wait_until(
-            "document.getElementById('registration-crud-modal').classList.contains('hidden') && registrationRecords.some(r => r.ma_mon === 'e2e_low_ui' && r.mssv === '22110001')",
+            "document.getElementById('registration-crud-modal').classList.contains('hidden') && registrationRecords.some(r => r.ma_mon === 'e2e_low_ui' && r.mssv === '51.01.104.001')",
             timeout=10.0,
             desc="lowercase course registration saved via UI",
         )
 
         # Sửa đăng ký thi từ e2e_low_ui sang E2E_MON_1 qua UI, rồi xóa môn học E2E_MON_1 kiểm tra cascade
         low_reg_id = cdp.eval(
-            "registrationRecords.find(r => r.ma_mon === 'e2e_low_ui' && r.mssv === '22110001').id",
+            "registrationRecords.find(r => r.ma_mon === 'e2e_low_ui' && r.mssv === '51.01.104.001').id",
             await_promise=False,
         )
         cdp.eval(f"startEditRegistration({low_reg_id});", await_promise=False)
@@ -1030,7 +1030,7 @@ def test_browser_e2e_admin_crud_flows(cdp: CDPClient) -> None:
             await_promise=False,
         )
         cdp.wait_until(
-            "document.getElementById('registration-crud-modal').classList.contains('hidden') && registrationRecords.some(r => r.ma_mon === 'E2E_MON_1' && r.mssv === '22110001') && !registrationRecords.some(r => r.ma_mon === 'e2e_low_ui' && r.mssv === '22110001')",
+            "document.getElementById('registration-crud-modal').classList.contains('hidden') && registrationRecords.some(r => r.ma_mon === 'E2E_MON_1' && r.mssv === '51.01.104.001') && !registrationRecords.some(r => r.ma_mon === 'e2e_low_ui' && r.mssv === '51.01.104.001')",
             timeout=10.0,
             desc="registration edited from e2e_low_ui to E2E_MON_1",
         )

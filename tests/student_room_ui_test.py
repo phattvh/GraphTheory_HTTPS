@@ -357,8 +357,8 @@ const mockDb = {
     { id: 13, ma_mon: "COMP1017", ten_mon: "Lập trình hướng đối tượng", thoi_luong_phut: 90, so_tin_chi: 3 },
   ],
   students: [
-    { id: 100, mssv: "22110399", ho_ten: "Bùi Thiên Phúc", email: "phuc.bt@univ.edu.vn", lop_sinh_hoat: "22CNTT1" },
-    { id: 101, mssv: "22110001", ho_ten: "Nguyễn Văn An", email: null, lop_sinh_hoat: null },
+    { id: 100, mssv: "51.01.104.114", ho_ten: "Bùi Thiên Phúc", email: "5101104114@student.hcmue.edu.vn", lop_sinh_hoat: "51.CNTT.A" },
+    { id: 101, mssv: "51.01.104.001", ho_ten: "Nguyễn Văn An", email: null, lop_sinh_hoat: null },
   ],
   rooms: [
     { id: 200, ma_phong: "A101", ten_phong: "Phòng thi A101", suc_chua: 60, toa_nha: "Nhà A", dang_su_dung: true },
@@ -366,9 +366,9 @@ const mockDb = {
     { id: 202, ma_phong: "C302", ten_phong: "Phòng máy C302", suc_chua: 40, toa_nha: "Nhà C", dang_su_dung: false },
   ],
   registrations: [
-    { id: 301, ky_thi_id: 1, sinh_vien_id: 100, mon_hoc_id: 10, ma_ky_thi: "KTHK1_2026", ma_mon: "COMP1701", ten_mon: "Lý thuyết đồ thị và ứng dụng", mssv: "22110399", ho_ten: "Bùi Thiên Phúc", lop_sinh_hoat: "22CNTT1" },
-    { id: 302, ky_thi_id: 1, sinh_vien_id: 101, mon_hoc_id: 10, ma_ky_thi: "KTHK1_2026", ma_mon: "COMP1701", ten_mon: "Lý thuyết đồ thị và ứng dụng", mssv: "22110001", ho_ten: "Nguyễn Văn An", lop_sinh_hoat: null },
-    { id: 303, ky_thi_id: 1, sinh_vien_id: 100, mon_hoc_id: 11, ma_ky_thi: "KTHK1_2026", ma_mon: "COMP1015", ten_mon: "An toàn & Bảo mật", mssv: "22110399", ho_ten: "Bùi Thiên Phúc", lop_sinh_hoat: "22CNTT1" },
+    { id: 301, ky_thi_id: 1, sinh_vien_id: 100, mon_hoc_id: 10, ma_ky_thi: "KTHK1_2026", ma_mon: "COMP1701", ten_mon: "Lý thuyết đồ thị và ứng dụng", mssv: "51.01.104.114", ho_ten: "Bùi Thiên Phúc", lop_sinh_hoat: "51.CNTT.A" },
+    { id: 302, ky_thi_id: 1, sinh_vien_id: 101, mon_hoc_id: 10, ma_ky_thi: "KTHK1_2026", ma_mon: "COMP1701", ten_mon: "Lý thuyết đồ thị và ứng dụng", mssv: "51.01.104.001", ho_ten: "Nguyễn Văn An", lop_sinh_hoat: null },
+    { id: 303, ky_thi_id: 1, sinh_vien_id: 100, mon_hoc_id: 11, ma_ky_thi: "KTHK1_2026", ma_mon: "COMP1015", ten_mon: "An toàn & Bảo mật", mssv: "51.01.104.114", ho_ten: "Bùi Thiên Phúc", lop_sinh_hoat: "51.CNTT.A" },
   ],
 };
 let seqId = 1000;
@@ -535,7 +535,7 @@ vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/
   const svBefore = vm.runInContext("studentRecords.length", sandbox);
   sandbox.openStudentModal();
   assert.strictEqual(elements["student-crud-modal"].classList.contains("hidden"), false);
-  elements["sv-form-mssv"].value = "22119999";
+  elements["sv-form-mssv"].value = "51.01.103.072";
   elements["sv-form-hoten"].value = "Nguyễn Kiểm Thử";
   elements["sv-form-email"].value = "test@univ.edu.vn";
   elements["sv-form-lop"].value = "22CNTT9";
@@ -544,20 +544,20 @@ vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/
   assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore + 1);
   assert.strictEqual(elements["student-table-body"].children.length, svBefore + 1);
 
-  sandbox.startEditStudent("22119999");
+  sandbox.startEditStudent("51.01.103.072");
   elements["sv-form-hoten"].value = "Nguyễn Kiểm Thử Đã Sửa";
   await sandbox.saveStudentForm({ preventDefault: () => {} });
-  assert.strictEqual(vm.runInContext('studentRecords.find((s) => s.mssv === "22119999").ho_ten', sandbox), "Nguyễn Kiểm Thử Đã Sửa");
+  assert.strictEqual(vm.runInContext('studentRecords.find((s) => s.mssv === "51.01.103.072").ho_ten', sandbox), "Nguyễn Kiểm Thử Đã Sửa");
 
   // Xóa sinh viên -> phải bật alert, huỷ giữ nguyên, xác nhận mới xóa
-  sandbox.deleteStudent("22119999");
+  sandbox.deleteStudent("51.01.103.072");
   assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), false);
-  assert.ok(elements["delete-alert-message"].textContent.includes("22119999"));
+  assert.ok(elements["delete-alert-message"].textContent.includes("51.01.103.072"));
   assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore + 1);
   sandbox.closeDeleteAlert();
   assert.strictEqual(elements["delete-confirm-modal"].classList.contains("hidden"), true);
   assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore + 1);
-  sandbox.deleteStudent("22119999");
+  sandbox.deleteStudent("51.01.103.072");
   await sandbox.confirmPendingDelete();
   assert.strictEqual(vm.runInContext("studentRecords.length", sandbox), svBefore);
 
@@ -636,7 +636,7 @@ vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/
   sandbox.openRegistrationModal();
   elements["reg-form-ky-thi"].value = "KTHK1_2026";
   elements["reg-form-ma-mon"].value = "COMP1701";
-  elements["reg-form-mssv"].value = "22110399";
+  elements["reg-form-mssv"].value = "51.01.104.114";
   await sandbox.saveRegistrationForm({ preventDefault: () => {} });
   assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), false);
   assert.ok(elements["registration-form-error"].textContent.includes("đã đăng ký"));
@@ -644,18 +644,18 @@ vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/
 
   // Thêm đăng ký mới hợp lệ qua POST /dang-ky-thi
   elements["reg-form-ma-mon"].value = "COMP1332";
-  elements["reg-form-mssv"].value = "22110399";
+  elements["reg-form-mssv"].value = "51.01.104.114";
   await sandbox.saveRegistrationForm({ preventDefault: () => {} });
   assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), true);
   assert.strictEqual(vm.runInContext("registrationRecords.length", sandbox), regBefore + 1);
 
   // Sửa bản ghi đăng ký (POST bản mới trước rồi DELETE bản cũ)
-  const newRegId = vm.runInContext('registrationRecords.find((r) => r.ma_mon === "COMP1332" && r.mssv === "22110399").id', sandbox);
+  const newRegId = vm.runInContext('registrationRecords.find((r) => r.ma_mon === "COMP1332" && r.mssv === "51.01.104.114").id', sandbox);
   sandbox.startEditRegistration(newRegId);
   elements["reg-form-ma-mon"].value = "COMP1017";
   await sandbox.saveRegistrationForm({ preventDefault: () => {} });
   assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), true);
-  const editedReg = vm.runInContext('registrationRecords.find((r) => r.ma_mon === "COMP1017" && r.mssv === "22110399")', sandbox);
+  const editedReg = vm.runInContext('registrationRecords.find((r) => r.ma_mon === "COMP1017" && r.mssv === "51.01.104.114")', sandbox);
   assert.ok(editedReg, "Phải tồn tại bản ghi sau khi đổi môn sang COMP1017");
 
   // Xóa đăng ký -> bật alert xác nhận
@@ -743,10 +743,10 @@ vm.runInContext(["web/js/admin/crud.js","web/js/admin/crud/students.js","web/js/
   sandbox.openRegistrationModal();
   elements["reg-form-ky-thi"].value = "KTHK1_2026";
   elements["reg-form-ma-mon"].value = "it_lower";
-  elements["reg-form-mssv"].value = "22110399";
+  elements["reg-form-mssv"].value = "51.01.104.114";
   await sandbox.saveRegistrationForm({ preventDefault: () => {} });
   assert.strictEqual(elements["registration-crud-modal"].classList.contains("hidden"), true);
-  assert.ok(vm.runInContext('registrationRecords.some((r) => r.ma_mon === "it_lower" && r.mssv === "22110399")', sandbox));
+  assert.ok(vm.runInContext('registrationRecords.some((r) => r.ma_mon === "it_lower" && r.mssv === "51.01.104.114")', sandbox));
 
   // Sửa tên môn học -> enrichRegistrationRecord & bảng Đăng ký thi phải phản ánh tên mới ngay
   sandbox.startEditCourse("it_lower");
