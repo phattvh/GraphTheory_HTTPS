@@ -46,6 +46,16 @@
       height: 18px;
       cursor: grab;
     }
+    #graph-feedback-banner.is-error {
+      background-color: #fef2f2;
+      border-color: #fecaca;
+      color: #b91c1c;
+    }
+    #graph-feedback-banner.is-success {
+      background-color: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
     :root {
       --graph-drag-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
     }
@@ -159,6 +169,24 @@
             </button>
           </div>
         </header>
+
+        <!-- Thanh thông báo lỗi / thành công khi thao tác xếp lịch & công bố -->
+        <div
+          id="graph-feedback-banner"
+          role="status"
+          aria-live="polite"
+          class="hidden items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs font-medium no-print"
+        >
+          <span id="graph-feedback-text" class="min-w-0"></span>
+          <button
+            type="button"
+            onclick="hideGraphFeedback()"
+            aria-label="Đóng thông báo"
+            class="shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold hover:bg-black/5 transition cursor-pointer"
+          >
+            Đóng
+          </button>
+        </div>
 
         <!-- Khung hiển thị Đồ thị Cytoscape.js toàn màn hình kèm bảng Chi tiết kéo thả 4 góc bên trong -->
         <div id="cytoscape-container-shell" class="w-full flex-1 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">

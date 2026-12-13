@@ -299,6 +299,49 @@ function getNodeShift(nodeId) {
   return nodeEntry ? nodeEntry.data.shift : 0;
 }
 
+let graphFeedbackTimerId = null;
+
+function showGraphFeedback(message, variant = "success") {
+  const banner = document.getElementById("graph-feedback-banner");
+  const textEl = document.getElementById("graph-feedback-text");
+  setStatusBannerText(message);
+  if (!banner || !textEl) return;
+
+  if (graphFeedbackTimerId !== null && typeof clearTimeout === "function") {
+    clearTimeout(graphFeedbackTimerId);
+    graphFeedbackTimerId = null;
+  }
+
+  textEl.textContent = String(message || "");
+  const isError = variant === "error";
+  banner.classList.remove("hidden", "is-error", "is-success");
+  banner.classList.add("flex", isError ? "is-error" : "is-success");
+  if (typeof banner.setAttribute === "function") {
+    banner.setAttribute("role", isError ? "alert" : "status");
+  }
+
+  if (!isError && typeof setTimeout === "function") {
+    graphFeedbackTimerId = setTimeout(() => {
+      hideGraphFeedback();
+    }, 4500);
+  }
+}
+
+function hideGraphFeedback() {
+  const banner = document.getElementById("graph-feedback-banner");
+  if (!banner) return;
+  if (graphFeedbackTimerId !== null && typeof clearTimeout === "function") {
+    clearTimeout(graphFeedbackTimerId);
+    graphFeedbackTimerId = null;
+  }
+  banner.classList.remove("flex", "is-error", "is-success");
+  banner.classList.add("hidden");
+}
+
+function hasScheduledShifts() {
+  return Object.values(currentShiftByNode || {}).some((val) => Number(val) > 0);
+}
+
 function setStatusBannerText(message) {
   const banner = document.getElementById("graph-status-banner");
   if (banner) banner.textContent = message;
@@ -1866,6 +1909,16 @@ async function submitScheduleRun(event) {
     if (!refreshedGraph && typeof runAutoSchedule === "function") {
       runAutoSchedule();
     }
+    if (activeExamStatus !== "cong_bo") {
+      activeExamStatus = "da_xep_lich";
+      graphExamOptions = graphExamOptions.map((item) =>
+        String(item.id) === String(examId) ? { ...item, trang_thai: activeExamStatus } : item
+      );
+      if (typeof updatePublishButtonState === "function") {
+        updatePublishButtonState();
+      }
+    }
+    hideGraphFeedback();
     const algoName = MODAL_ALGORITHM_LABELS[chosenAlgo];
     const shiftCount =
       payload && (payload.so_ca_thi ?? payload.chromatic_number ?? payload.total_shifts);
@@ -2073,10 +2126,10 @@ async function unpublishCurrentExamSchedule() {
         ? { ...item, trang_thai: activeExamStatus }
         : item
     );
-    setStatusBannerText("Đã hủy công bố kỳ thi. Hiện có thể chỉnh sửa hoặc chạy xếp lịch lại.");
+    showGraphFeedback("Đã hủy công bố kỳ thi. Hiện có thể chỉnh sửa hoặc chạy xếp lịch lại.", "success");
     return updated;
   } catch (err) {
-    setStatusBannerText((err && err.message) || "Không thể hủy công bố kỳ thi.");
+    showGraphFeedback((err && err.message) || "Không thể hủy công bố kỳ thi.", "error");
     return null;
   } finally {
     isPublishingSchedule = false;
@@ -2099,7 +2152,15 @@ async function publishCurrentExamSchedule() {
     }
   }
   if (targetId === null || targetId === undefined || String(targetId).trim() === "") {
-    setStatusBannerText("Vui lòng chọn kỳ thi hợp lệ từ máy chủ để công bố lịch thi.");
+    showGraphFeedback("Vui lòng chọn kỳ thi hợp lệ từ máy chủ để công bố lịch thi.", "error");
+    return null;
+  }
+
+  if (activeExamStatus === "khoi_tao" || !hasScheduledShifts()) {
+    showGraphFeedback(
+      "Không thể công bố lịch thi: kỳ thi này chưa được xếp lịch. Vui lòng bấm 'Xếp lịch thi tự động' trước khi công bố.",
+      "error"
+    );
     return null;
   }
 
@@ -2139,11 +2200,11 @@ async function publishCurrentExamSchedule() {
         ? { ...item, trang_thai: activeExamStatus }
         : item
     );
-    setStatusBannerText(`Đã công bố lịch thi ${activeExamCode} cho sinh viên tra cứu.`);
+    showGraphFeedback(`Đã công bố lịch thi ${activeExamCode} cho sinh viên tra cứu.`, "success");
     return updated;
   } catch (err) {
     const msg = err && err.message ? err.message : "Lỗi khi công bố lịch thi.";
-    setStatusBannerText(msg);
+    showGraphFeedback(msg, "error");
     return null;
   } finally {
     isPublishingSchedule = false;
