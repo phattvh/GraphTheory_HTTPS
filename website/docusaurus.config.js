@@ -126,8 +126,8 @@ async function createConfig() {
             position: 'left',
           },
           {
-            to: '/news/v1-3-1',
-            label: 'Phiên bản 1.3.1',
+            to: '/news/v1-4-0',
+            label: 'Phiên bản 1.4.0',
             position: 'right',
           },
           {
