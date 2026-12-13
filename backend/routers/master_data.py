@@ -460,6 +460,11 @@ def _validate_exam_lifecycle_transition(current_status: str, next_status: str) -
     """Bảo đảm chuyển trạng thái kỳ thi tuân thủ vòng đời: khoi_tao -> da_xep_lich -> cong_bo."""
     allowed_next = EXAM_STATUS_TRANSITIONS.get(current_status, frozenset())
     if next_status not in allowed_next:
+        if current_status == "khoi_tao" and next_status == "cong_bo":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Không thể công bố kỳ thi khi chưa xếp lịch. Vui lòng chạy xếp lịch tự động trước.",
+            )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
