@@ -34,7 +34,7 @@ Sau khi khởi chạy thành công:
 
 - **Trang Quản trị (HTTPS):** `https://localhost` _(hoặc HTTP: `http://localhost:8080`)_
 - **Đăng nhập:** `https://localhost/login.html` _(ngay sau `make up`, `db/init/init.sql` đã tạo sẵn tài khoản quản trị mặc định `admin` / `admin@graphtheory.edu.vn`, mật khẩu `admin123`)_
-- **Nạp dữ liệu mẫu & tài khoản SV demo:** Chạy `make seed-demo` _(hoặc `scripts\seed_data.bat` trên Windows)_ để nạp 1 kỳ thi chuẩn gọn đẹp (`KTHK1_2026`: 9 môn, 14 cạnh thưa, 42 SV, 10 phòng, DSatur 3 ca vs Welsh–Powell 4 ca) và tài khoản sinh viên mẫu `sv01` (`22110001` / `student123`).
+- **Nạp dữ liệu mẫu & tài khoản SV demo:** Chạy `make seed-demo` _(hoặc `scripts\seed_data.bat` trên Windows)_ để nạp 1 kỳ thi chuẩn gọn đẹp (`KTHK1_2026`: 9 môn, 14 cạnh thưa, 42 SV, 10 phòng, DSatur 3 ca vs Welsh–Powell 4 ca) và tài khoản sinh viên mẫu `sv01` (`51.01.104.001` / `student123`).
 - **Cổng Sinh viên:** `https://localhost/student.html`
 - **Swagger UI (FastAPI):** `https://localhost/docs`
 
