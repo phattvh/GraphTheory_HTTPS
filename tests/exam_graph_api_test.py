@@ -130,7 +130,7 @@ def test_exam_graph_api_sqlite() -> None:
                     ten_dang_nhap="sv_graph",
                     mat_khau_hash=get_password_hash("SvPass123!"),
                     vai_tro="sinh_vien",
-                    mssv="22110099",
+                    mssv="51.01.104.114",
                     ho_ten="Sinh Viên Graph",
                 ),
                 KyThi(
@@ -156,8 +156,8 @@ def test_exam_graph_api_sqlite() -> None:
                 MonHoc(id=1, ma_mon="COMP1701", ten_mon="Lý thuyết Đồ thị", thoi_luong_phut=90, so_tin_chi=3),
                 MonHoc(id=2, ma_mon="COMP1016", ten_mon="Cấu trúc Dữ liệu", thoi_luong_phut=90, so_tin_chi=3),
                 MonHoc(id=3, ma_mon="COMP1018", ten_mon="Cơ sở Dữ liệu", thoi_luong_phut=90, so_tin_chi=3),
-                SinhVien(id=1, mssv="22110001", ho_ten="SV 1", lop_sinh_hoat="22CNTT1"),
-                SinhVien(id=2, mssv="22110002", ho_ten="SV 2", lop_sinh_hoat="22CNTT1"),
+                SinhVien(id=1, mssv="51.01.104.001", ho_ten="SV 1", lop_sinh_hoat="51.CNTT.A"),
+                SinhVien(id=2, mssv="51.01.103.005", ho_ten="SV 2", lop_sinh_hoat="51.SPTIN.A"),
             ]
         )
         # SV1 thi COMP1701, COMP1016, COMP1018 (tam giác K_3); SV2 thi COMP1701, COMP1016 -> cạnh (COMP1701, COMP1016) có weight=2
@@ -183,7 +183,7 @@ def test_exam_graph_api_sqlite() -> None:
 
     app.dependency_overrides[get_db] = override_get_db
     admin_token = create_access_token({"sub": "admin_graph", "vai_tro": "admin"})
-    student_token = create_access_token({"sub": "sv_graph", "vai_tro": "sinh_vien", "mssv": "22110099"})
+    student_token = create_access_token({"sub": "sv_graph", "vai_tro": "sinh_vien", "mssv": "51.01.104.114"})
 
     try:
         # 2. RBAC: 401 & 403

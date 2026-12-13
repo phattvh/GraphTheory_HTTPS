@@ -141,7 +141,7 @@ def _build_inmemory_test_db():
         ten_dang_nhap="sv_sched",
         mat_khau_hash=get_password_hash("SvPass123!"),
         vai_tro="sinh_vien",
-        mssv="22110001",
+        mssv="51.01.104.001",
         ho_ten="Nguyễn Văn An",
     )
     db.add_all([admin_user, student_user])
@@ -173,9 +173,9 @@ def _build_inmemory_test_db():
         MonHoc(id=4, ma_mon="COMP1401", ten_mon="Mạng Máy tính", thoi_luong_phut=90, so_tin_chi=3),
     ]
     students = [
-        SinhVien(id=1, mssv="22110001", ho_ten="Nguyễn Văn An", lop_sinh_hoat="22CNTT1"),
-        SinhVien(id=2, mssv="22110002", ho_ten="Trần Thị Bình", lop_sinh_hoat="22CNTT1"),
-        SinhVien(id=3, mssv="22110003", ho_ten="Lê Hoàng Cường", lop_sinh_hoat="22CNTT2"),
+        SinhVien(id=1, mssv="51.01.104.001", ho_ten="Nguyễn Văn An", lop_sinh_hoat="51.CNTT.A"),
+        SinhVien(id=2, mssv="51.01.103.005", ho_ten="Trần Thị Bình", lop_sinh_hoat="51.SPTIN.A"),
+        SinhVien(id=3, mssv="51.01.104.008", ho_ten="Lê Hoàng Cường", lop_sinh_hoat="51.CNTT.B"),
     ]
     db.add_all(courses + students)
 
@@ -221,10 +221,10 @@ def test_schedule_api_auth_validation_and_algorithms() -> None:
     try:
         admin_token = create_access_token({"sub": "admin_sched", "vai_tro": "admin"})
         sv_token = create_access_token(
-            {"sub": "sv_sched", "vai_tro": "sinh_vien", "mssv": "22110001"}
+            {"sub": "sv_sched", "vai_tro": "sinh_vien", "mssv": "51.01.104.001"}
         )
         forged_sv_token = create_access_token(
-            {"sub": "sv_sched", "vai_tro": "admin", "mssv": "22110001"}
+            {"sub": "sv_sched", "vai_tro": "admin", "mssv": "51.01.104.001"}
         )
         expired_admin_token = create_access_token(
             {"sub": "admin_sched", "vai_tro": "admin"},
@@ -488,7 +488,7 @@ def test_get_exam_schedule_admin_and_filters() -> None:
     try:
         admin_token = create_access_token({"sub": "admin_sched", "vai_tro": "admin"})
         sv_token = create_access_token(
-            {"sub": "sv_sched", "vai_tro": "sinh_vien", "mssv": "22110001"}
+            {"sub": "sv_sched", "vai_tro": "sinh_vien", "mssv": "51.01.104.001"}
         )
         expired_token = create_access_token(
             {"sub": "admin_sched", "vai_tro": "admin"},

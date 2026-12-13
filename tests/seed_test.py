@@ -7,6 +7,7 @@ Verifies:
 """
 
 from pathlib import Path
+import re
 import sys
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -30,10 +31,12 @@ from backend.models.models import (
 )
 from scripts.seed import (
     SEED_COURSES,
+    SEED_DEMO_STUDENT_MSSV,
     SEED_EXAM_CODE,
     SEED_ROOMS,
     SEED_STUDENT_PASSWORD,
     SEED_STUDENT_USERNAME,
+    build_seed_students,
     seed_database,
 )
 
@@ -56,6 +59,18 @@ def test_seed_idempotency_and_counts() -> None:
 
 
 def test_seeded_student_account() -> None:
+    seed_students = build_seed_students()
+    mssv_pattern = re.compile(r"^51\.01\.(103|104)\.\d{3}$")
+    assert len(seed_students) == 42
+    assert all(mssv_pattern.match(s["mssv"]) for s in seed_students), (
+        "Mọi MSSV mẫu phải tuân theo định dạng 51.01.(103|104).xyz"
+    )
+    cntt_count = sum(1 for s in seed_students if s["mssv"].startswith("51.01.104."))
+    sptin_count = sum(1 for s in seed_students if s["mssv"].startswith("51.01.103."))
+    assert cntt_count == 21 and sptin_count == 21, (
+        f"Kỳ vọng 21 SV CNTT (104) và 21 SV SPTIN (103), nhận {cntt_count}/{sptin_count}"
+    )
+
     db = SessionLocal()
     try:
         user = (
@@ -65,11 +80,14 @@ def test_seeded_student_account() -> None:
         )
         assert user is not None, "Thiếu tài khoản sinh viên mẫu sv01"
         assert user.vai_tro == "sinh_vien"
-        assert user.mssv == "22110001"
+        assert user.mssv == SEED_DEMO_STUDENT_MSSV == "51.01.104.001"
         assert verify_password(SEED_STUDENT_PASSWORD, user.mat_khau_hash)
     finally:
         db.close()
-    print("[PASS] Seeded student user sv01 linked to MSSV 22110001 with valid bcrypt hash.")
+    print(
+        "[PASS] Seeded 42 HCMUE students (21 CNTT 51.01.104.xxx + 21 SPTIN 51.01.103.xxx) "
+        f"and sv01 linked to MSSV {SEED_DEMO_STUDENT_MSSV}."
+    )
 
 
 def test_seeded_data_runs_graph_and_ffd_pipeline() -> None:

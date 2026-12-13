@@ -64,8 +64,8 @@ def test_csv_utf8_bom_all_entities_and_defaults():
     """Đọc CSV UTF-8 BOM cho 5 thực thể, bỏ qua dòng trống và tự áp dụng giá trị mặc định."""
     sv_csv = (
         "\ufeffmssv,ho_ten,email,lop_sinh_hoat\r\n"
-        "22110001,Nguyễn Văn An,an.nv@univ.edu.vn,22CNTT1\r\n"
-        "22110002,Trần Thị Bình,,\r\n"
+        "51.01.104.001,Nguyễn Văn An,5101104001@student.hcmue.edu.vn,51.CNTT.A\r\n"
+        "51.01.103.072,Trần Thị Bình,,\r\n"
         ",,,\r\n"
     ).encode("utf-8")
     sv_res = parse_import_bytes("sinh_vien", sv_csv, "sinh_vien.csv")
@@ -99,10 +99,10 @@ def test_csv_utf8_bom_all_entities_and_defaults():
     assert kt_res.records[0].so_ca_moi_ngay == 4
     assert kt_res.records[0].trang_thai == "khoi_tao"
 
-    dk_csv = "ma_ky_thi,ma_mon,mssv\nKTHK1_2027,IT3010,22110001\n".encode("utf-8")
+    dk_csv = "ma_ky_thi,ma_mon,mssv\nKTHK1_2027,COMP1701,51.01.104.001\n".encode("utf-8")
     dk_res = parse_import_bytes("dang_ky_thi", dk_csv, "dang_ky.csv")
     assert dk_res.is_valid and isinstance(dk_res.records[0], DangKyThiImportRow)
-    assert dk_res.records[0].mssv == "22110001"
+    assert dk_res.records[0].mssv == "51.01.104.001"
 
 
 def test_xlsx_excel_coercion_and_header_flexibility():
@@ -203,10 +203,10 @@ def test_row_level_validation_and_duplicate_key_detection():
     """Validate từng dòng qua Pydantic: gom đủ lỗi theo đúng số dòng + phát hiện trùng khóa."""
     sv_csv = (
         "mssv,ho_ten,email,lop_sinh_hoat\n"
-        "22110001,Nguyễn Văn An,an@univ.edu.vn,22CNTT1\n"   # Dòng 2: hợp lệ
-        ",Trần Thị Bình,bad_email,22CNTT1\n"               # Dòng 3: thiếu mssv + sai email
-        "22110001,Nguyễn Trùng Mã,ok@univ.edu.vn,22CNTT1\n" # Dòng 4: trùng mssv dòng 2
-        "22110005,Lê Dư Cột,ok@univ.edu.vn,22CNTT1,EXTRA\n" # Dòng 5: dư cột
+        "51.01.104.001,Nguyễn Văn An,5101104001@student.hcmue.edu.vn,51.CNTT.A\n"   # Dòng 2: hợp lệ
+        ",Trần Thị Bình,bad_email,51.SPTIN.A\n"               # Dòng 3: thiếu mssv + sai email
+        "51.01.104.001,Nguyễn Trùng Mã,ok@student.hcmue.edu.vn,51.CNTT.A\n" # Dòng 4: trùng mssv dòng 2
+        "51.01.104.114,Lê Dư Cột,ok@student.hcmue.edu.vn,51.CNTT.A,EXTRA\n" # Dòng 5: dư cột
     ).encode("utf-8")
 
     res = parse_import_bytes("sinh_vien", sv_csv, "rows.csv")
@@ -215,7 +215,7 @@ def test_row_level_validation_and_duplicate_key_detection():
     assert res.valid_count == 1
     assert res.error_count == 3
     assert [err.row_number for err in res.errors] == [3, 4, 5]
-    assert "22110001" in res.errors[1].format_message()
+    assert "51.01.104.001" in res.errors[1].format_message()
     assert "dòng 2" in res.errors[1].format_message().lower()
 
     _assert_import_error(

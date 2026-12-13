@@ -79,11 +79,11 @@ def test_schemas_validation_and_sanitization():
     _assert_raises_validation_error(lambda: MonHocUpdate(ten_mon=None), "explicit null ten_mon in update")
 
     # SinhVien valid + blank optional normalization
-    sv_in = SinhVienCreate(mssv=" 22110001 ", ho_ten=" Nguyễn Văn An ", email="   ", lop_sinh_hoat=" 22CNTT1 ")
-    assert sv_in.mssv == "22110001"
+    sv_in = SinhVienCreate(mssv=" 51.01.104.001 ", ho_ten=" Nguyễn Văn An ", email="   ", lop_sinh_hoat=" 51.CNTT.A ")
+    assert sv_in.mssv == "51.01.104.001"
     assert sv_in.ho_ten == "Nguyễn Văn An"
     assert sv_in.email is None
-    assert sv_in.lop_sinh_hoat == "22CNTT1"
+    assert sv_in.lop_sinh_hoat == "51.CNTT.A"
 
     _assert_raises_validation_error(lambda: SinhVienCreate(mssv="", ho_ten="An"), "empty mssv")
     _assert_raises_validation_error(lambda: SinhVienUpdate(ho_ten=None), "explicit null ho_ten in update")
@@ -135,7 +135,7 @@ def test_schemas_validation_and_sanitization():
         "bool as thoi_luong_phut",
     )
     _assert_raises_validation_error(
-        lambda: SinhVienCreate(mssv="22110002", ho_ten="An", email="not-an-email"),
+        lambda: SinhVienCreate(mssv="51.01.103.072", ho_ten="An", email="not-an-email"),
         "invalid email format",
     )
     _assert_raises_validation_error(
