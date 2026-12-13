@@ -2,7 +2,7 @@
 
 # Lộ trình phát triển
 
-Danh sách các tính năng hiện có trên nhánh `v1.x` và các hạng mục dự kiến triển khai ở các phiên bản sau của GraphTheory_HTTPS.
+Danh sách các tính năng hiện có trên nhánh `v1.x` và các hạng mục dự kiến triển khai ở các phiên bản sau của hệ thống HTTPS.
 
 ---
 
