@@ -1503,7 +1503,6 @@ function updateCalendarExportButtons(activeFormat = "") {
     !isCalendarLoadFailed;
   [
     ["btn-export-calendar-xlsx", "xlsx"],
-    ["btn-export-calendar-csv", "csv"],
   ].forEach(([id, fmt]) => {
     const btn = document.getElementById(id);
     if (!btn) return;
