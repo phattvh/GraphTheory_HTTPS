@@ -56,6 +56,21 @@
       border-color: #a7f3d0;
       color: #065f46;
     }
+    #demo-step-slider {
+      flex: 1 1 160px;
+      min-width: 140px;
+      height: 7px;
+      accent-color: #2563eb;
+      cursor: pointer;
+    }
+    .demo-algo-btn {
+      background-color: #ffffff;
+      color: #475569;
+    }
+    .demo-algo-btn.is-active {
+      background-color: #2563eb;
+      color: #ffffff;
+    }
     :root {
       --graph-drag-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
     }
@@ -320,6 +335,115 @@
             >
               Chú thích: Trọng số cạnh là số sinh viên bị trùng lịch
             </div>
+          </div>
+
+          <!-- Thanh chạy mô phỏng từng bước thuật toán DSatur & Welsh-Powell -->
+          <div id="graph-demo-player" class="px-5 py-3 border-t border-slate-200 bg-slate-50/90 space-y-2 text-xs no-print">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden shrink-0" role="group" aria-label="Chọn thuật toán mô phỏng">
+                <button
+                  id="demo-algo-dsatur"
+                  type="button"
+                  onclick="setDemoAlgorithm('DSATUR')"
+                  aria-pressed="true"
+                  class="demo-algo-btn is-active px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer"
+                >
+                  DSatur
+                </button>
+                <button
+                  id="demo-algo-wp"
+                  type="button"
+                  onclick="setDemoAlgorithm('WELSH_POWELL')"
+                  aria-pressed="false"
+                  class="demo-algo-btn px-2.5 py-1.5 text-xs font-semibold border-l border-slate-300 transition cursor-pointer"
+                >
+                  Welsh-Powell
+                </button>
+              </div>
+
+              <div class="inline-flex items-center gap-1 shrink-0" role="group" aria-label="Điều khiển chạy từng bước">
+                <button
+                  id="btn-demo-reset"
+                  type="button"
+                  onclick="resetDemoPlayer()"
+                  title="Đặt lại về bước 0"
+                  aria-label="Đặt lại mô phỏng về bước 0"
+                  class="w-7 h-7 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center transition cursor-pointer"
+                >
+                  ↺
+                </button>
+                <button
+                  id="btn-demo-prev"
+                  type="button"
+                  onclick="stepDemoPrev()"
+                  title="Bước trước (←)"
+                  aria-label="Bước trước"
+                  class="w-7 h-7 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center transition cursor-pointer"
+                >
+                  ‹
+                </button>
+                <button
+                  id="btn-demo-play"
+                  type="button"
+                  onclick="toggleDemoPlayback()"
+                  title="Phát / Tạm dừng (Space)"
+                  aria-label="Phát hoặc tạm dừng mô phỏng"
+                  class="inline-flex items-center gap-1.5 px-3 h-7 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-xs transition cursor-pointer"
+                >
+                  <span id="demo-play-icon" aria-hidden="true">▶</span>
+                  <span id="demo-play-label">Phát</span>
+                </button>
+                <button
+                  id="btn-demo-next"
+                  type="button"
+                  onclick="stepDemoNext()"
+                  title="Bước tiếp (→)"
+                  aria-label="Bước tiếp"
+                  class="w-7 h-7 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center transition cursor-pointer"
+                >
+                  ›
+                </button>
+              </div>
+
+              <input
+                id="demo-step-slider"
+                type="range"
+                min="0"
+                max="0"
+                step="1"
+                value="0"
+                oninput="seekDemoStep(this.value)"
+                aria-label="Tua tiến độ các bước thuật toán"
+              />
+
+              <span id="demo-step-counter" class="px-2 py-1 rounded-md bg-white border border-slate-200 font-mono text-[11px] font-semibold text-slate-700 tabular-nums shrink-0">
+                Bước 0 / 0
+              </span>
+
+              <select
+                id="demo-speed-select"
+                onchange="setDemoSpeed(this.value)"
+                aria-label="Tốc độ mô phỏng"
+                class="h-7 px-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
+              >
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1x</option>
+                <option value="2">2x</option>
+              </select>
+
+              <button
+                id="btn-demo-restore"
+                type="button"
+                onclick="restoreSavedGraphSchedule()"
+                class="hidden px-2.5 h-7 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer shrink-0"
+              >
+                Về lịch đã lưu
+              </button>
+            </div>
+
+            <p id="demo-step-narration" class="text-xs text-slate-600 leading-relaxed truncate" aria-live="polite">
+              Chọn DSatur hoặc Welsh-Powell rồi nhấn Phát (▶) hoặc Bước tiếp (›) để xem mô phỏng từng bước tô màu.
+            </p>
           </div>
 
           <!-- Bảng chú giải màu ứng với từng Ca thi (Click để lọc & kiểm chứng 0 cạnh cùng màu) -->
