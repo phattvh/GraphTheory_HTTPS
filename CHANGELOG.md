@@ -8,6 +8,17 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ---
 
+## [1.3.1] - 2026-12-13
+
+Bản phát hành bảo trì mở rộng ghi nhật ký thao tác (`audit_log`) cho toàn bộ thao tác CRUD trên cả 5 danh mục quản trị và đồng bộ hủy cache khi xóa hàng loạt.
+
+### Sửa lỗi và bổ sung
+- **Ghi nhật ký đầy đủ cho CRUD (`backend/routers/master_data.py`):** Tự động ghi `CRUD_CREATE`, `CRUD_UPDATE`, `CRUD_DELETE` và `CRUD_BULK_DELETE` vào bảng `audit_log` cho tất cả 5 danh mục (`ky_thi`, `mon_hoc`, `sinh_vien`, `phong_thi`, `dang_ky_thi`), bao gồm xóa sinh viên kèm tài khoản và xóa hàng loạt.
+- **Đồng bộ cache:** Bổ sung hủy TTL cache (`invalidate_exam_cache()`) sau thao tác xóa hàng loạt và thêm/xóa sinh viên kèm tài khoản.
+- **Kiểm thử và tài liệu:** Bổ sung kiểm chứng hành động `CRUD_*` trong `tests/lifecycle_audit_pagination_test.py` và cập nhật `docs/11. User guide.md`.
+
+---
+
 ## [1.3.0] - 2026-12-13
 
 Bản phát hành bổ sung cổng tài liệu trực tuyến Docusaurus (triển khai tại `https://https.runs-on.dev`), hợp nhất dữ liệu mẫu theo 9 học phần CNTT HCMUE (`COMP1010`–`COMP1701`) và tối ưu mượt giao diện đồ thị, lịch thi cùng hiệu ứng nền.
