@@ -489,7 +489,7 @@ function setStatsErrorState(message = "") {
 }
 
 /**
- * Gọi API GET /api/v1/exams/{examId}/stats?top_n=5 và cập nhật KPI + 4 biểu đồ Chart.js.
+ * Gọi API GET /api/v1/exams/{examId}/stats?top_n=5 và cập nhật KPI + 2 biểu đồ Chart.js.
  * @param {number|string} examId
  * @param {Record<string, any>|null} examMeta
  */
