@@ -42,6 +42,18 @@ def test_graph_html_elements():
         'id="graph-feedback-banner"',
         'id="graph-feedback-text"',
         'onclick="hideGraphFeedback()"',
+        'id="graph-demo-player"',
+        'id="demo-algo-dsatur"',
+        'id="demo-algo-wp"',
+        'id="btn-demo-reset"',
+        'id="btn-demo-prev"',
+        'id="btn-demo-play"',
+        'id="btn-demo-next"',
+        'id="demo-step-slider"',
+        'id="demo-step-counter"',
+        'id="demo-speed-select"',
+        'id="demo-step-narration"',
+        'id="btn-demo-restore"',
         'id="graph-legend"',
         'id="graph-canvas-stage"',
         'id="graph-inspector-panel"',
@@ -174,6 +186,19 @@ const elements = {
   "graph-zoom-label": makeEl("span"),
   "graph-feedback-banner": makeEl("div", ["hidden"]),
   "graph-feedback-text": makeEl("span"),
+  "demo-algo-dsatur": makeEl("button", ["is-active"]),
+  "demo-algo-wp": makeEl("button"),
+  "btn-demo-reset": makeEl("button"),
+  "btn-demo-prev": makeEl("button"),
+  "btn-demo-play": makeEl("button"),
+  "btn-demo-next": makeEl("button"),
+  "demo-play-icon": makeEl("span"),
+  "demo-play-label": makeEl("span"),
+  "demo-step-slider": makeEl("input"),
+  "demo-step-counter": makeEl("span"),
+  "demo-speed-select": makeEl("select"),
+  "demo-step-narration": makeEl("p"),
+  "btn-demo-restore": makeEl("button", ["hidden"]),
 };
 
 let capturedConfig = null;
@@ -433,6 +458,26 @@ assert.strictEqual(elements["graph-feedback-banner"].classList.contains("is-erro
 assert.ok(elements["graph-feedback-text"].textContent.includes("chưa được xếp lịch"));
 sandbox.hideGraphFeedback();
 assert.strictEqual(elements["graph-feedback-banner"].classList.contains("hidden"), true);
+
+// Kiểm tra thanh chạy từng bước DSatur & Welsh-Powell (không ghi đè currentShiftByNode thật)
+const savedShiftsBeforeDemo = JSON.stringify(vm.runInContext("currentShiftByNode", sandbox));
+sandbox.setDemoAlgorithm("DSATUR");
+assert.strictEqual(elements["demo-step-counter"].textContent, "Bước 0 / 10");
+sandbox.stepDemoNext();
+assert.strictEqual(elements["demo-step-counter"].textContent, "Bước 1 / 10");
+assert.ok(elements["demo-step-narration"].textContent.includes("DSatur chọn"));
+assert.ok(elements["demo-step-narration"].textContent.includes("sat="));
+sandbox.seekDemoStep(4);
+assert.strictEqual(elements["demo-step-counter"].textContent, "Bước 4 / 10");
+sandbox.stepDemoPrev();
+assert.strictEqual(elements["demo-step-counter"].textContent, "Bước 3 / 10");
+sandbox.setDemoAlgorithm("WELSH_POWELL");
+sandbox.stepDemoNext();
+assert.ok(elements["demo-step-narration"].textContent.includes("Welsh-Powell chọn"));
+assert.ok(elements["demo-step-narration"].textContent.includes("bậc giảm dần"));
+sandbox.restoreSavedGraphSchedule();
+assert.strictEqual(elements["demo-step-counter"].textContent, "Bước 0 / 10");
+assert.strictEqual(JSON.stringify(vm.runInContext("currentShiftByNode", sandbox)), savedShiftsBeforeDemo);
 
 // Kiểm tra click node & click edge cập nhật Inspector
 eventHandlers["tap:node"]({ target: { id: () => "COMP1712" } });
