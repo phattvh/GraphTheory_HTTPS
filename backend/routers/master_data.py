@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, contains_eager
 
 from backend.core.database import get_db
 from backend.core.security import get_current_user, get_password_hash, require_admin
-from backend.models.models import CaThi, DangKyThi, KyThi, MonHoc, NguoiDung, PhongThi, SinhVien
+from backend.models.models import CaThi, DangKyThi, KyThi, LichThi, MonHoc, NguoiDung, PhongThi, SinhVien
 from backend.schemas.master_data import (
     BulkDeleteFailedItem,
     BulkDeleteOut,
@@ -500,8 +500,12 @@ def _clear_exam_schedule_if_reset_to_init(
     prev_status: str,
     next_status: Optional[str],
 ) -> bool:
-    """Xóa toàn bộ ca_thi (và lich_thi qua CASCADE) khi đưa kỳ thi về trạng thái khoi_tao."""
+    """Xóa toàn bộ lich_thi và ca_thi khi đưa kỳ thi về trạng thái khoi_tao (an toàn cả Postgres & SQLite)."""
     if next_status == "khoi_tao" and prev_status != "khoi_tao":
+        ca_ids_subq = db.query(CaThi.id).filter(CaThi.ky_thi_id == exam_id)
+        db.query(LichThi).filter(LichThi.ca_thi_id.in_(ca_ids_subq)).delete(
+            synchronize_session=False
+        )
         db.query(CaThi).filter(CaThi.ky_thi_id == exam_id).delete(synchronize_session=False)
         return True
     return False

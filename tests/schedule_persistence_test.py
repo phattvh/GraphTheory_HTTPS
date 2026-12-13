@@ -423,6 +423,65 @@ def test_persist_validation_edge_cases() -> None:
         db.close()
 
 
+def test_reset_exam_status_to_khoi_tao_clears_ca_thi_and_lich_thi() -> None:
+    """Test 8: PATCH /api/v1/ky-thi/{id}/trang-thai (da_xep_lich -> khoi_tao) xóa sạch ca_thi & lich_thi."""
+    db = SessionLocal()
+    temp_code = "KT_TEMP_RESET_INIT_CLEAR"
+    try:
+        db.query(KyThi).filter(KyThi.ma_ky_thi == temp_code).delete()
+        temp_exam = KyThi(
+            ma_ky_thi=temp_code,
+            ten_ky_thi="Kỳ thi kiểm thử reset về khoi_tao",
+            ngay_bat_dau=date(2026, 12, 1),
+            ngay_ket_thuc=date(2026, 12, 10),
+            so_ca_moi_ngay=4,
+            trang_thai="khoi_tao",
+        )
+        db.add(temp_exam)
+        db.flush()
+
+        sv = db.query(SinhVien).first()
+        course = db.query(MonHoc).first()
+        admin = db.query(NguoiDung).filter(NguoiDung.vai_tro == "admin").first()
+        assert sv is not None and course is not None and admin is not None
+
+        db.add(DangKyThi(ky_thi_id=temp_exam.id, sinh_vien_id=sv.id, mon_hoc_id=course.id))
+        db.commit()
+
+        # 1. Xếp lịch và lưu DB (trang_thai -> da_xep_lich)
+        run_res = run_exam_schedule(db, temp_exam.id, algorithm="DSATUR", persist=True)
+        assert run_res["trang_thai"] == "da_xep_lich"
+        ca_ids_before = [c.id for c in db.query(CaThi).filter(CaThi.ky_thi_id == temp_exam.id).all()]
+        assert len(ca_ids_before) == 1
+        assert db.query(LichThi).filter(LichThi.ca_thi_id.in_(ca_ids_before)).count() == 1
+
+        # 2. Gọi PATCH đặt lại trạng thái về khoi_tao
+        token = create_access_token(
+            {"sub": admin.ten_dang_nhap, "vai_tro": admin.vai_tro, "mssv": admin.mssv}
+        )
+        patch_status, patch_body = asyncio.run(
+            _asgi_call(
+                "PATCH",
+                f"/api/v1/ky-thi/{temp_exam.id}/trang-thai",
+                body={"trang_thai": "khoi_tao"},
+                token=token,
+            )
+        )
+        assert patch_status == 200, f"PATCH reset khoi_tao lỗi {patch_status}: {patch_body}"
+        assert patch_body["trang_thai"] == "khoi_tao"
+
+        # 3. Xác nhận cả ca_thi và lich_thi đều bị xóa sạch 100%
+        db.expire_all()
+        assert db.query(CaThi).filter(CaThi.ky_thi_id == temp_exam.id).count() == 0
+        assert db.query(LichThi).filter(LichThi.ca_thi_id.in_(ca_ids_before)).count() == 0
+        print("[PASS] Test 8: Reset trang_thai da_xep_lich -> khoi_tao xóa sạch 100% ca_thi & lich_thi.")
+    finally:
+        db.rollback()
+        db.query(KyThi).filter(KyThi.ma_ky_thi == temp_code).delete()
+        db.commit()
+        db.close()
+
+
 if __name__ == "__main__":
     test_persist_exam_schedule_inserts_ca_thi_lich_thi_and_updates_status()
     test_rerun_replaces_old_schedule_atomically()
@@ -430,4 +489,5 @@ if __name__ == "__main__":
     test_dry_run_persist_false_and_split_room_notes()
     test_end_to_end_post_schedule_then_get_schedule_api()
     test_persist_validation_edge_cases()
+    test_reset_exam_status_to_khoi_tao_clears_ca_thi_and_lich_thi()
     print("\nALL ACID SCHEDULE PERSISTENCE TESTS PASSED 100%!")
