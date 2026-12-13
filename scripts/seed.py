@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Idempotent database seed script for GraphTheory_HTTPS (TV3 — Day 6, refined v1.2.2).
+"""Idempotent database seed script for GraphTheory_HTTPS (TV3 — Day 6, refined v1.2.3).
 
 Nạp dữ liệu mẫu chuẩn gọn đẹp vào PostgreSQL 16 (chạy trong container fastapi):
 - 1 kỳ thi mẫu duy nhất (KTHK1_2026)
 - 9 học phần chuyên môn bắt buộc ngành CNTT (COMP1010..COMP1701, theo CTĐT ĐH Sư phạm TP.HCM)
-- 42 sinh viên (22110001..22110042)
+- 42 sinh viên chuẩn MSSV ĐH Sư phạm TP.HCM (21 SV CNTT 51.01.104.xxx + 21 SV Sư phạm Tin học 51.01.103.xxx)
 - 10 phòng thi (A101..C303)
 - 84 lượt đăng ký thi tạo đúng 14 cạnh xung đột thưa (lõi Crown S_4 + môn COMP1701):
   + Trực quan, thoáng đẹp trên Cytoscape.js và tối ưu cho mô phỏng từng bước DSatur vs Welsh-Powell
   + DSatur xếp tối ưu trong 3 ca thi vs Welsh-Powell cần 4 ca thi (0% xung đột)
-- Tài khoản mẫu: admin / admin123 và sv01 / student123 (gắn MSSV 22110001)
+- Tài khoản mẫu: admin / admin123 và sv01 / student123 (gắn MSSV 51.01.104.001)
 
 Cách chạy:
     docker compose exec fastapi python scripts/seed.py
@@ -42,6 +42,7 @@ SEED_RANDOM_STATE = 42
 SEED_EXAM_CODE = "KTHK1_2026"
 SEED_STUDENT_USERNAME = "sv01"
 SEED_STUDENT_PASSWORD = "student123"
+SEED_DEMO_STUDENT_MSSV = "51.01.104.001"
 SEED_STUDENTS_COUNT = 42
 
 SEED_EXAM: Dict[str, Any] = {
@@ -102,23 +103,40 @@ SEED_ROOMS: List[Dict[str, Any]] = [
 _LAST_NAMES = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ", "Đặng"]
 _MIDDLE_NAMES = ["Văn", "Thị", "Minh", "Quốc", "Ngọc", "Hoàng", "Thanh", "Đức", "Anh", "Gia"]
 _FIRST_NAMES = ["An", "Bình", "Châu", "Dũng", "Hà", "Hải", "Hưng", "Khôi", "Linh", "Nam"]
-_CLASSES = ["22CNTT1", "22CNTT2", "22KTPM1", "22HTTT1"]
+_CLASSES_BY_MAJOR = {
+    "104": ["51.CNTT.A", "51.CNTT.B"],
+    "103": ["51.SPTIN.A", "51.SPTIN.B"],
+}
+_STUDENT_SUFFIXES_BY_MAJOR = {
+    "104": [1, 8, 15, 23, 31, 42, 54, 63, 75, 84, 96, 105, 114, 126, 138, 147, 159, 168, 177, 189, 195],
+    "103": [5, 12, 19, 27, 34, 46, 53, 61, 72, 81, 88, 95, 102, 115, 124, 133, 142, 150, 162, 174, 186],
+}
 
 
 def build_seed_students(count: int = SEED_STUDENTS_COUNT) -> List[Dict[str, str]]:
-    """Tạo danh sách sinh viên mẫu (22110001..22110042) có tính lặp lại."""
+    """Tạo danh sách sinh viên mẫu chuẩn MSSV ĐH Sư phạm TP.HCM (51.01.104.xyz & 51.01.103.xyz)."""
     students: List[Dict[str, str]] = []
     for idx in range(count):
-        mssv = f"2211{idx + 1:04d}"
+        major_code = "104" if idx % 2 == 0 else "103"
+        major_rank = idx // 2
+        suffix_pool = _STUDENT_SUFFIXES_BY_MAJOR[major_code]
+        student_num = (
+            suffix_pool[major_rank]
+            if major_rank < len(suffix_pool)
+            else 200 + (major_rank - len(suffix_pool))
+        )
+        mssv = f"51.01.{major_code}.{student_num:03d}"
+        mssv_digits = mssv.replace(".", "")
         ho = _LAST_NAMES[idx % len(_LAST_NAMES)]
         dem = _MIDDLE_NAMES[(idx // len(_LAST_NAMES)) % len(_MIDDLE_NAMES)]
         ten = _FIRST_NAMES[(idx * 3 + 1) % len(_FIRST_NAMES)]
-        lop = _CLASSES[idx % len(_CLASSES)]
+        major_classes = _CLASSES_BY_MAJOR[major_code]
+        lop = major_classes[major_rank % len(major_classes)]
         students.append(
             {
                 "mssv": mssv,
                 "ho_ten": f"{ho} {dem} {ten}",
-                "email": f"sv{mssv}@univ.edu.vn",
+                "email": f"{mssv_digits}@student.hcmue.edu.vn",
                 "lop_sinh_hoat": lop,
             }
         )
@@ -182,7 +200,7 @@ def seed_database(db: Optional[Session] = None) -> Dict[str, Any]:
                 created["courses"] += 1
         session.flush()
 
-        # 3. Sinh viên mẫu (42 SV: 22110001..22110042)
+        # 3. Sinh viên mẫu (42 SV: 51.01.104.xxx & 51.01.103.xxx)
         seed_students = build_seed_students(SEED_STUDENTS_COUNT)
         existing_students = {
             s.mssv: s
@@ -238,7 +256,7 @@ def seed_database(db: Optional[Session] = None) -> Dict[str, Any]:
                 existing_regs.add((sv_id, mh_id))
                 created["registrations"] += 1
 
-        # 6. Đảm bảo tài khoản quản trị (admin) và sinh viên mẫu (sv01 -> 22110001) đều tồn tại
+        # 6. Đảm bảo tài khoản quản trị (admin) và sinh viên mẫu (sv01 -> 51.01.104.001) đều tồn tại
         admin_user = (
             session.query(NguoiDung)
             .filter(NguoiDung.ten_dang_nhap == "admin")
@@ -257,7 +275,7 @@ def seed_database(db: Optional[Session] = None) -> Dict[str, Any]:
             )
             created["users"] += 1
 
-        demo_sv = existing_students["22110001"]
+        demo_sv = existing_students[SEED_DEMO_STUDENT_MSSV]
         demo_user = (
             session.query(NguoiDung)
             .filter(NguoiDung.ten_dang_nhap == SEED_STUDENT_USERNAME)
@@ -335,7 +353,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     print("=== NẠP DỮ LIỆU MẪU THÀNH CÔNG (scripts/seed.py) ===")
     print(f"  - Kỳ thi ({SEED_EXAM_CODE}):     tổng {t['exams']:>3} (thêm mới: {c['exams']})")
     print(f"  - Môn học (COMP1010..COMP1701): tổng {t['courses']:>3} (thêm mới: {c['courses']})")
-    print(f"  - Sinh viên (22110001..):  tổng {t['students']:>3} (thêm mới: {c['students']})")
+    print(f"  - Sinh viên (51.01.103/104.xxx): tổng {t['students']:>3} (thêm mới: {c['students']})")
     print(f"  - Phòng thi (A101..C303):  tổng {t['rooms']:>3} (thêm mới: {c['rooms']})")
     print(f"  - Đăng ký thi (14 cạnh):   tổng {t['registrations']:>3} (thêm mới: {c['registrations']})")
     print(f"  - Tài khoản demo (admin/sv01): thêm mới {c['users']} (sv01 pass: {SEED_STUDENT_PASSWORD})")

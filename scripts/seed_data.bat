@@ -109,7 +109,7 @@ echo   - Swagger API:     https://localhost/docs
 echo.
 echo   Tai khoan mac dinh:
 echo     * Admin:     admin / admin123
-echo     * Sinh vien: sv01  / student123  (MSSV: 22110001)
+echo     * Sinh vien: sv01  / student123  (MSSV: 51.01.104.001)
 echo ======================================================================
 echo.
 pause
