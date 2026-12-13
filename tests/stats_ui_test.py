@@ -2,7 +2,7 @@
 Kiểm tra giao diện Thống kê & Phân tích (UC13, UC14 UI):
 - Nhúng thư viện Chart.js v4 qua CDN (kèm SRI sha384) trong web/stats.html
 - 4 thẻ KPI tổng quan đồng nhất (Môn/|E|, SV/Lượt thi, Số ca χ(G), Tỷ lệ lấp đầy phòng TB)
-- 2 biểu đồ Chart.js: (1) Tỷ lệ lấp đầy phòng theo từng Ca thi (không vẽ thời gian ms),
+- 2 biểu đồ Chart.js cốt lõi đặt ngang 1 hàng: (1) So sánh số ca thi DSatur vs Welsh-Powell,
   (2) Phân bố số môn thi trong 1 ngày của sinh viên (Doughnut Chart)
 - Bảng chi tiết phân bổ từng Ca thi & chuyển đổi kỳ thi trong stats.js
 """
@@ -51,15 +51,15 @@ def test_stats_html_chartjs_cdn_and_canvases():
         'id="kpi-room-utilization"',
         "<canvas",
         'id="chart-algo-comparison"',
-        'id="chart-top-degree-courses"',
-        'id="chart-shift-utilization"',
         'id="chart-daily-exam-distribution"',
         'id="stats-shift-summary-tbody"',
         'src="/js/admin/stats.js"',
     ]:
         assert required_marker in html, f"web/stats.html thiếu thành phần bắt buộc: {required_marker}"
 
-    assert html.count("<canvas") >= 4, "web/stats.html phải có đủ 4 khung <canvas> biểu đồ Chart.js"
+    assert html.count("<canvas") == 2, "web/stats.html phải có đúng 2 khung <canvas> biểu đồ Chart.js cốt lõi"
+    for removed_chart_id in ['id="chart-top-degree-courses"', 'id="chart-shift-utilization"']:
+        assert removed_chart_id not in html, f"web/stats.html không được còn biểu đồ đã tinh gọn: {removed_chart_id}"
     assert "Thời gian chạy (ms)" not in js, "Không vẽ cột thời gian chạy (ms) không cần thiết trên biểu đồ"
     for removed_clutter in [
         "kpi-total-edges-sub",
@@ -82,8 +82,6 @@ def test_stats_html_chartjs_cdn_and_canvases():
         "function renderStatsKpiCards",
         "function renderStatsShiftSummaryTable",
         "function buildAlgoComparisonChartConfig",
-        "function buildTopDegreeCoursesChartConfig",
-        "function buildShiftUtilizationChartConfig",
         "function buildDailyExamDistributionChartConfig",
         "function mapExamStatsApiToDataset",
         "function loadExamStatsFromApi",
@@ -147,8 +145,6 @@ const elements = {
   "kpi-room-utilization": makeEl("div"),
   "stats-shift-summary-tbody": makeEl("tbody"),
   "chart-algo-comparison": makeEl("canvas"),
-  "chart-top-degree-courses": makeEl("canvas"),
-  "chart-shift-utilization": makeEl("canvas"),
   "chart-daily-exam-distribution": makeEl("canvas"),
 };
 
@@ -229,10 +225,10 @@ vm.runInContext(`
   };
 `, sandbox);
 
-// 1. Khởi tạo kỳ thi KTHK1_2026: tạo đủ 4 biểu đồ Chart.js & bảng 4 ca thi
+// 1. Khởi tạo kỳ thi KTHK1_2026: tạo đúng 2 biểu đồ Chart.js cốt lõi & bảng 4 ca thi
 const res = sandbox.initStatsCharts("KTHK1_2026");
-assert.ok(res && res.algoComparisonChart && res.topDegreeChart && res.shiftChart && res.dailyExamChart);
-assert.strictEqual(createdCharts.length, 4);
+assert.ok(res && res.algoComparisonChart && res.dailyExamChart);
+assert.strictEqual(createdCharts.length, 2);
 assert.strictEqual(elements["stats-exam-heading"].textContent, "Thống kê & phân tích kỳ thi");
 assert.strictEqual(elements["stats-year-select"].value, "2026 - 2027");
 assert.strictEqual(elements["stats-exam-select"].value, "KTHK1_2026");
@@ -248,20 +244,7 @@ assert.ok(
     .includes("tối ưu hơn 1 ca")
 );
 
-// Biểu đồ 2: Top 5 môn có bậc xung đột deg(v) cao nhất (Horizontal Bar)
-assert.strictEqual(res.topDegreeChart.config.type, "bar");
-assert.strictEqual(res.topDegreeChart.config.options.indexAxis, "y");
-assert.strictEqual(res.topDegreeChart.config.data.labels.length, 5);
-assert.deepStrictEqual(Array.from(res.topDegreeChart.config.data.datasets[0].data), [11, 10, 9, 8, 7]);
-assert.ok(
-  res.topDegreeChart.config.options.plugins.tooltip.callbacks
-    .label({ dataIndex: 0, parsed: { x: 11 } })
-    .includes("deg(v) = 11")
-);
-
-assert.strictEqual(res.shiftChart.config.type, "bar");
-assert.deepStrictEqual(Array.from(res.shiftChart.config.data.labels), ["Ca 1", "Ca 2", "Ca 3", "Ca 4"]);
-assert.strictEqual(res.shiftChart.config.data.datasets.length, 1);
+// Biểu đồ 2: Phân bố số môn thi trong 1 ngày của sinh viên (Doughnut)
 assert.strictEqual(res.dailyExamChart.config.type, "doughnut");
 assert.deepStrictEqual(
   Array.from(res.dailyExamChart.config.data.datasets[0].data),
@@ -282,20 +265,17 @@ assert.strictEqual(elements["kpi-min-shifts"].textContent, "4 ca");
 assert.strictEqual(elements["kpi-room-utilization"].textContent, "75.0%");
 assert.strictEqual(elements["stats-shift-summary-tbody"].children.length, 4);
 
-// 2. Chuyển Năm học sang 2025 - 2026: tự lọc #stats-exam-select chỉ còn kỳ thi năm 2025 - 2026 & vẽ lại 4 chart
+// 2. Chuyển Năm học sang 2025 - 2026: tự lọc #stats-exam-select chỉ còn kỳ thi năm 2025 - 2026 & vẽ lại 2 chart
 elements["stats-year-select"].value = "2025 - 2026";
 const res2 = sandbox.handleStatsYearChange();
-assert.ok(res2 && res2.algoComparisonChart && res2.topDegreeChart && res2.shiftChart && res2.dailyExamChart);
+assert.ok(res2 && res2.algoComparisonChart && res2.dailyExamChart);
 assert.strictEqual(res.algoComparisonChart.destroyed, true);
-assert.strictEqual(res.topDegreeChart.destroyed, true);
-assert.strictEqual(res.shiftChart.destroyed, true);
 assert.strictEqual(res.dailyExamChart.destroyed, true);
 assert.strictEqual(elements["stats-exam-select"].value, "KTHK2_2025");
 assert.strictEqual(elements["stats-exam-select"].children.length, 1);
 assert.strictEqual(elements["kpi-total-courses"].textContent, "12 môn");
 assert.strictEqual(elements["kpi-room-utilization"].textContent, "71.4%");
 assert.deepStrictEqual(Array.from(res2.algoComparisonChart.config.data.datasets[0].data), [4, 4]);
-assert.deepStrictEqual(Array.from(res2.topDegreeChart.config.data.datasets[0].data), [9, 8, 7, 6, 5]);
 assert.deepStrictEqual(
   Array.from(res2.dailyExamChart.config.data.datasets[0].data),
   [56, 24, 5]
@@ -357,10 +337,9 @@ assert.strictEqual(
   };
 
   const apiCharts = await sandbox.loadStatsExamsFromApi();
-  assert.ok(apiCharts && apiCharts.algoComparisonChart && apiCharts.topDegreeChart);
+  assert.ok(apiCharts && apiCharts.algoComparisonChart && apiCharts.dailyExamChart);
   assert.deepStrictEqual(Array.from(apiCharts.algoComparisonChart.config.data.datasets[0].data), [5, 7]);
-  assert.strictEqual(apiCharts.topDegreeChart.config.data.labels.length, 5, "Phải cắt đúng Top 5 môn bậc cao nhất");
-  assert.deepStrictEqual(Array.from(apiCharts.topDegreeChart.config.data.labels), ["CS101", "CS102", "CS103", "CS104", "CS105"]);
+  assert.deepStrictEqual(Array.from(apiCharts.dailyExamChart.config.data.datasets[0].data), [180, 60, 10]);
   assert.strictEqual(elements["kpi-total-courses"].textContent, "20 môn");
   assert.strictEqual(elements["kpi-min-shifts"].textContent, "5 ca");
   assert.strictEqual(elements["stats-error-banner"].classList.contains("hidden"), true);
@@ -394,7 +373,7 @@ def test_caddy_serves_stats_assets():
     """Nếu container Caddy đang chạy, kiểm tra HTTP 200 OK cho /stats.html và /js/admin/stats.js."""
     try:
         for path, marker in [
-            ("/stats.html", 'id="chart-shift-utilization"'),
+            ("/stats.html", 'id="chart-algo-comparison"'),
             ("/js/admin/stats.js", "initStatsCharts"),
         ]:
             with urllib.request.urlopen(BASE_URL + path, context=SSL_CTX, timeout=3) as resp:
