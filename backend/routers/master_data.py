@@ -190,6 +190,14 @@ def _update_record(
     record = _get_or_404(db, model, record_id, not_found_detail)
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(record, key, value)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=conflict_detail,
+        )
     meta = _AUDIT_ENTITY_META.get(model)
     noun = meta[1] if meta else model.__tablename__
     label = meta[2](record) if meta else str(record.id)
@@ -220,6 +228,14 @@ def _delete_record(
     noun = meta[1] if meta else model.__tablename__
     label = meta[2](record) if meta else str(record_id)
     db.delete(record)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=conflict_detail,
+        )
     _record_crud_audit(
         db,
         model,
@@ -990,6 +1006,7 @@ def delete_sinh_vien(
                 NguoiDung.vai_tro == "sinh_vien",
             ).delete(synchronize_session=False)
             db.delete(sv)
+            db.flush()
             _record_crud_audit(
                 db,
                 SinhVien,
