@@ -176,10 +176,10 @@ class MonHocOut(MonHocBase):
 # 3. SINH VIÊN (UC03)
 # ---------------------------------------------------------------------------
 class SinhVienBase(BaseModel):
-    mssv: _required_str(20) = Field(..., examples=["22110001"])
+    mssv: _required_str(20) = Field(..., examples=["51.01.104.114"])
     ho_ten: _required_str(100) = Field(..., examples=["Nguyễn Văn An"])
-    email: _optional_str(100) = Field(default=None, examples=["an.nv@univ.edu.vn"])
-    lop_sinh_hoat: _optional_str(50) = Field(default=None, examples=["22CNTT1"])
+    email: _optional_str(100) = Field(default=None, examples=["5101104114@student.hcmue.edu.vn"])
+    lop_sinh_hoat: _optional_str(50) = Field(default=None, examples=["51.CNTT.A"])
 
     @field_validator("email", mode="after")
     @classmethod

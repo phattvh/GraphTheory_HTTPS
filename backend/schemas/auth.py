@@ -12,7 +12,7 @@ class LoginRequest(BaseModel):
 
     ten_dang_nhap: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
-    ] = Field(..., examples=["22110001"])
+    ] = Field(..., examples=["51.01.104.001"])
     mat_khau: str = Field(..., min_length=1, max_length=128, examples=["admin123"])
 
 

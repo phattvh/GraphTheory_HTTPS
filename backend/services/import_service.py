@@ -1134,10 +1134,10 @@ def fetch_export_rows(
 
 SAMPLE_TEMPLATE_ROWS: dict[str, list[Any]] = {
     "mon_hoc": ["COMP1701", "Lý thuyết đồ thị và ứng dụng", 90, 3],
-    "sinh_vien": ["22110099", "Nguyễn Minh Khôi", "khoi.nm@univ.edu.vn", "22CNTT1"],
+    "sinh_vien": ["51.01.104.114", "Nguyễn Minh Khôi", "5101104114@student.hcmue.edu.vn", "51.CNTT.A"],
     "ky_thi": ["KTHK2_2026", "Kỳ thi Học kỳ II 2026", "2026-06-01", "2026-06-15", 4, "khoi_tao"],
     "phong_thi": ["B205", "Phòng thi B205", 50, "Nhà B"],
-    "dang_ky_thi": ["KTHK1_2026", "COMP1701", "22110001"],
+    "dang_ky_thi": ["KTHK1_2026", "COMP1701", "51.01.104.001"],
 }
 
 
