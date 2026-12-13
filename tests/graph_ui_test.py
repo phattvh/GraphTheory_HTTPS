@@ -33,6 +33,11 @@ def test_graph_html_elements():
         'onclick="zoomOutGraph()"',
         'id="btn-graph-fit"',
         'onclick="resetGraphView()"',
+        'id="graph-zoom-slider"',
+        'min="40"',
+        'max="200"',
+        'step="1"',
+        'oninput="setGraphZoomPercent(this.value)"',
         'id="graph-zoom-label"',
         'id="graph-legend"',
         'id="graph-canvas-stage"',
@@ -162,6 +167,7 @@ const elements = {
   "graph-inspector-heading": makeEl("h2"),
   "graph-inspector-badge": makeEl("span"),
   "graph-inspector-details": makeEl("ul"),
+  "graph-zoom-slider": makeEl("input"),
   "graph-zoom-label": makeEl("span"),
 };
 
@@ -350,17 +356,35 @@ edges.forEach((e) => {
   );
 });
 
-// Kiểm tra zoom in / zoom out / fit
+// Kiểm tra zoom in / zoom out / slider (40% - 200%) / fit
 sandbox.zoomInGraph();
 assert.ok(currentZoom > 1.0, "zoomInGraph phải tăng mức zoom");
-assert.notStrictEqual(elements["graph-zoom-label"].textContent, "100%");
+assert.strictEqual(elements["graph-zoom-label"].textContent, "110%");
+assert.strictEqual(elements["graph-zoom-slider"].value, "110");
 
 sandbox.zoomOutGraph();
 assert.ok(Math.abs(currentZoom - 1.0) < 0.05, "zoomOutGraph phải đưa zoom về gần 100%");
+assert.strictEqual(elements["graph-zoom-slider"].value, "100");
+
+sandbox.setGraphZoomPercent(155);
+assert.strictEqual(currentZoom, 1.55);
+assert.strictEqual(elements["graph-zoom-label"].textContent, "155%");
+assert.strictEqual(elements["graph-zoom-slider"].value, "155");
+
+sandbox.setGraphZoomPercent(300);
+assert.strictEqual(currentZoom, 2.0, "Zoom tối đa phải bị chặn ở 200%");
+assert.strictEqual(elements["graph-zoom-label"].textContent, "200%");
+assert.strictEqual(elements["graph-zoom-slider"].value, "200");
+
+sandbox.setGraphZoomPercent(10);
+assert.strictEqual(currentZoom, 0.4, "Zoom tối thiểu phải bị chặn ở 40%");
+assert.strictEqual(elements["graph-zoom-label"].textContent, "40%");
+assert.strictEqual(elements["graph-zoom-slider"].value, "40");
 
 sandbox.resetGraphView();
 assert.strictEqual(fitCalls, 1);
 assert.strictEqual(elements["graph-zoom-label"].textContent, "100%");
+assert.strictEqual(elements["graph-zoom-slider"].value, "100");
 
 // Kiểm tra dùng bố cục mặc định Concentric thoáng đãng theo bậc đỉnh
 assert.strictEqual(capturedConfig.layout.name, "concentric");
@@ -378,6 +402,19 @@ const vLongOff = sandbox.computePerpendicularEdgeLabelOffset(0, 0, 0, 200, "120"
 assert.ok(vLongOff.x < vOff.x);
 const dOff = sandbox.computePerpendicularEdgeLabelOffset(0, 0, 100, 100, "3");
 assert.ok(dOff.x > 5 && dOff.y < -5);
+
+// Kiểm tra tự động ngắt 2 dòng cho mã học phần dài [Chữ][Số] và giữ 1 dòng cho mã ngắn
+assert.strictEqual(sandbox.formatNodeDisplayLabel("COMP1010"), "COMP\n1010");
+assert.strictEqual(sandbox.formatNodeDisplayLabel("MATH2001"), "MATH\n2001");
+assert.strictEqual(sandbox.formatNodeDisplayLabel("POLI-101"), "POLI\n101");
+assert.strictEqual(sandbox.formatNodeDisplayLabel("IT001"), "IT001");
+
+// Kiểm tra màu chữ trên đỉnh: đen (#0F172A) khi chưa xếp ca, trắng (#FFFFFF) khi đã có ca
+const nodeColorFn = capturedConfig.style[0].style.color;
+assert.strictEqual(typeof nodeColorFn, "function");
+assert.strictEqual(nodeColorFn({ data: () => 0 }), "#0F172A");
+assert.strictEqual(nodeColorFn({ data: () => null }), "#0F172A");
+assert.strictEqual(nodeColorFn({ data: () => 1 }), "#FFFFFF");
 
 // Kiểm tra click node & click edge cập nhật Inspector
 eventHandlers["tap:node"]({ target: { id: () => "COMP1712" } });
