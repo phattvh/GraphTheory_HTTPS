@@ -508,6 +508,11 @@ elements["graph-node-search"].value = "COMP1011";
 sandbox.clearGraphHighlight();
 assert.ok(elements["btn-graph-clear-focus"].classList.contains("hidden"));
 assert.strictEqual(elements["graph-node-search"].value, "");
+
+// Kiểm tra chấm tròn Legend 'Chưa xếp ca' đồng bộ nền trắng viền đen với node chưa tô màu
+const uncoloredLegendInfo = sandbox.getShiftColorInfo(0);
+assert.ok(uncoloredLegendInfo.dotClass.includes("bg-white"));
+assert.ok(uncoloredLegendInfo.dotClass.includes("border-slate-900"));
 """
     res = subprocess.run(
         ["node", "-e", script],

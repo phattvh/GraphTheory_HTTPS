@@ -276,7 +276,7 @@ function getShiftColorInfo(shift) {
     return {
       bg: UNCOLORED_NODE_STYLE.bg,
       border: UNCOLORED_NODE_STYLE.border,
-      dotClass: "bg-slate-400",
+      dotClass: "bg-white border border-slate-900",
       badgeClass: "bg-slate-100 text-slate-700",
       label: "Chưa xếp ca",
       timeRange: "",
