@@ -6,6 +6,10 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ## [Chưa phát hành]
 
+- **Dữ liệu mẫu thống nhất (`KTHK1_2026`):** Hợp nhất `scripts/seed.py` thành 1 kỳ thi thưa duy nhất với 9 học phần CNTT HCMUE (`COMP1010`–`COMP1701`, 14 cạnh, 42 sinh viên, 84 đăng ký, 10 phòng; DSatur 3 ca vs Welsh–Powell 4 ca) và cập nhật đồng bộ mẫu import, placeholder UI, OpenAPI schema cùng toàn bộ bộ kiểm thử.
+- **Giao diện đồ thị, lịch thi và hiệu năng frontend:** Điều chỉnh kích thước nút Cytoscape cho nhãn `COMPxxxx`, cải thiện giãn cách/batch rendering trên FullCalendar (`web/calendar.html`, `web/js/admin/calendar.js`), pre-render offscreen sprite cho `snowfall.js` (bỏ `shadowBlur` mỗi frame), dọn `matchMedia` trong `motion.js` và gỡ `backdrop-blur-sm` trên khung đồ thị.
+- **Cổng tài liệu Docusaurus (`website/`):** Dựng cổng tài liệu trực tuyến tại `https://https.runs-on.dev` kèm sơ đồ `architecture.svg`, mục Tin tức phát hành, tìm kiếm tiếng Việt, chuẩn hóa văn phong/sidebar tiếng Việt và đăng ký `tests/docs_website_test.py` (54 bộ kiểm thử).
+
 ---
 
 ## [1.2.1] - 2026-12-12
