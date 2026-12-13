@@ -5,9 +5,7 @@
  * - Nối API GET /api/v1/ky-thi và GET /api/v1/exams/{id}/stats?top_n=5
  * - 4 thẻ KPI tổng quan đồng nhất (Tổng môn |V|, Tổng SV, Số ca tối ưu χ(G), Tỷ lệ lấp đầy phòng TB)
  * - Biểu đồ 1 (Chart.js): Cột so sánh số ca thi DSatur vs Welsh-Powell (UC14)
- * - Biểu đồ 2 (Chart.js): Top 5 môn có bậc xung đột deg(v) cao nhất (Horizontal Bar — UC14)
- * - Biểu đồ 3 (Chart.js): Tỷ lệ lấp đầy phòng thi (%) theo từng Ca thi (UC13)
- * - Biểu đồ 4 (Chart.js): Phân bố số môn thi trong 1 ngày của sinh viên (Doughnut Chart — UC14)
+ * - Biểu đồ 2 (Chart.js): Phân bố số môn thi trong 1 ngày của sinh viên (Doughnut Chart — UC14)
  * - Bảng chi tiết phân bổ từng Ca thi, trạng thái Loading/Error, 100% DOM API an toàn (textContent)
  */
 
@@ -43,8 +41,6 @@ const SHIFT_BADGE_CLASSES = {
 };
 
 let algoComparisonChartInstance = null;
-let topDegreeChartInstance = null;
-let shiftUtilizationChartInstance = null;
 let dailyExamChartInstance = null;
 let activeStatsExamCode = "";
 let statsExamMetaByCode = {};
@@ -61,13 +57,6 @@ function getStatsDataset(examCode = activeStatsExamCode) {
   }
   const firstKey = Object.keys(STATS_EXAM_DATASETS)[0];
   return firstKey ? STATS_EXAM_DATASETS[firstKey] : EMPTY_STATS_DATASET;
-}
-
-function getUtilizationBarColor(percent) {
-  const val = Number(percent || 0);
-  if (val >= 95) return { bg: "rgba(220, 38, 38, 0.85)", border: "#b91c1c" };
-  if (val >= 80) return { bg: "rgba(217, 119, 6, 0.85)", border: "#b45309" };
-  return { bg: "rgba(37, 99, 235, 0.85)", border: "#1d4ed8" };
 }
 
 function getShiftStatusBadgeClass(status) {
@@ -249,147 +238,6 @@ function buildAlgoComparisonChartConfig(dataset) {
 }
 
 /**
- * Xây dựng cấu hình Chart.js cho Biểu đồ 2: Top 5 môn học có bậc xung đột deg(v) cao nhất (UC14 — TV4 Ngày 12).
- * @param {Record<string, any>} dataset
- */
-function buildTopDegreeCoursesChartConfig(dataset) {
-  const data = dataset || getStatsDataset();
-  const rawList = Array.isArray(data.top_degree_courses) ? data.top_degree_courses : [];
-  const top5 = [...rawList]
-    .sort((a, b) => Number(b.degree || 0) - Number(a.degree || 0))
-    .slice(0, 5);
-
-  const barPalette = [
-    { bg: "rgba(220, 38, 38, 0.85)", border: "#b91c1c" },
-    { bg: "rgba(234, 88, 12, 0.85)", border: "#c2410c" },
-    { bg: "rgba(217, 119, 6, 0.85)", border: "#b45309" },
-    { bg: "rgba(37, 99, 235, 0.85)", border: "#1d4ed8" },
-    { bg: "rgba(79, 70, 229, 0.82)", border: "#4338ca" },
-  ];
-
-  return {
-    type: "bar",
-    data: {
-      labels: top5.map((c) => `${c.ma_mon}`),
-      datasets: [
-        {
-          label: "Bậc xung đột deg(v)",
-          data: top5.map((c) => Number(c.degree || 0)),
-          backgroundColor: top5.map((_, idx) => barPalette[idx % barPalette.length].bg),
-          borderColor: top5.map((_, idx) => barPalette[idx % barPalette.length].border),
-          borderWidth: 1.5,
-          borderRadius: 6,
-          maxBarThickness: 32,
-        },
-      ],
-    },
-    options: {
-      indexAxis: "y",
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          display: false,
-        },
-        tooltip: {
-          callbacks: {
-            title: (items) => {
-              const idx = items && items[0] ? items[0].dataIndex : -1;
-              const c = top5[idx];
-              return c ? `${c.ma_mon} - ${c.ten_mon || ""}` : "";
-            },
-            label: (ctx) => {
-              const c = top5[ctx.dataIndex];
-              if (!c) return `deg(v) = ${ctx.parsed.x}`;
-              const extra = [];
-              if (c.so_sv != null) extra.push(`${c.so_sv} SV`);
-              if (c.total_conflict_weight != null) extra.push(`trọng số ${c.total_conflict_weight}`);
-              const suffix = extra.length > 0 ? ` (${extra.join(", ")})` : "";
-              return `deg(v) = ${c.degree} môn xung đột${suffix}`;
-            },
-          },
-        },
-      },
-      scales: {
-        x: {
-          beginAtZero: true,
-          ticks: {
-            stepSize: 1,
-            precision: 0,
-          },
-          title: {
-            display: true,
-            text: "Số môn xung đột deg(v)",
-            font: { size: 11, weight: "600" },
-          },
-        },
-      },
-    },
-  };
-}
-
-/**
- * Xây dựng cấu hình Chart.js cho Biểu đồ 3: Tỷ lệ lấp đầy phòng theo từng Ca thi.
- * @param {Record<string, any>} dataset
- */
-function buildShiftUtilizationChartConfig(dataset) {
-  const data = dataset || getStatsDataset();
-  const shifts = Array.isArray(data.shifts_breakdown) ? data.shifts_breakdown : [];
-  const colors = shifts.map((s) => getUtilizationBarColor(s.utilization_percent));
-
-  return {
-    type: "bar",
-    data: {
-      labels: shifts.map((s) => s.label),
-      datasets: [
-        {
-          label: "Tỷ lệ lấp đầy phòng (%)",
-          data: shifts.map((s) => s.utilization_percent),
-          backgroundColor: colors.map((c) => c.bg),
-          borderColor: colors.map((c) => c.border),
-          borderWidth: 1.5,
-          borderRadius: 6,
-          maxBarThickness: 56,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          display: false,
-        },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => {
-              const s = shifts[ctx.dataIndex];
-              if (!s) return `${ctx.parsed.y}%`;
-              return `${s.utilization_percent}% (${s.students}/${s.capacity_used} chỗ, ${s.course_count} môn, ${s.rooms_used} phòng)`;
-            },
-          },
-        },
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          max: 100,
-          ticks: {
-            stepSize: 20,
-            callback: (val) => `${val}%`,
-          },
-          title: {
-            display: true,
-            text: "Tỷ lệ lấp đầy (%)",
-            font: { size: 11, weight: "600" },
-          },
-        },
-      },
-    },
-  };
-}
-
-/**
  * Xây dựng cấu hình Chart.js cho Biểu đồ 2: Phân bố số môn thi trong 1 ngày của Sinh viên (Doughnut Chart).
  * @param {Record<string, any>} dataset
  */
@@ -523,7 +371,7 @@ function syncStatsSelectors(academicYear, preferredExamCode) {
 }
 
 /**
- * Khởi tạo hoặc vẽ lại cả 4 khung canvas biểu đồ Chart.js trên trang Thống kê.
+ * Khởi tạo hoặc vẽ lại 2 khung canvas biểu đồ Chart.js cốt lõi trên trang Thống kê.
  * @param {string} examCode
  */
 function initStatsCharts(examCode = activeStatsExamCode) {
@@ -536,8 +384,6 @@ function initStatsCharts(examCode = activeStatsExamCode) {
   renderStatsShiftSummaryTable(dataset);
 
   const algoCanvas = document.getElementById("chart-algo-comparison");
-  const topDegreeCanvas = document.getElementById("chart-top-degree-courses");
-  const shiftCanvas = document.getElementById("chart-shift-utilization");
   const dailyExamCanvas = document.getElementById("chart-daily-exam-distribution");
 
   if (typeof window === "undefined" || typeof window.Chart !== "function") {
@@ -546,12 +392,6 @@ function initStatsCharts(examCode = activeStatsExamCode) {
 
   if (algoComparisonChartInstance && typeof algoComparisonChartInstance.destroy === "function") {
     algoComparisonChartInstance.destroy();
-  }
-  if (topDegreeChartInstance && typeof topDegreeChartInstance.destroy === "function") {
-    topDegreeChartInstance.destroy();
-  }
-  if (shiftUtilizationChartInstance && typeof shiftUtilizationChartInstance.destroy === "function") {
-    shiftUtilizationChartInstance.destroy();
   }
   if (dailyExamChartInstance && typeof dailyExamChartInstance.destroy === "function") {
     dailyExamChartInstance.destroy();
@@ -564,20 +404,6 @@ function initStatsCharts(examCode = activeStatsExamCode) {
     );
   }
 
-  if (topDegreeCanvas) {
-    topDegreeChartInstance = new window.Chart(
-      topDegreeCanvas,
-      buildTopDegreeCoursesChartConfig(dataset)
-    );
-  }
-
-  if (shiftCanvas) {
-    shiftUtilizationChartInstance = new window.Chart(
-      shiftCanvas,
-      buildShiftUtilizationChartConfig(dataset)
-    );
-  }
-
   if (dailyExamCanvas) {
     dailyExamChartInstance = new window.Chart(
       dailyExamCanvas,
@@ -587,8 +413,6 @@ function initStatsCharts(examCode = activeStatsExamCode) {
 
   return {
     algoComparisonChart: algoComparisonChartInstance,
-    topDegreeChart: topDegreeChartInstance,
-    shiftChart: shiftUtilizationChartInstance,
     dailyExamChart: dailyExamChartInstance,
   };
 }
