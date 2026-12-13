@@ -39,6 +39,9 @@ def test_graph_html_elements():
         'step="1"',
         'oninput="setGraphZoomPercent(this.value)"',
         'id="graph-zoom-label"',
+        'id="graph-feedback-banner"',
+        'id="graph-feedback-text"',
+        'onclick="hideGraphFeedback()"',
         'id="graph-legend"',
         'id="graph-canvas-stage"',
         'id="graph-inspector-panel"',
@@ -169,6 +172,8 @@ const elements = {
   "graph-inspector-details": makeEl("ul"),
   "graph-zoom-slider": makeEl("input"),
   "graph-zoom-label": makeEl("span"),
+  "graph-feedback-banner": makeEl("div", ["hidden"]),
+  "graph-feedback-text": makeEl("span"),
 };
 
 let capturedConfig = null;
@@ -415,6 +420,19 @@ assert.strictEqual(typeof nodeColorFn, "function");
 assert.strictEqual(nodeColorFn({ data: () => 0 }), "#0F172A");
 assert.strictEqual(nodeColorFn({ data: () => null }), "#0F172A");
 assert.strictEqual(nodeColorFn({ data: () => 1 }), "#FFFFFF");
+
+// Kiểm tra chặn công bố lịch thi khi kỳ thi chưa xếp lịch (khoi_tao) và hiển thị banner lỗi
+vm.runInContext(`
+  activeExamId = 1;
+  activeExamStatus = "khoi_tao";
+  currentShiftByNode = { IT001: 0, IT002: 0 };
+`, sandbox);
+sandbox.publishCurrentExamSchedule();
+assert.strictEqual(elements["graph-feedback-banner"].classList.contains("hidden"), false);
+assert.strictEqual(elements["graph-feedback-banner"].classList.contains("is-error"), true);
+assert.ok(elements["graph-feedback-text"].textContent.includes("chưa được xếp lịch"));
+sandbox.hideGraphFeedback();
+assert.strictEqual(elements["graph-feedback-banner"].classList.contains("hidden"), true);
 
 // Kiểm tra click node & click edge cập nhật Inspector
 eventHandlers["tap:node"]({ target: { id: () => "COMP1712" } });
