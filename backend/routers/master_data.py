@@ -494,6 +494,19 @@ def _validate_exam_schedule_dates(
         )
 
 
+def _clear_exam_schedule_if_reset_to_init(
+    db: Session,
+    exam_id: int,
+    prev_status: str,
+    next_status: Optional[str],
+) -> bool:
+    """Xóa toàn bộ ca_thi (và lich_thi qua CASCADE) khi đưa kỳ thi về trạng thái khoi_tao."""
+    if next_status == "khoi_tao" and prev_status != "khoi_tao":
+        db.query(CaThi).filter(CaThi.ky_thi_id == exam_id).delete(synchronize_session=False)
+        return True
+    return False
+
+
 @router.put("/ky-thi/{ky_thi_id}", response_model=KyThiOut, tags=["Kỳ thi (UC02)"])
 def update_ky_thi(
     ky_thi_id: PositiveBigIntId,
@@ -527,7 +540,9 @@ def update_ky_thi(
             detail="Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.",
         )
 
-    if "ngay_bat_dau" in update_data or "ngay_ket_thuc" in update_data:
+    resetting_to_init = update_data.get("trang_thai") == "khoi_tao" and prev_status != "khoi_tao"
+
+    if not resetting_to_init and ("ngay_bat_dau" in update_data or "ngay_ket_thuc" in update_data):
         _validate_exam_schedule_dates(db, exam.id, effective_start, effective_end)
 
     if "trang_thai" in update_data:
@@ -535,6 +550,8 @@ def update_ky_thi(
 
     for key, value in update_data.items():
         setattr(exam, key, value)
+
+    _clear_exam_schedule_if_reset_to_init(db, exam.id, prev_status, update_data.get("trang_thai"))
 
     logged_lifecycle = False
     if "trang_thai" in update_data and update_data["trang_thai"] != prev_status:
@@ -588,6 +605,7 @@ def update_ky_thi_lifecycle_status(
     prev_status = exam.trang_thai
     _validate_exam_lifecycle_transition(prev_status, payload.trang_thai)
     exam.trang_thai = payload.trang_thai
+    _clear_exam_schedule_if_reset_to_init(db, exam.id, prev_status, payload.trang_thai)
 
     if payload.trang_thai == "cong_bo" and prev_status != "cong_bo":
         record_audit_log(
