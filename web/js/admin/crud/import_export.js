@@ -49,7 +49,7 @@ const IMPORT_SCHEMAS = {
     label: "Sinh viên",
     headers: ["mssv", "ho_ten", "email", "lop_sinh_hoat"],
     required: ["mssv", "ho_ten"],
-    sampleRow: ["22110099", "Nguyễn Minh Khôi", "khoi.nm@univ.edu.vn", "22CNTT1"],
+    sampleRow: ["51.01.104.114", "Nguyễn Minh Khôi", "5101104114@student.hcmue.edu.vn", "51.CNTT.A"],
     validateRow(row) {
       const errors = [];
       const mssvRes = neutralizeFormulaCell(row.mssv);
@@ -208,7 +208,7 @@ const IMPORT_SCHEMAS = {
     label: "Đăng ký thi",
     headers: ["ma_ky_thi", "ma_mon", "mssv"],
     required: ["ma_ky_thi", "ma_mon", "mssv"],
-    sampleRow: ["KTHK1_2026", "COMP1701", "22110001"],
+    sampleRow: ["KTHK1_2026", "COMP1701", "51.01.104.001"],
     validateRow(row) {
       const errors = [];
       const kyThiRes = neutralizeFormulaCell(row.ma_ky_thi);
