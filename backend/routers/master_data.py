@@ -106,6 +106,40 @@ def _commit_or_409(db: Session, conflict_detail: str) -> None:
     invalidate_exam_cache()
 
 
+_AUDIT_ENTITY_META: dict[Type[Any], tuple[str, str, Any]] = {
+    KyThi: ("ky_thi", "kỳ thi", lambda r: f"{r.ma_ky_thi} ({r.ten_ky_thi})"),
+    MonHoc: ("mon_hoc", "học phần", lambda r: f"{r.ma_mon} ({r.ten_mon})"),
+    SinhVien: ("sinh_vien", "sinh viên", lambda r: f"{r.mssv} ({r.ho_ten})"),
+    PhongThi: ("phong_thi", "phòng thi", lambda r: f"{r.ma_phong} ({r.ten_phong})"),
+    DangKyThi: ("dang_ky_thi", "đăng ký thi", lambda r: f"#{r.id}"),
+}
+
+
+def _record_crud_audit(
+    db: Session,
+    model: Type[Any],
+    actor: Optional[NguoiDung],
+    action: str,
+    target_id: Any,
+    summary: str,
+) -> None:
+    """Ghi nhật ký thao tác CRUD vào bảng audit_log nếu có thông tin người thao tác."""
+    if actor is None:
+        return
+    meta = _AUDIT_ENTITY_META.get(model)
+    entity_name = meta[0] if meta else model.__tablename__
+    from backend.services.audit_service import record_audit_log
+
+    record_audit_log(
+        db,
+        actor=actor,
+        action=action,
+        target_entity=entity_name,
+        target_id=target_id,
+        summary=summary,
+    )
+
+
 def _create_unique_record(
     db: Session,
     model: Type[ModelT],
@@ -113,11 +147,31 @@ def _create_unique_record(
     unique_column: Any,
     unique_value: Any,
     conflict_detail: str,
+    actor: Optional[NguoiDung] = None,
 ) -> ModelT:
-    """Kiểm tra trùng khóa duy nhất, chèn bản ghi mới và trả về đối tượng ORM đã làm mới."""
+    """Kiểm tra trùng khóa duy nhất, chèn bản ghi mới, ghi audit log và trả về đối tượng ORM đã làm mới."""
     _ensure_unique_value(db, model, unique_column, unique_value, conflict_detail)
     record = model(**payload.model_dump())
     db.add(record)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=conflict_detail,
+        )
+    meta = _AUDIT_ENTITY_META.get(model)
+    noun = meta[1] if meta else model.__tablename__
+    label = meta[2](record) if meta else str(record.id)
+    _record_crud_audit(
+        db,
+        model,
+        actor,
+        "CRUD_CREATE",
+        record.id,
+        f"Thêm mới {noun} {label}.",
+    )
     _commit_or_409(db, conflict_detail)
     db.refresh(record)
     return record
@@ -130,11 +184,23 @@ def _update_record(
     not_found_detail: str,
     payload: Any,
     conflict_detail: str,
+    actor: Optional[NguoiDung] = None,
 ) -> ModelT:
-    """Cập nhật từng phần bản ghi theo payload (exclude_unset=True)."""
+    """Cập nhật từng phần bản ghi theo payload (exclude_unset=True) và ghi audit log."""
     record = _get_or_404(db, model, record_id, not_found_detail)
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(record, key, value)
+    meta = _AUDIT_ENTITY_META.get(model)
+    noun = meta[1] if meta else model.__tablename__
+    label = meta[2](record) if meta else str(record.id)
+    _record_crud_audit(
+        db,
+        model,
+        actor,
+        "CRUD_UPDATE",
+        record.id,
+        f"Cập nhật {noun} {label}.",
+    )
     _commit_or_409(db, conflict_detail)
     db.refresh(record)
     return record
@@ -146,10 +212,22 @@ def _delete_record(
     record_id: int,
     not_found_detail: str,
     conflict_detail: str,
+    actor: Optional[NguoiDung] = None,
 ) -> Response:
-    """Xóa bản ghi theo id, trả 204 No Content hoặc 409 nếu vướng ràng buộc khóa ngoại."""
+    """Xóa bản ghi theo id, ghi audit log, trả 204 No Content hoặc 409 nếu vướng ràng buộc khóa ngoại."""
     record = _get_or_404(db, model, record_id, not_found_detail)
+    meta = _AUDIT_ENTITY_META.get(model)
+    noun = meta[1] if meta else model.__tablename__
+    label = meta[2](record) if meta else str(record_id)
     db.delete(record)
+    _record_crud_audit(
+        db,
+        model,
+        actor,
+        "CRUD_DELETE",
+        record_id,
+        f"Xóa {noun} {label}.",
+    )
     _commit_or_409(db, conflict_detail)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -161,12 +239,14 @@ def _bulk_delete_records(
     label_fn: Any,
     not_found_detail: str,
     conflict_detail: str,
+    actor: Optional[NguoiDung] = None,
 ) -> BulkDeleteOut:
-    """Xóa từng phần (best-effort) danh sách bản ghi theo ID bằng savepoint."""
+    """Xóa từng phần (best-effort) danh sách bản ghi theo ID bằng savepoint và ghi audit log."""
     records = db.query(model).filter(model.id.in_(ids)).all()
     record_by_id = {rec.id: rec for rec in records}
 
     deleted_ids: List[int] = []
+    deleted_labels: List[str] = []
     failed: List[BulkDeleteFailedItem] = []
 
     for rec_id in ids:
@@ -187,6 +267,7 @@ def _bulk_delete_records(
                 db.delete(record)
                 db.flush()
             deleted_ids.append(rec_id)
+            deleted_labels.append(label)
         except IntegrityError:
             failed.append(
                 BulkDeleteFailedItem(
@@ -197,7 +278,23 @@ def _bulk_delete_records(
             )
 
     if deleted_ids:
+        meta = _AUDIT_ENTITY_META.get(model)
+        noun = meta[1] if meta else model.__tablename__
+        preview = ", ".join(deleted_labels[:5])
+        if len(deleted_labels) > 5:
+            preview = f"{preview} (+{len(deleted_labels) - 5} mục khác)"
+        _record_crud_audit(
+            db,
+            model,
+            actor,
+            "CRUD_BULK_DELETE",
+            f"{len(deleted_ids)}_records",
+            f"Xóa hàng loạt {len(deleted_ids)} {noun}: {preview}.",
+        )
         db.commit()
+        from backend.services.cache_service import invalidate_exam_cache
+
+        invalidate_exam_cache()
 
     return BulkDeleteOut(
         deleted_count=len(deleted_ids),
@@ -339,6 +436,7 @@ def create_ky_thi(
         KyThi.ma_ky_thi,
         payload.ma_ky_thi,
         f"Mã kỳ thi '{payload.ma_ky_thi}' đã tồn tại.",
+        actor=_admin,
     )
 
 
@@ -422,6 +520,7 @@ def update_ky_thi(
     for key, value in update_data.items():
         setattr(exam, key, value)
 
+    logged_lifecycle = False
     if "trang_thai" in update_data and update_data["trang_thai"] != prev_status:
         new_st = update_data["trang_thai"]
         if new_st == "cong_bo":
@@ -433,6 +532,7 @@ def update_ky_thi(
                 target_id=exam.id,
                 summary=f"Công bố kỳ thi {exam.ma_ky_thi} ({exam.ten_ky_thi}).",
             )
+            logged_lifecycle = True
         elif prev_status == "cong_bo" and new_st == "da_xep_lich":
             record_audit_log(
                 db,
@@ -442,6 +542,16 @@ def update_ky_thi(
                 target_id=exam.id,
                 summary=f"Hủy công bố kỳ thi {exam.ma_ky_thi} ({exam.ten_ky_thi}) về Đã xếp lịch.",
             )
+            logged_lifecycle = True
+    if not logged_lifecycle and update_data:
+        _record_crud_audit(
+            db,
+            KyThi,
+            admin_user,
+            "CRUD_UPDATE",
+            exam.id,
+            f"Cập nhật kỳ thi {exam.ma_ky_thi} ({exam.ten_ky_thi}).",
+        )
 
     _commit_or_409(db, "Cập nhật kỳ thi thất bại do xung đột dữ liệu.")
     db.refresh(exam)
@@ -510,6 +620,7 @@ def delete_ky_thi(
         ky_thi_id,
         "Không tìm thấy kỳ thi.",
         "Không thể xóa kỳ thi do ràng buộc dữ liệu liên quan.",
+        actor=_admin,
     )
 
 
@@ -531,6 +642,7 @@ def bulk_delete_ky_thi(
         lambda r: r.ma_ky_thi,
         "Không tìm thấy kỳ thi.",
         "Không thể xóa kỳ thi do ràng buộc dữ liệu liên quan.",
+        actor=_admin,
     )
 
 
@@ -588,6 +700,7 @@ def create_mon_hoc(
         MonHoc.ma_mon,
         payload.ma_mon,
         f"Mã môn '{payload.ma_mon}' đã tồn tại.",
+        actor=_admin,
     )
 
 
@@ -606,6 +719,7 @@ def update_mon_hoc(
         "Không tìm thấy môn học.",
         payload,
         "Cập nhật môn học thất bại do xung đột dữ liệu.",
+        actor=_admin,
     )
 
 
@@ -626,6 +740,7 @@ def delete_mon_hoc(
         mon_hoc_id,
         "Không tìm thấy môn học.",
         "Không thể xóa môn học do ràng buộc dữ liệu liên quan.",
+        actor=_admin,
     )
 
 
@@ -647,6 +762,7 @@ def bulk_delete_mon_hoc(
         lambda r: r.ma_mon,
         "Không tìm thấy môn học.",
         "Không thể xóa môn học do ràng buộc dữ liệu liên quan.",
+        actor=_admin,
     )
 
 
@@ -741,6 +857,14 @@ def create_sinh_vien(
                 )
             )
 
+    _record_crud_audit(
+        db,
+        SinhVien,
+        _admin,
+        "CRUD_CREATE",
+        record.id,
+        f"Thêm mới sinh viên {record.mssv} ({record.ho_ten}).",
+    )
     try:
         db.commit()
     except IntegrityError:
@@ -749,6 +873,9 @@ def create_sinh_vien(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"MSSV '{payload.mssv}' đã tồn tại hoặc xung đột tài khoản.",
         )
+    from backend.services.cache_service import invalidate_exam_cache
+
+    invalidate_exam_cache()
     db.refresh(record)
     return record
 
@@ -830,6 +957,7 @@ def update_sinh_vien(
         "Không tìm thấy sinh viên.",
         payload,
         "Cập nhật sinh viên thất bại do xung đột dữ liệu.",
+        actor=_admin,
     )
 
 
@@ -855,12 +983,21 @@ def delete_sinh_vien(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Không tìm thấy sinh viên.",
             )
+        sv_label = f"{sv.mssv} ({sv.ho_ten})"
         try:
             db.query(NguoiDung).filter(
                 NguoiDung.mssv == sv.mssv,
                 NguoiDung.vai_tro == "sinh_vien",
             ).delete(synchronize_session=False)
             db.delete(sv)
+            _record_crud_audit(
+                db,
+                SinhVien,
+                _admin,
+                "CRUD_DELETE",
+                sinh_vien_id,
+                f"Xóa sinh viên {sv_label} kèm tài khoản đăng nhập.",
+            )
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -868,6 +1005,9 @@ def delete_sinh_vien(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Không thể xóa sinh viên do còn tài khoản hoặc dữ liệu liên quan.",
             )
+        from backend.services.cache_service import invalidate_exam_cache
+
+        invalidate_exam_cache()
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     return _delete_record(
@@ -876,6 +1016,7 @@ def delete_sinh_vien(
         sinh_vien_id,
         "Không tìm thấy sinh viên.",
         "Không thể xóa sinh viên do còn tài khoản hoặc dữ liệu liên quan.",
+        actor=_admin,
     )
 
 
@@ -897,6 +1038,7 @@ def bulk_delete_sinh_vien(
         lambda r: r.mssv,
         "Không tìm thấy sinh viên.",
         "Không thể xóa sinh viên do còn tài khoản hoặc dữ liệu liên quan.",
+        actor=_admin,
     )
 
 
@@ -964,6 +1106,7 @@ def create_phong_thi(
         PhongThi.ma_phong,
         payload.ma_phong,
         f"Mã phòng '{payload.ma_phong}' đã tồn tại.",
+        actor=_admin,
     )
 
 
@@ -984,6 +1127,7 @@ def update_phong_thi(
         "Không tìm thấy phòng thi.",
         payload,
         "Cập nhật phòng thi thất bại do xung đột dữ liệu.",
+        actor=_admin,
     )
 
 
@@ -1004,6 +1148,7 @@ def delete_phong_thi(
         phong_thi_id,
         "Không tìm thấy phòng thi.",
         "Không thể xóa phòng thi đang được sử dụng trong lịch thi.",
+        actor=_admin,
     )
 
 
@@ -1025,6 +1170,7 @@ def bulk_delete_phong_thi(
         lambda r: r.ma_phong,
         "Không tìm thấy phòng thi.",
         "Không thể xóa phòng thi đang được sử dụng trong lịch thi.",
+        actor=_admin,
     )
 
 
@@ -1164,6 +1310,19 @@ def create_dang_ky_thi(
 
     reg = DangKyThi(**payload.model_dump())
     db.add(reg)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=conflict_msg)
+    _record_crud_audit(
+        db,
+        DangKyThi,
+        _admin,
+        "CRUD_CREATE",
+        reg.id,
+        f"Thêm mới đăng ký thi {student.mssv} -> {course.ma_mon} ({exam.ma_ky_thi}).",
+    )
     _commit_or_409(db, conflict_msg)
     db.refresh(reg)
     reg.ky_thi = exam
@@ -1196,6 +1355,7 @@ def delete_dang_ky_thi(
         dang_ky_id,
         "Không tìm thấy bản ghi đăng ký thi.",
         "Không thể xóa bản ghi đăng ký thi.",
+        actor=_admin,
     )
 
 
@@ -1217,4 +1377,5 @@ def bulk_delete_dang_ky_thi(
         lambda r: f"#{r.id}",
         "Không tìm thấy bản ghi đăng ký thi.",
         "Không thể xóa bản ghi đăng ký thi.",
+        actor=_admin,
     )

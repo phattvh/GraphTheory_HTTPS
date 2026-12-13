@@ -38,6 +38,8 @@ def test_backend_syntax_and_contracts() -> None:
     assert md_router.count('response.headers["X-Total-Count"]') >= 5
     assert "EXAM_PUBLISH" in md_router and "EXAM_UNPUBLISH" in md_router
     assert "PASSWORD_RESET" in md_router
+    for action in ("CRUD_CREATE", "CRUD_UPDATE", "CRUD_DELETE", "CRUD_BULK_DELETE"):
+        assert action in md_router, f"Thiếu hành động audit {action} trong master_data.py"
     assert "Vui lòng Hủy công bố" in md_router
 
     sched_router = (ROOT_DIR / "backend/routers/schedule.py").read_text(encoding="utf-8")
