@@ -102,6 +102,7 @@ const COMPONENTS = [
 ];
 
 const NEWS = [
+  { date: '13/12/2026', title: 'GraphTheory_HTTPS 1.3.1 được phát hành', to: '/news/v1-3-1' },
   { date: '13/12/2026', title: 'GraphTheory_HTTPS 1.3.0 được phát hành', to: '/news/v1-3-0' },
   { date: '12/12/2026', title: 'GraphTheory_HTTPS 1.2.1 được phát hành', to: '/news/v1-2-1' },
   { date: '09/12/2026', title: 'GraphTheory_HTTPS 1.2.0 được phát hành', to: '/news/v1-2-0' },
@@ -120,8 +121,8 @@ export default function Home() {
         <section className={styles.hero}>
           <div className={`container ${styles.heroGrid}`}>
             <div>
-              <Link className={styles.badge} to="/news/v1-3-0">
-                Phiên bản 1.3.0, phát hành ngày 13/12/2026
+              <Link className={styles.badge} to="/news/v1-3-1">
+                Phiên bản 1.3.1, phát hành ngày 13/12/2026
               </Link>
               <h1 className={styles.title}>
                 Xếp lịch thi đại học tự động bằng lý thuyết đồ thị
