@@ -8,6 +8,20 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ---
 
+## [1.4.0] - 2026-12-13
+
+Chuẩn hóa mã số sinh viên theo định dạng HCMUE (`51.01.103/104.xyz`), nâng cấp giao diện đồ thị xung đột, tăng bảo vệ vòng đời kỳ thi và tinh gọn màn hình lịch thi, thống kê.
+
+### Bổ sung và thay đổi
+- **Định dạng MSSV HCMUE (`51.01.103/104.xyz`):** Cập nhật `scripts/seed.py`, `scripts/seed_data.bat`, mẫu import/export, OpenAPI schema, placeholder giao diện, tài liệu và toàn bộ bộ kiểm thử theo mã sinh viên mới (tài khoản sinh viên mẫu `51.01.104.001`).
+- **Giao diện đồ thị xung đột (`web/graph.html`, `web/js/admin/graph.js`):** Tự xuống dòng mã môn dài thành 2 dòng, đổi nút chưa tô màu sang nền trắng viền đen tăng tương phản, thêm thanh trượt zoom `40%–200%`, thanh thông báo phản hồi và đồng bộ trạng thái ngay sau khi xếp lịch.
+- **Tinh gọn lịch thi và thống kê:** Bỏ nút xuất CSV trên trang lịch thi quản trị (`web/calendar.html`, giữ Excel `.xlsx` và in PDF A4); rút gọn trang thống kê (`web/stats.html`, `web/js/admin/stats.js`) còn 2 biểu đồ trọng tâm (so sánh DSatur vs Welsh–Powell và phân bố số môn thi/ngày của sinh viên).
+
+### Sửa lỗi
+- **Vòng đời kỳ thi (`backend/routers/master_data.py`):** Chặn công bố kỳ thi chưa xếp lịch với thông báo `409 Conflict` rõ ràng; tự động xóa sạch `lich_thi` và `ca_thi` đã lưu khi đặt lại kỳ thi về trạng thái `khoi_tao`.
+
+---
+
 ## [1.3.1] - 2026-12-13
 
 Bản phát hành bảo trì mở rộng ghi nhật ký thao tác (`audit_log`) cho toàn bộ thao tác CRUD trên cả 5 danh mục quản trị và đồng bộ hủy cache khi xóa hàng loạt.
