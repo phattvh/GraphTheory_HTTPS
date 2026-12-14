@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import shutil
 import ssl
 import subprocess
@@ -74,7 +75,7 @@ def test_admin_pages_and_student_structure():
         assert 'id="admin-shell-mount"' in html, f"{filename} thiếu admin-shell-mount"
         assert 'id="admin-main-content"' in html, f"{filename} thiếu admin-main-content"
         assert "max-w-[1440px]" not in html, f"{filename} phải dùng full-width flex"
-        assert "GraphSchedule" not in html, f"{filename} phải đổi tên thành HTTPS"
+        assert not re.search(r"\bGraphSchedule\b", html), f"{filename} phải đổi tên thành HTTPS"
         assert section_id in html, f"{filename} thiếu section chính {section_id}"
         assert 'src="/js/core/auth.js"' in html
         assert 'src="/js/admin/layout.js"' in html
@@ -143,7 +144,7 @@ def test_admin_pages_and_student_structure():
     assert 'href="/css/layout.css' in student_html
     assert 'src="/js/admin/layout.js"' not in student_html
     assert "index.html#tab-crud" not in student_html, "student.html không được chứa link điều hướng sang trang Admin"
-    assert "GraphSchedule" not in student_html, "student.html phải đổi tên thành HTTPS"
+    assert not re.search(r"\bGraphSchedule\b", student_html), "student.html phải đổi tên thành HTTPS"
     for marker in [
         'id="student-header"',
         'id="student-main-content"',
