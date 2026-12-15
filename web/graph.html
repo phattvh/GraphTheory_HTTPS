@@ -71,6 +71,14 @@
       background-color: #2563eb;
       color: #ffffff;
     }
+    #btn-demo-prev,
+    #btn-demo-next {
+      width: 40px;
+      height: 34px;
+      font-size: 22px;
+      line-height: 1;
+      padding-bottom: 2px;
+    }
     :root {
       --graph-drag-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
     }
@@ -146,19 +154,6 @@
             </div>
 
             <span class="hidden sm:inline-block h-5 w-px bg-slate-200" aria-hidden="true"></span>
-
-            <!-- Nút mở modal chọn thuật toán & chạy xếp lịch tự động (bên phải ô Kỳ thi) -->
-            <button
-              id="btn-run-schedule"
-              type="button"
-              onclick="openScheduleModal()"
-              class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-semibold text-white shadow-sm transition cursor-pointer"
-            >
-              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-              </svg>
-              <span>Xếp lịch thi tự động</span>
-            </button>
 
             <!-- Nút Công bố lịch thi cho Admin (UC02 - Ngày 13) -->
             <button
@@ -338,7 +333,7 @@
           </div>
 
           <!-- Thanh chạy mô phỏng từng bước thuật toán DSatur & Welsh-Powell -->
-          <div id="graph-demo-player" class="px-5 py-3 border-t border-slate-200 bg-slate-50/90 space-y-2 text-xs no-print">
+          <div id="graph-demo-player" class="px-5 py-3 border-t border-slate-200 bg-slate-50/90 text-xs no-print">
             <div class="flex flex-wrap items-center gap-2.5">
               <div class="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden shrink-0" role="group" aria-label="Chọn thuật toán mô phỏng">
                 <button
@@ -432,6 +427,16 @@
               </select>
 
               <button
+                id="btn-demo-save-schedule"
+                type="button"
+                onclick="saveCurrentAlgorithmSchedule()"
+                title="Phân phòng FFD và lưu lịch thi vào CSDL theo thuật toán đang chọn"
+                class="inline-flex items-center gap-1.5 px-3 h-7 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs transition cursor-pointer shrink-0"
+              >
+                <span id="demo-save-label">Lưu lịch thi</span>
+              </button>
+
+              <button
                 id="btn-demo-restore"
                 type="button"
                 onclick="restoreSavedGraphSchedule()"
@@ -440,10 +445,6 @@
                 Về lịch đã lưu
               </button>
             </div>
-
-            <p id="demo-step-narration" class="text-xs text-slate-600 leading-relaxed truncate" aria-live="polite">
-              Chọn DSatur hoặc Welsh-Powell rồi nhấn Phát (▶) hoặc Bước tiếp (›) để xem mô phỏng từng bước tô màu.
-            </p>
           </div>
 
           <!-- Bảng chú giải màu ứng với từng Ca thi (Click để lọc & kiểm chứng 0 cạnh cùng màu) -->
@@ -456,158 +457,6 @@
           </div>
         </div>
       </section>
-
-      <!-- MODAL CHỌN THUẬT TOÁN & CHẠY XẾP LỊCH THI TỰ ĐỘNG -->
-      <div
-        id="schedule-run-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="schedule-modal-title"
-        onclick="handleScheduleModalBackdropClick(event)"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 no-print"
-      >
-        <div class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden">
-          <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
-            <div>
-              <h3 id="schedule-modal-title" class="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
-                <svg class="w-4 h-4 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                </svg>
-                <span>Xếp lịch thi tự động</span>
-              </h3>
-              <p class="text-[11px] text-slate-500 mt-0.5">
-                Chọn kỳ thi và thuật toán tô màu đồ thị để phân ca và phân phòng FFD
-              </p>
-            </div>
-            <button
-              id="btn-close-schedule-modal"
-              type="button"
-              onclick="closeScheduleModal()"
-              aria-label="Đóng cửa sổ xếp lịch"
-              class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 active:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-            >
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
-          </div>
-
-          <form id="schedule-run-form" onsubmit="submitScheduleRun(event)" class="p-6 space-y-4">
-            <div class="space-y-1.5">
-              <label for="schedule-exam-select" class="block text-xs font-semibold text-slate-700">
-                Kỳ thi cần xếp lịch
-              </label>
-              <select
-                id="schedule-exam-select"
-                name="ky_thi_id"
-                required
-                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                <option value="">Đang tải danh sách kỳ thi…</option>
-              </select>
-            </div>
-
-            <div class="space-y-2">
-              <span class="block text-xs font-semibold text-slate-700">
-                Thuật toán tô màu đồ thị
-              </span>
-
-              <label
-                for="algo-radio-dsatur"
-                class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/50 cursor-pointer transition-colors"
-              >
-                <input
-                  id="algo-radio-dsatur"
-                  type="radio"
-                  name="schedule-algorithm"
-                  value="DSATUR"
-                  checked
-                  onchange="syncModalAlgorithmSelection(this.value)"
-                  class="mt-0.5 text-blue-600 focus:ring-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60"
-                />
-                <div class="space-y-0.5">
-                  <div class="text-xs font-bold text-slate-900">
-                    DSatur (Degree of Saturation, thuật toán chính)
-                  </div>
-                  <p class="text-[11px] text-slate-600 leading-relaxed">
-                    Ưu tiên tô đỉnh có độ bão hòa cao nhất trước, giúp tối ưu số ca thi tối thiểu χ(G).
-                  </p>
-                </div>
-              </label>
-
-              <label
-                for="algo-radio-welsh"
-                class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/50 cursor-pointer transition-colors"
-              >
-                <input
-                  id="algo-radio-welsh"
-                  type="radio"
-                  name="schedule-algorithm"
-                  value="WELSH_POWELL"
-                  onchange="syncModalAlgorithmSelection(this.value)"
-                  class="mt-0.5 text-blue-600 focus:ring-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60"
-                />
-                <div class="space-y-0.5">
-                  <div class="text-xs font-bold text-slate-900">
-                    Welsh-Powell (Largest First, đối chứng)
-                  </div>
-                  <p class="text-[11px] text-slate-600 leading-relaxed">
-                    Sắp xếp đỉnh theo bậc giảm dần để chạy đối chứng số ca thi và thời gian xử lý.
-                  </p>
-                </div>
-              </label>
-            </div>
-
-            <div
-              id="schedule-loading-box"
-              role="status"
-              aria-live="polite"
-              class="hidden rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 flex items-center gap-3 text-xs text-blue-900"
-            >
-              <svg
-                class="w-5 h-5 motion-safe:animate-spin motion-reduce:animate-none text-blue-600 shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
-              </svg>
-              <div class="space-y-0.5">
-                <div id="schedule-loading-title" class="font-bold">
-                  Đang chạy thuật toán xếp lịch…
-                </div>
-                <div id="schedule-loading-subtitle" class="text-[11px] text-blue-700">
-                  Dựng đồ thị xung đột, tô màu đồ thị và phân phòng First-Fit Decreasing.
-                </div>
-              </div>
-            </div>
-
-            <p id="schedule-form-error" class="hidden text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
-            <p id="schedule-form-status" class="hidden text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2"></p>
-
-            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-              <button
-                id="btn-cancel-schedule-modal"
-                type="button"
-                onclick="closeScheduleModal()"
-                class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 active:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                id="schedule-modal-submit"
-                type="submit"
-                class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm transition-colors inline-flex items-center gap-2 cursor-pointer"
-              >
-                <span id="schedule-submit-spinner" class="hidden w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full motion-safe:animate-spin motion-reduce:animate-none" aria-hidden="true"></span>
-                <span id="schedule-submit-label">Bắt đầu xếp lịch</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
 
       <!-- MODAL CHI TIẾT ĐỈNH MÔN THI KHI CLICK NODE TRÊN ĐỒ THỊ (UC09 - NGÀY 11) -->
       <div
