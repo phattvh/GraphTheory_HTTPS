@@ -322,6 +322,11 @@ function getShiftColorInfo(shift) {
 }
 
 function getNodeShift(nodeId) {
+  if (demoPlayerState && demoPlayerState.active) {
+    return Object.prototype.hasOwnProperty.call(demoPlayerState.shiftByNode, nodeId)
+      ? demoPlayerState.shiftByNode[nodeId]
+      : 0;
+  }
   if (Object.prototype.hasOwnProperty.call(currentShiftByNode, nodeId)) {
     return currentShiftByNode[nodeId];
   }
@@ -420,6 +425,8 @@ function renderGraphLegend() {
     .map(Number)
     .sort((a, b) => a - b);
 
+  const isDemoPlaying = Boolean(demoPlayerState && demoPlayerState.playing);
+
   container.replaceChildren();
   shifts.forEach((shift) => {
     const info = getShiftColorInfo(shift);
@@ -427,6 +434,8 @@ function renderGraphLegend() {
     const isActive = activeShiftFilter === shift;
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.disabled = isDemoPlaying;
+    btn.title = isDemoPlaying ? "Đang chạy mô phỏng — tạm dừng để lọc theo ca" : "";
     btn.setAttribute("data-shift-filter", String(shift));
     btn.setAttribute("aria-pressed", isActive ? "true" : "false");
     btn.className = isActive
@@ -467,9 +476,10 @@ function renderGraphLegend() {
 
   if (summaryEl) {
     const coloredShifts = shifts.filter((s) => s > 0).length;
+    const hint = isDemoPlaying ? "đang chạy mô phỏng..." : "click ca để lọc";
     summaryEl.textContent =
       nodes.length > 0
-        ? `Tổng: ${nodes.length} môn · ${coloredShifts} ca thi (click ca để lọc)`
+        ? `Tổng: ${nodes.length} môn · ${coloredShifts} ca thi (${hint})`
         : "Chưa có dữ liệu ca thi";
   }
 }
@@ -646,6 +656,9 @@ function focusGraphEdge(edgeOrId) {
  * @param {number} shift
  */
 function filterGraphByShift(shift) {
+  if (demoPlayerState && demoPlayerState.playing) {
+    return null;
+  }
   if (simulationTimerId !== null) {
     stopColoringSimulation(true);
   }
@@ -766,6 +779,7 @@ const demoPlayerState = {
   stepIndex: 0,
   playing: false,
   active: false,
+  shiftByNode: {},
   speed: 1,
   timerId: null,
 };
@@ -779,12 +793,16 @@ function clearDemoGraphHighlights() {
 }
 
 function pauseDemoPlayback() {
+  const wasPlaying = demoPlayerState.playing;
   if (demoPlayerState.timerId !== null && typeof clearInterval === "function") {
     clearInterval(demoPlayerState.timerId);
     demoPlayerState.timerId = null;
   }
   demoPlayerState.playing = false;
   updateDemoPlayerControls();
+  if (wasPlaying) {
+    renderGraphLegend();
+  }
 }
 
 function formatDemoStepNarration(stepObj, totalSteps, algo, result) {
@@ -869,6 +887,19 @@ function updateDemoPlayerControls() {
     if (showRestore) restoreBtn.classList.remove("hidden");
     else restoreBtn.classList.add("hidden");
   }
+
+  const saveBtn = document.getElementById("btn-demo-save-schedule");
+  const saveLabel = document.getElementById("demo-save-label");
+  const isPublished = activeExamStatus === "cong_bo";
+  if (saveBtn) {
+    saveBtn.disabled = total === 0 || isPublished || isSchedulingRunning || isPublishingSchedule;
+    saveBtn.title = isPublished
+      ? "Kỳ thi đang Công bố. Hãy Hủy công bố trước khi lưu lịch mới."
+      : "Phân phòng FFD và lưu lịch thi vào CSDL theo thuật toán đang chọn";
+  }
+  if (saveLabel) {
+    saveLabel.textContent = isSchedulingRunning ? "Đang lưu..." : "Lưu lịch thi";
+  }
 }
 
 function syncDemoPlayerWithGraph() {
@@ -877,6 +908,7 @@ function syncDemoPlayerWithGraph() {
   const nodes = getGraphNodesList();
   demoPlayerState.active = false;
   demoPlayerState.stepIndex = 0;
+  demoPlayerState.shiftByNode = {};
   if (nodes.length > 0) {
     demoPlayerState.result = computeGraphColoring(demoPlayerState.algorithm);
     demoPlayerState.steps = demoPlayerState.result.steps || [];
@@ -927,7 +959,9 @@ function renderDemoStep(targetStep) {
     const s = demoPlayerState.steps[i];
     partialMap[s.nodeId] = s.shift;
   }
+  demoPlayerState.shiftByNode = partialMap;
   applyColoringToCytoscape(partialMap);
+  renderGraphLegend();
 
   const curStep = clamped > 0 ? demoPlayerState.steps[clamped - 1] : null;
   if (curStep && cyInstance && typeof cyInstance.getElementById === "function") {
@@ -1047,6 +1081,7 @@ function restoreSavedGraphSchedule() {
   clearDemoGraphHighlights();
   demoPlayerState.active = false;
   demoPlayerState.stepIndex = 0;
+  demoPlayerState.shiftByNode = {};
   applyColoringToCytoscape(currentShiftByNode);
   renderGraphLegend();
   const narrationEl = document.getElementById("demo-step-narration");
@@ -1059,6 +1094,92 @@ function restoreSavedGraphSchedule() {
     );
   }
   updateDemoPlayerControls();
+}
+
+/**
+ * Gọi API phân phòng FFD & lưu lịch thi vào CSDL theo thuật toán đang chọn trên thanh mô phỏng.
+ */
+async function saveCurrentAlgorithmSchedule() {
+  if (isSchedulingRunning) return null;
+  if (activeExamStatus === "cong_bo") {
+    showGraphFeedback(
+      "Kỳ thi đang ở trạng thái Công bố. Vui lòng bấm 'Hủy công bố' trước khi lưu lịch mới.",
+      "error"
+    );
+    return null;
+  }
+
+  const examId = activeExamId;
+  if (examId === null || examId === undefined || String(examId).trim() === "") {
+    showGraphFeedback("Vui lòng chọn kỳ thi hợp lệ từ máy chủ trước khi lưu lịch thi.", "error");
+    return null;
+  }
+
+  pauseDemoPlayback();
+  const chosenAlgo = demoPlayerState.algorithm === "WELSH_POWELL" ? "WELSH_POWELL" : "DSATUR";
+  activeAlgorithm = chosenAlgo;
+  const algoName = chosenAlgo === "WELSH_POWELL" ? "Welsh-Powell" : "DSatur";
+
+  isSchedulingRunning = true;
+  updateDemoPlayerControls();
+  updatePublishButtonState();
+
+  try {
+    let payload = null;
+    if (typeof apiFetch === "function") {
+      payload = await apiFetch(`/exams/${encodeURIComponent(examId)}/schedule`, {
+        method: "POST",
+        body: { algorithm: chosenAlgo },
+      });
+    } else if (typeof fetch === "function") {
+      const token = typeof getAccessToken === "function" ? getAccessToken() : null;
+      const headers = {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+      const response = await fetch(`/api/v1/exams/${encodeURIComponent(examId)}/schedule`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ algorithm: chosenAlgo }),
+      });
+      payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(
+          payload.detail || payload.message || `Không thể lưu lịch thi (HTTP ${response.status}).`
+        );
+      }
+    }
+
+    const refreshedGraph = await fetchAndRenderExamGraph(examId);
+    if (!refreshedGraph && typeof runAutoSchedule === "function") {
+      runAutoSchedule();
+    }
+
+    activeExamStatus = "da_xep_lich";
+    graphExamOptions = graphExamOptions.map((item) =>
+      String(item.id) === String(examId) ? { ...item, trang_thai: activeExamStatus } : item
+    );
+
+    const shiftCount =
+      payload && (payload.so_ca_thi ?? payload.chromatic_number ?? payload.total_shifts);
+    const suffix = shiftCount ? ` (${shiftCount} ca thi)` : "";
+    showGraphFeedback(
+      `Đã lưu lịch thi thành công bằng ${algoName}${suffix}. Bạn có thể bấm 'Công bố lịch thi' cho sinh viên.`,
+      "success"
+    );
+    return payload;
+  } catch (err) {
+    const errMsg =
+      err && err.message
+        ? err.message
+        : "Lỗi kết nối máy chủ khi lưu lịch thi. Vui lòng thử lại.";
+    showGraphFeedback(String(errMsg), "error");
+    return null;
+  } finally {
+    isSchedulingRunning = false;
+    updateDemoPlayerControls();
+    updatePublishButtonState();
+  }
 }
 
 function stopColoringSimulation(restoreColors = true) {
@@ -2438,6 +2559,7 @@ function updatePublishButtonState() {
       labelEl.textContent = "Công bố lịch thi";
     }
   }
+  updateDemoPlayerControls();
 }
 
 async function unpublishCurrentExamSchedule() {
@@ -2498,7 +2620,7 @@ async function publishCurrentExamSchedule() {
 
   if (activeExamStatus === "khoi_tao" || !hasScheduledShifts()) {
     showGraphFeedback(
-      "Không thể công bố lịch thi: kỳ thi này chưa được xếp lịch. Vui lòng bấm 'Xếp lịch thi tự động' trước khi công bố.",
+      "Không thể công bố lịch thi: kỳ thi này chưa được xếp lịch. Vui lòng chọn thuật toán ở thanh bên dưới và bấm 'Lưu lịch thi' trước khi công bố.",
       "error"
     );
     return null;
