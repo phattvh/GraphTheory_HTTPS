@@ -22,7 +22,7 @@ def test_graph_html_elements():
         'id="tab-graph"',
         'id="graph-year-select"',
         'id="graph-exam-select"',
-        'id="btn-run-schedule"',
+        'id="btn-publish-schedule"',
         'id="graph-node-search"',
         'id="cy"',
         'id="cy-fallback-svg"',
@@ -52,7 +52,8 @@ def test_graph_html_elements():
         'id="demo-step-slider"',
         'id="demo-step-counter"',
         'id="demo-speed-select"',
-        'id="demo-step-narration"',
+        'id="btn-demo-save-schedule"',
+        'onclick="saveCurrentAlgorithmSchedule()"',
         'id="btn-demo-restore"',
         'id="graph-legend"',
         'id="graph-canvas-stage"',
@@ -66,12 +67,18 @@ def test_graph_html_elements():
     assert 'id="btn-algo-dsatur"' not in html and 'id="btn-algo-welsh-powell"' not in html, (
         "Đã gỡ thanh công cụ DSatur/Welsh-Powell thứ hai phía dưới header"
     )
+    assert 'id="btn-run-schedule"' not in html and 'id="schedule-run-modal"' not in html, (
+        "Đã gỡ nút Xếp lịch thi tự động và modal dư thừa khỏi header"
+    )
+    assert 'id="demo-step-narration"' not in html, (
+        "Đã bỏ dòng thuyết minh phía trên thanh chú giải"
+    )
     assert (
         html.index('id="graph-node-search"')
         < html.index('id="graph-year-select"')
         < html.index('id="graph-exam-select"')
-        < html.index('id="btn-run-schedule"')
-    ), "Thứ tự trên header phải là: Tìm kiếm | Năm học | Kỳ thi | Xếp lịch thi tự động"
+        < html.index('id="btn-publish-schedule"')
+    ), "Thứ tự trên header phải là: Tìm kiếm | Năm học | Kỳ thi | Công bố lịch thi"
     assert "lg:col-span-8" not in html and "lg:col-span-4" not in html, (
         "Khung đồ thị phải mở rộng toàn màn hình, không chia cột 8/4"
     )
@@ -460,21 +467,29 @@ sandbox.hideGraphFeedback();
 assert.strictEqual(elements["graph-feedback-banner"].classList.contains("hidden"), true);
 
 // Kiểm tra thanh chạy từng bước DSatur & Welsh-Powell (không ghi đè currentShiftByNode thật)
+// đồng thời đồng bộ thanh chú giải & khóa lọc khi đang phát animation
 const savedShiftsBeforeDemo = JSON.stringify(vm.runInContext("currentShiftByNode", sandbox));
 sandbox.setDemoAlgorithm("DSATUR");
 assert.strictEqual(elements["demo-step-counter"].textContent, "Bước 0 / 10");
 sandbox.stepDemoNext();
 assert.strictEqual(elements["demo-step-counter"].textContent, "Bước 1 / 10");
-assert.ok(elements["demo-step-narration"].textContent.includes("DSatur chọn"));
-assert.ok(elements["demo-step-narration"].textContent.includes("sat="));
+const firstStep = vm.runInContext("demoPlayerState.steps[0]", sandbox);
+assert.strictEqual(sandbox.getNodeShift(firstStep.nodeId), firstStep.shift);
+// Khi đang tự phát (playing = true), nút lọc chú giải bị khóa và filterGraphByShift trả null
+vm.runInContext("demoPlayerState.playing = true; renderGraphLegend();", sandbox);
+assert.strictEqual(sandbox.filterGraphByShift(firstStep.shift), null);
+assert.ok(elements["graph-legend-buttons"].children.every((btn) => btn.disabled === true));
+// Khi tạm dừng (pauseDemoPlayback), nút lọc chú giải mở khóa và lọc đúng ca đang hiển thị
+sandbox.pauseDemoPlayback();
+assert.ok(elements["graph-legend-buttons"].children.every((btn) => btn.disabled === false));
+assert.strictEqual(sandbox.filterGraphByShift(firstStep.shift), firstStep.shift);
 sandbox.seekDemoStep(4);
 assert.strictEqual(elements["demo-step-counter"].textContent, "Bước 4 / 10");
 sandbox.stepDemoPrev();
 assert.strictEqual(elements["demo-step-counter"].textContent, "Bước 3 / 10");
 sandbox.setDemoAlgorithm("WELSH_POWELL");
 sandbox.stepDemoNext();
-assert.ok(elements["demo-step-narration"].textContent.includes("Welsh-Powell chọn"));
-assert.ok(elements["demo-step-narration"].textContent.includes("bậc giảm dần"));
+assert.strictEqual(elements["demo-step-counter"].textContent, "Bước 1 / 10");
 sandbox.restoreSavedGraphSchedule();
 assert.strictEqual(elements["demo-step-counter"].textContent, "Bước 0 / 10");
 assert.strictEqual(JSON.stringify(vm.runInContext("currentShiftByNode", sandbox)), savedShiftsBeforeDemo);
