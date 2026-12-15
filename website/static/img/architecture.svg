@@ -1,114 +1,138 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" role="img" aria-label="Sơ đồ kiến trúc hệ thống HTTPS">
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="430" viewBox="0 0 1120 430" role="img" aria-label="Sơ đồ kiến trúc hệ thống HTTPS. Trình duyệt người dùng kết nối qua HTTPS tới Caddy. Caddy phục vụ giao diện web tĩnh và chuyển tiếp /api/v1 tới FastAPI. FastAPI điều phối thuật toán tô màu đồ thị, phân phòng FFD, bộ nhớ đệm TTL và truy vấn PostgreSQL.">
+  <title>Sơ đồ kiến trúc hệ thống HTTPS</title>
+  <style>
+    text { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif; fill: #0F294A; }
+    .name { font-size: 15.5px; font-weight: 700; }
+    .role { font-size: 12.5px; fill: #64748B; }
+    .zone { font-size: 11.5px; font-weight: 800; letter-spacing: .08em; fill: #64748B; }
+    .lbl { font-size: 12px; font-weight: 600; fill: #334155; paint-order: stroke; stroke: #FFFFFF; stroke-width: 5px; stroke-linejoin: round; }
+    .route { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: #0F294A; paint-order: stroke; stroke: #FFFFFF; stroke-width: 5px; stroke-linejoin: round; }
+    .note { font-size: 12px; fill: #475569; }
+    .ln { fill: none; stroke: #334155; stroke-width: 1.6; }
+    .zb { animation: dash 1s linear infinite; }
+    @keyframes dash { to { stroke-dashoffset: -12; } }
+    @media (prefers-reduced-motion: reduce) { .zb { animation: none; } }
+  </style>
+
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#475569" />
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#0F294A" flood-opacity="0.08"/>
+    </filter>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#334155"/>
     </marker>
-    <style>
-      .bg { fill: #ffffff; }
-      .zone { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.25; stroke-dasharray: 6 4; rx: 10; }
-      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; rx: 8; }
-      .box-accent { fill: #eff6ff; stroke: #2563eb; stroke-width: 1.6; rx: 8; }
-      .box-db { fill: #f0fdf4; stroke: #16a34a; stroke-width: 1.6; rx: 8; }
-      .chip { fill: #f1f5f9; stroke: #e2e8f0; stroke-width: 1; rx: 5; }
-      .title { font: 700 14px system-ui, -apple-system, sans-serif; fill: #0f172a; }
-      .subtitle { font: 600 11.5px ui-monospace, SFMono-Regular, monospace; fill: #1d4ed8; }
-      .subtitle-db { font: 600 11.5px ui-monospace, SFMono-Regular, monospace; fill: #15803d; }
-      .label { font: 500 12px system-ui, -apple-system, sans-serif; fill: #334155; }
-      .muted { font: 600 11px system-ui, -apple-system, sans-serif; fill: #64748b; letter-spacing: 0.04em; }
-      .edge-label { font: 600 11px ui-monospace, SFMono-Regular, monospace; fill: #475569; }
-      .arrow { stroke: #475569; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
-    </style>
   </defs>
 
-  <rect width="960" height="390" class="bg" />
+  <!-- Outer frame -->
+  <rect x="0.5" y="0.5" width="1119" height="429" rx="20" fill="#FFFFFF" stroke="#E2E8F0"/>
 
-  <!-- Docker network zone -->
-  <rect x="235" y="22" width="705" height="346" class="zone" />
-  <text x="255" y="45" class="muted">DOCKER COMPOSE NETWORK (HTTPS)</text>
+  <!-- Legend -->
+  <path d="M36 38 L70 38" class="ln" marker-end="url(#tip)"/>
+  <text x="80" y="42" class="note">chiều gửi yêu cầu</text>
 
-  <!-- Column 1: Clients -->
-  <g>
-    <rect x="20" y="75" width="165" height="105" class="box" />
-    <text x="36" y="102" class="title">Cổng quản trị</text>
-    <text x="36" y="122" class="subtitle">Admin / Khảo thí</text>
-    <text x="36" y="144" class="label">CRUD · Import/Export</text>
-    <text x="36" y="162" class="label">Cytoscape · FullCalendar</text>
+  <!-- Dashed zones (SaigonOS style) -->
+  <rect class="zb" x="272" y="28" width="248" height="374" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text x="290" y="52" class="zone">PROXY &amp; WEB</text>
 
-    <rect x="20" y="210" width="165" height="105" class="box" />
-    <text x="36" y="237" class="title">Cổng sinh viên</text>
-    <text x="36" y="257" class="subtitle">MSSV / Email</text>
-    <text x="36" y="279" class="label">Lịch thi cá nhân 6h30</text>
-    <text x="36" y="297" class="label">Xuất Excel · In PDF A4</text>
+  <rect class="zb" x="556" y="28" width="268" height="374" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text x="574" y="52" class="zone">BACKEND</text>
+
+  <rect class="zb" x="860" y="28" width="232" height="374" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text x="878" y="52" class="zone">DATA</text>
+
+  <!-- Node 1: Người dùng (outside Docker) -->
+  <rect x="36" y="182" width="188" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(50 198) scale(0.72)">
+    <rect x="4" y="6" width="48" height="36" rx="6" fill="#DBEAFE" stroke="#2563EB" stroke-width="2.4"/>
+    <path d="M4 14h48" stroke="#2563EB" stroke-width="2.4"/>
+    <circle cx="10" cy="10" r="1.6" fill="#EF4444"/>
+    <circle cx="15" cy="10" r="1.6" fill="#F59E0B"/>
+    <circle cx="20" cy="10" r="1.6" fill="#10B981"/>
+    <circle cx="28" cy="24" r="5.5" fill="#2563EB"/>
+    <path d="M18 39c1.4-6 5.2-8.8 10-8.8s8.6 2.8 10 8.8" fill="#2563EB"/>
   </g>
+  <text x="102" y="214" class="name">Người dùng</text>
+  <text x="102" y="232" class="role">trình duyệt</text>
 
-  <!-- Arrows Client -> Caddy -->
-  <path d="M 185 128 L 258 178" class="arrow" />
-  <path d="M 185 262 L 258 214" class="arrow" />
-  <text x="192" y="198" class="edge-label">HTTPS :443</text>
+  <!-- Arrow: Người dùng -> Caddy -->
+  <path d="M224 218 L298 218" class="ln" marker-end="url(#tip)"/>
+  <text x="261" y="209" class="lbl" text-anchor="middle">HTTPS</text>
 
-  <!-- Column 2: Caddy 2 -->
-  <g>
-    <rect x="262" y="75" width="185" height="240" class="box-accent" />
-    <text x="280" y="104" class="title">Caddy 2 Proxy</text>
-    <text x="280" y="123" class="subtitle">:443 TLS · :8080 HTTP</text>
+  <!-- Node 2: Caddy -->
+  <rect x="298" y="182" width="196" height="72" rx="12" fill="#FFFFFF" stroke="#0F294A" stroke-width="1.8" filter="url(#soft)"/>
+  <svg x="312" y="200" width="36" height="36" viewBox="0 0 24 24">
+    <path fill="#1F88C0" d="M12 2a9.99 9.99 0 0 0-7.07 2.93A10 10 0 1 0 19.07 19.07 10 10 0 0 0 12 2zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm0 2.5A3.5 3.5 0 0 0 8.5 10v1.5h-.75A1.25 1.25 0 0 0 6.5 12.75v4A1.25 1.25 0 0 0 7.75 18h8.5a1.25 1.25 0 0 0 1.25-1.25v-4a1.25 1.25 0 0 0-1.25-1.25h-.75V10A3.5 3.5 0 0 0 12 6.5zm0 1.5a2 2 0 0 1 2 2v1.5h-4V10a2 2 0 0 1 2-2z"/>
+  </svg>
+  <text x="360" y="214" class="name">Caddy</text>
+  <text x="360" y="232" class="role">HTTPS tự động</text>
 
-    <rect x="278" y="140" width="153" height="34" class="chip" />
-    <text x="290" y="161" class="label">Auto-HTTPS &amp; OWASP</text>
-
-    <rect x="278" y="184" width="153" height="34" class="chip" />
-    <text x="290" y="205" class="label">Static Web &amp; Tailwind</text>
-
-    <rect x="278" y="228" width="153" height="34" class="chip" />
-    <text x="290" y="249" class="label">Gzip &amp; Asset Caching</text>
-
-    <rect x="278" y="272" width="153" height="28" class="chip" />
-    <text x="290" y="290" class="label">Proxy /api/v1/*</text>
+  <!-- Node 2b: Static Web -->
+  <rect x="298" y="304" width="196" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(314 322)">
+    <rect x="2" y="4" width="32" height="26" rx="5" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.8"/>
+    <path d="M2 11h32" stroke="#3B82F6" stroke-width="1.8"/>
+    <path d="M10 19l-3 3 3 3M26 19l3 3-3 3M20 17l-4 10" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   </g>
+  <text x="360" y="336" class="name">Web tĩnh</text>
+  <text x="360" y="354" class="role">HTML · JS · CSS</text>
 
-  <!-- Arrow Caddy -> FastAPI -->
-  <path d="M 447 195 L 502 195" class="arrow" />
-  <text x="452" y="184" class="edge-label">:8000</text>
+  <!-- Arrow: Caddy -> Static Web -->
+  <path d="M396 254 L396 304" class="ln" marker-end="url(#tip)"/>
+  <text x="406" y="283" class="route">/</text>
 
-  <!-- Column 3: FastAPI Backend -->
-  <g>
-    <rect x="506" y="65" width="215" height="260" class="box-accent" />
-    <text x="524" y="94" class="title">FastAPI Backend</text>
-    <text x="524" y="113" class="subtitle">Python 3.12 · SQLAlchemy 2</text>
+  <!-- Arrow: Caddy -> FastAPI -->
+  <path d="M494 218 L582 218" class="ln" marker-end="url(#tip)"/>
+  <text x="538" y="208" class="route" text-anchor="middle">/api/v1</text>
 
-    <rect x="522" y="130" width="183" height="34" class="chip" />
-    <text x="534" y="151" class="label">JWT RBAC &amp; Audit Log</text>
-
-    <rect x="522" y="174" width="183" height="34" class="chip" />
-    <text x="534" y="195" class="label">DSatur · Welsh–Powell</text>
-
-    <rect x="522" y="218" width="183" height="34" class="chip" />
-    <text x="534" y="239" class="label">FFD Bin-Packing &amp; Verifier</text>
-
-    <rect x="522" y="262" width="183" height="44" class="chip" />
-    <text x="534" y="281" class="label">CRUD · Import/Export XLSX</text>
-    <text x="534" y="298" class="label">In-memory TTL Cache (30s)</text>
+  <!-- Node 3: FastAPI -->
+  <rect x="582" y="182" width="216" height="72" rx="12" fill="#FFFFFF" stroke="#0F294A" stroke-width="1.8" filter="url(#soft)"/>
+  <g transform="translate(596 200)">
+    <circle cx="18" cy="18" r="16" fill="#059669"/>
+    <path d="M19.5 8L11 20h6.5L16.5 28 25 16h-6.5z" fill="#FFFFFF"/>
   </g>
+  <text x="644" y="214" class="name">FastAPI</text>
+  <text x="644" y="232" class="role">REST API · JWT</text>
 
-  <!-- Arrow FastAPI -> PostgreSQL -->
-  <path d="M 721 195 L 766 195" class="arrow" />
-  <text x="725" y="184" class="edge-label">:5432</text>
-
-  <!-- Column 4: PostgreSQL 16 -->
-  <g>
-    <rect x="770" y="75" width="152" height="240" class="box-db" />
-    <text x="786" y="104" class="title">PostgreSQL 16</text>
-    <text x="786" y="123" class="subtitle-db">ACID · Volume</text>
-
-    <rect x="784" y="140" width="124" height="34" class="chip" />
-    <text x="794" y="161" class="label">9 bảng chuẩn hóa</text>
-
-    <rect x="784" y="184" width="124" height="34" class="chip" />
-    <text x="794" y="205" class="label">12 chỉ mục tối ưu</text>
-
-    <rect x="784" y="228" width="124" height="34" class="chip" />
-    <text x="794" y="249" class="label">ON DELETE CASCADE</text>
-
-    <rect x="784" y="272" width="124" height="28" class="chip" />
-    <text x="794" y="290" class="label">Bảng audit_log</text>
+  <!-- Node 3a: Graph Engine -->
+  <rect x="582" y="74" width="216" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(596 92)">
+    <rect x="1" y="1" width="34" height="34" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.6"/>
+    <path d="M11 12L25 12M11 12L18 25M25 12L18 25" stroke="#4F46E5" stroke-width="1.8" fill="none"/>
+    <circle cx="11" cy="12" r="3.2" fill="#2563EB"/>
+    <circle cx="25" cy="12" r="3.2" fill="#10B981"/>
+    <circle cx="18" cy="25" r="3.2" fill="#F59E0B"/>
   </g>
+  <text x="644" y="106" class="name">Xếp lịch đồ thị</text>
+  <text x="644" y="124" class="role">DSatur · WP · FFD</text>
+
+  <!-- Arrow: FastAPI -> Graph Engine -->
+  <path d="M690 182 L690 146" class="ln" marker-end="url(#tip)"/>
+
+  <!-- Node 3b: TTL Cache -->
+  <rect x="582" y="304" width="216" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(596 322)">
+    <rect x="1" y="1" width="34" height="34" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
+    <path d="M18 9l9 4.5-9 4.5-9-4.5zM9 18.5l9 4.5 9-4.5M9 23.5l9 4.5 9-4.5" stroke="#D97706" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <text x="644" y="336" class="name">TTL Cache</text>
+  <text x="644" y="354" class="role">đồ thị · thống kê</text>
+
+  <!-- Arrow: FastAPI -> TTL Cache -->
+  <path d="M690 254 L690 304" class="ln" marker-end="url(#tip)"/>
+
+  <!-- Arrow: FastAPI -> PostgreSQL -->
+  <path d="M798 218 L884 218" class="ln" marker-end="url(#tip)"/>
+  <text x="841" y="209" class="lbl" text-anchor="middle">SQL</text>
+
+  <!-- Node 4: PostgreSQL -->
+  <rect x="884" y="182" width="184" height="72" rx="12" fill="#FFFFFF" stroke="#0F294A" stroke-width="1.8" filter="url(#soft)"/>
+  <g transform="translate(898 200)">
+    <ellipse cx="18" cy="10" rx="12" ry="4.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.8"/>
+    <path d="M6 10v16c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5V10" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8"/>
+    <path d="M6 18c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5" fill="none" stroke="#2563EB" stroke-width="1.6"/>
+  </g>
+  <text x="946" y="214" class="name">PostgreSQL</text>
+  <text x="946" y="232" class="role">9 bảng · audit log</text>
 </svg>

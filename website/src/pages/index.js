@@ -186,8 +186,8 @@ export default function Home() {
               <img
                 className={styles.diagram}
                 src={archImgUrl}
-                width="960"
-                height="390"
+                width="1120"
+                height="430"
                 decoding="async"
                 alt="Sơ đồ kiến trúc hệ thống HTTPS"
               />
