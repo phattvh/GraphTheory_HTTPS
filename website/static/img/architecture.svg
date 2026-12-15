@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="430" viewBox="0 0 1120 430" role="img" aria-label="Sơ đồ kiến trúc hệ thống HTTPS. Trình duyệt người dùng kết nối qua HTTPS tới Caddy. Caddy phục vụ giao diện web tĩnh và chuyển tiếp /api/v1 tới FastAPI. FastAPI điều phối thuật toán tô màu đồ thị, phân phòng FFD, bộ nhớ đệm TTL và truy vấn PostgreSQL.">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="680" viewBox="0 0 1280 680" role="img" aria-label="Sơ đồ kiến trúc phân tầng của hệ thống HTTPS. Trình duyệt người dùng đi qua HTTPS tới Caddy. Caddy phục vụ giao diện web tĩnh tại / và chuyển tiếp /api/v1 tới FastAPI. FastAPI định tuyến tới các mô-đun xác thực JWT, quản lý danh mục CRUD, xếp lịch đồ thị DSatur/Welsh-Powell/FFD và thống kê. Tất cả lưu trữ tập trung trên PostgreSQL 16.">
   <title>Sơ đồ kiến trúc hệ thống HTTPS</title>
   <style>
     text { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif; fill: #0F294A; }
+    .brand { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; fill: #0F294A; }
     .name { font-size: 15.5px; font-weight: 700; }
     .role { font-size: 12.5px; fill: #64748B; }
-    .zone { font-size: 11.5px; font-weight: 800; letter-spacing: .08em; fill: #64748B; }
+    .zone { font-size: 12px; font-weight: 800; letter-spacing: .08em; fill: #64748B; }
     .lbl { font-size: 12px; font-weight: 600; fill: #334155; paint-order: stroke; stroke: #FFFFFF; stroke-width: 5px; stroke-linejoin: round; }
     .route { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: #0F294A; paint-order: stroke; stroke: #FFFFFF; stroke-width: 5px; stroke-linejoin: round; }
     .note { font-size: 12px; fill: #475569; }
@@ -25,26 +26,37 @@
     </marker>
   </defs>
 
-  <!-- Outer frame -->
-  <rect x="0.5" y="0.5" width="1119" height="429" rx="20" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <!-- Outer canvas -->
+  <rect x="0.5" y="0.5" width="1279" height="679" rx="22" fill="#FFFFFF" stroke="#E2E8F0"/>
 
-  <!-- Legend -->
-  <path d="M36 38 L70 38" class="ln" marker-end="url(#tip)"/>
-  <text x="80" y="42" class="note">chiều gửi yêu cầu</text>
+  <!-- Top-left Brand & Legend (exact SaigonOS style) -->
+  <g transform="translate(36 28)">
+    <rect x="0" y="0" width="32" height="32" rx="8" fill="#1D4ED8"/>
+    <path d="M9 11L23 11M9 11L16 22M23 11L16 22" stroke="#FFFFFF" stroke-width="1.8" fill="none"/>
+    <circle cx="9" cy="11" r="2.6" fill="#93C5FD"/>
+    <circle cx="23" cy="11" r="2.6" fill="#34D399"/>
+    <circle cx="16" cy="22" r="2.6" fill="#FBBF24"/>
+    <text x="42" y="23" class="brand">HTTPS</text>
+  </g>
+  <path d="M36 82 L72 82" class="ln" marker-end="url(#tip)"/>
+  <text x="82" y="86" class="note">chiều gửi yêu cầu</text>
 
-  <!-- Dashed zones (SaigonOS style) -->
-  <rect class="zb" x="272" y="28" width="248" height="374" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="7 5"/>
-  <text x="290" y="52" class="zone">PROXY &amp; WEB</text>
+  <!-- Dashed Zones -->
+  <!-- GATEWAY / API HUB -->
+  <rect class="zb" x="450" y="24" width="380" height="252" rx="18" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text x="468" y="49" class="zone">API GATEWAY</text>
 
-  <rect class="zb" x="556" y="28" width="268" height="374" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="7 5"/>
-  <text x="574" y="52" class="zone">BACKEND</text>
+  <!-- SERVICES -->
+  <rect class="zb" x="32" y="344" width="1216" height="136" rx="18" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text x="50" y="368" class="zone">SERVICES</text>
 
-  <rect class="zb" x="860" y="28" width="232" height="374" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="7 5"/>
-  <text x="878" y="52" class="zone">DATA</text>
+  <!-- DATA -->
+  <rect class="zb" x="32" y="516" width="1216" height="140" rx="18" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <text x="50" y="540" class="zone">DATA</text>
 
-  <!-- Node 1: Người dùng (outside Docker) -->
-  <rect x="36" y="182" width="188" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
-  <g transform="translate(50 198) scale(0.72)">
+  <!-- Top-left Column: Người dùng -> Caddy -->
+  <rect x="36" y="114" width="184" height="68" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(50 129) scale(0.7)">
     <rect x="4" y="6" width="48" height="36" rx="6" fill="#DBEAFE" stroke="#2563EB" stroke-width="2.4"/>
     <path d="M4 14h48" stroke="#2563EB" stroke-width="2.4"/>
     <circle cx="10" cy="10" r="1.6" fill="#EF4444"/>
@@ -53,86 +65,145 @@
     <circle cx="28" cy="24" r="5.5" fill="#2563EB"/>
     <path d="M18 39c1.4-6 5.2-8.8 10-8.8s8.6 2.8 10 8.8" fill="#2563EB"/>
   </g>
-  <text x="102" y="214" class="name">Người dùng</text>
-  <text x="102" y="232" class="role">trình duyệt</text>
+  <text x="102" y="145" class="name">Người dùng</text>
+  <text x="102" y="163" class="role">trình duyệt</text>
 
-  <!-- Arrow: Người dùng -> Caddy -->
-  <path d="M224 218 L298 218" class="ln" marker-end="url(#tip)"/>
-  <text x="261" y="209" class="lbl" text-anchor="middle">HTTPS</text>
+  <path d="M128 182 L128 228" class="ln" marker-end="url(#tip)"/>
+  <text x="138" y="209" class="lbl">HTTPS</text>
 
-  <!-- Node 2: Caddy -->
-  <rect x="298" y="182" width="196" height="72" rx="12" fill="#FFFFFF" stroke="#0F294A" stroke-width="1.8" filter="url(#soft)"/>
-  <svg x="312" y="200" width="36" height="36" viewBox="0 0 24 24">
-    <path fill="#1F88C0" d="M12 2a9.99 9.99 0 0 0-7.07 2.93A10 10 0 1 0 19.07 19.07 10 10 0 0 0 12 2zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm0 2.5A3.5 3.5 0 0 0 8.5 10v1.5h-.75A1.25 1.25 0 0 0 6.5 12.75v4A1.25 1.25 0 0 0 7.75 18h8.5a1.25 1.25 0 0 0 1.25-1.25v-4a1.25 1.25 0 0 0-1.25-1.25h-.75V10A3.5 3.5 0 0 0 12 6.5zm0 1.5a2 2 0 0 1 2 2v1.5h-4V10a2 2 0 0 1 2-2z"/>
+  <rect x="36" y="228" width="184" height="68" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <svg x="50" y="244" width="36" height="36" viewBox="0 0 24 24">
+    <path fill="#1F88C0" d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 2a8 8 0 1 1-8 8 8 8 0 0 1 8-8zm0 2.5A3.5 3.5 0 0 0 8.5 10v1.5h-.75A1.25 1.25 0 0 0 6.5 12.75v4A1.25 1.25 0 0 0 7.75 18h8.5a1.25 1.25 0 0 0 1.25-1.25v-4a1.25 1.25 0 0 0-1.25-1.25h-.75V10A3.5 3.5 0 0 0 12 6.5zm0 1.5a2 2 0 0 1 2 2v1.5h-4V10a2 2 0 0 1 2-2z"/>
   </svg>
-  <text x="360" y="214" class="name">Caddy</text>
-  <text x="360" y="232" class="role">HTTPS tự động</text>
+  <text x="98" y="259" class="name">Caddy</text>
+  <text x="98" y="277" class="role">HTTPS tự động</text>
 
-  <!-- Node 2b: Static Web -->
-  <rect x="298" y="304" width="196" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
-  <g transform="translate(314 322)">
+  <!-- Caddy -> Web tĩnh (down) -->
+  <path d="M128 296 L128 386" class="ln" marker-end="url(#tip)"/>
+  <text x="138" y="330" class="route">/</text>
+
+  <!-- Caddy -> FastAPI (right) -->
+  <path d="M220 262 L516 262 L516 254" class="ln" style="display:none"/>
+  <path d="M220 262 L498 262 L498 206 L520 206" class="ln" marker-end="url(#tip)"/>
+  <text x="355" y="252" class="route" text-anchor="middle">/api/v1</text>
+
+  <!-- Top-center API GATEWAY zone: JWT Guard + TTL Cache above FastAPI -->
+  <rect x="472" y="64" width="154" height="64" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(486 80)">
+    <path d="M16 2l11 4v8c0 6.5-4.5 12-11 13.5C9.5 26 5 20.5 5 14V6z" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.8"/>
+    <path d="M12 14l3 3 5.5-6" fill="none" stroke="#4F46E5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="526" y="93" class="name">JWT</text>
+  <text x="526" y="111" class="role">phân quyền</text>
+
+  <rect x="654" y="64" width="154" height="64" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(668 80)">
+    <rect x="2" y="2" width="28" height="28" rx="7" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
+    <path d="M16 8l8 4-8 4-8-4zM8 16l8 4 8-4M8 20l8 4 8-4" fill="none" stroke="#D97706" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="708" y="93" class="name">TTL Cache</text>
+  <text x="708" y="111" class="role">bộ nhớ đệm</text>
+
+  <!-- Central FastAPI Hub (like APISIX + Coraza WAF card in SaigonOS) -->
+  <rect x="520" y="160" width="240" height="98" rx="14" fill="#FFFFFF" stroke="#0F294A" stroke-width="2" filter="url(#soft)"/>
+  <g transform="translate(538 174)">
+    <circle cx="17" cy="17" r="16" fill="#059669"/>
+    <path d="M18.5 7L10 19h6.2L15.2 27 24 15h-6.2z" fill="#FFFFFF"/>
+  </g>
+  <text x="584" y="191" class="name" style="font-size:17px">FastAPI</text>
+  <text x="584" y="209" class="role">REST API · Python</text>
+  <rect x="536" y="220" width="208" height="26" rx="7" fill="#F0FDF4" stroke="#BBF7D0"/>
+  <text x="640" y="237" class="note" text-anchor="middle" style="font-weight:600;fill:#166534">OWASP · Pydantic v2</text>
+
+  <!-- Orthogonal branch from FastAPI up to JWT & TTL Cache -->
+  <path d="M640 160 L640 144 M549 144 L731 144 M549 144 L549 128" class="ln" marker-end="url(#tip)"/>
+  <path d="M731 144 L731 128" class="ln" marker-end="url(#tip)"/>
+
+  <!-- Horizontal Bus Bar from FastAPI down to 4 Backend Services (exact SaigonOS style!) -->
+  <path d="M640 258 L640 310" class="ln"/>
+  <path d="M380 310 L1120 310" class="ln"/>
+  <path d="M380 310 L380 386" class="ln" marker-end="url(#tip)"/>
+  <text x="390" y="330" class="route">/auth</text>
+  <path d="M626 310 L626 386" class="ln" marker-end="url(#tip)"/>
+  <text x="636" y="330" class="route">/crud</text>
+  <path d="M874 310 L874 386" class="ln" marker-end="url(#tip)"/>
+  <text x="884" y="330" class="route">/schedule</text>
+  <path d="M1120 310 L1120 386" class="ln" marker-end="url(#tip)"/>
+  <text x="1130" y="330" class="route">/stats</text>
+
+  <!-- SERVICES row: 5 clean cards -->
+  <!-- Service 1: Web tĩnh -->
+  <rect x="50" y="386" width="196" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(64 404)">
     <rect x="2" y="4" width="32" height="26" rx="5" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.8"/>
     <path d="M2 11h32" stroke="#3B82F6" stroke-width="1.8"/>
     <path d="M10 19l-3 3 3 3M26 19l3 3-3 3M20 17l-4 10" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   </g>
-  <text x="360" y="336" class="name">Web tĩnh</text>
-  <text x="360" y="354" class="role">HTML · JS · CSS</text>
+  <text x="112" y="418" class="name">Web tĩnh</text>
+  <text x="112" y="436" class="role">Tailwind · Cytoscape</text>
 
-  <!-- Arrow: Caddy -> Static Web -->
-  <path d="M396 254 L396 304" class="ln" marker-end="url(#tip)"/>
-  <text x="406" y="283" class="route">/</text>
-
-  <!-- Arrow: Caddy -> FastAPI -->
-  <path d="M494 218 L582 218" class="ln" marker-end="url(#tip)"/>
-  <text x="538" y="208" class="route" text-anchor="middle">/api/v1</text>
-
-  <!-- Node 3: FastAPI -->
-  <rect x="582" y="182" width="216" height="72" rx="12" fill="#FFFFFF" stroke="#0F294A" stroke-width="1.8" filter="url(#soft)"/>
-  <g transform="translate(596 200)">
-    <circle cx="18" cy="18" r="16" fill="#059669"/>
-    <path d="M19.5 8L11 20h6.5L16.5 28 25 16h-6.5z" fill="#FFFFFF"/>
+  <!-- Service 2: Auth -->
+  <rect x="282" y="386" width="196" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(296 404)">
+    <circle cx="14" cy="18" r="6" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+    <path d="M19 14L30 4M26 8l4 4M22 12l3 3" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/>
   </g>
-  <text x="644" y="214" class="name">FastAPI</text>
-  <text x="644" y="232" class="role">REST API · JWT</text>
+  <text x="344" y="418" class="name">Xác thực</text>
+  <text x="344" y="436" class="role">JWT · bcrypt</text>
 
-  <!-- Node 3a: Graph Engine -->
-  <rect x="582" y="74" width="216" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
-  <g transform="translate(596 92)">
+  <!-- Service 3: Master Data CRUD -->
+  <rect x="528" y="386" width="196" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(542 404)">
+    <rect x="3" y="4" width="30" height="28" rx="5" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+    <path d="M3 12h30M13 12v20" stroke="#059669" stroke-width="1.6"/>
+  </g>
+  <text x="590" y="418" class="name">Danh mục</text>
+  <text x="590" y="436" class="role">CRUD · Excel · CSV</text>
+
+  <!-- Service 4: Graph Scheduler -->
+  <rect x="776" y="386" width="196" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(790 404)">
     <rect x="1" y="1" width="34" height="34" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.6"/>
     <path d="M11 12L25 12M11 12L18 25M25 12L18 25" stroke="#4F46E5" stroke-width="1.8" fill="none"/>
-    <circle cx="11" cy="12" r="3.2" fill="#2563EB"/>
-    <circle cx="25" cy="12" r="3.2" fill="#10B981"/>
-    <circle cx="18" cy="25" r="3.2" fill="#F59E0B"/>
+    <circle cx="11" cy="12" r="3" fill="#2563EB"/>
+    <circle cx="25" cy="12" r="3" fill="#10B981"/>
+    <circle cx="18" cy="25" r="3" fill="#F59E0B"/>
   </g>
-  <text x="644" y="106" class="name">Xếp lịch đồ thị</text>
-  <text x="644" y="124" class="role">DSatur · WP · FFD</text>
+  <text x="838" y="418" class="name">Xếp lịch</text>
+  <text x="838" y="436" class="role">DSatur · WP · FFD</text>
 
-  <!-- Arrow: FastAPI -> Graph Engine -->
-  <path d="M690 182 L690 146" class="ln" marker-end="url(#tip)"/>
-
-  <!-- Node 3b: TTL Cache -->
-  <rect x="582" y="304" width="216" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
-  <g transform="translate(596 322)">
-    <rect x="1" y="1" width="34" height="34" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
-    <path d="M18 9l9 4.5-9 4.5-9-4.5zM9 18.5l9 4.5 9-4.5M9 23.5l9 4.5 9-4.5" stroke="#D97706" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- Service 5: Stats & Calendar -->
+  <rect x="1022" y="386" width="196" height="72" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#soft)"/>
+  <g transform="translate(1036 404)">
+    <rect x="2" y="2" width="32" height="32" rx="7" fill="#FFF7ED" stroke="#EA580C" stroke-width="1.6"/>
+    <path d="M10 26v-8M18 26V11M26 26v-12" stroke="#EA580C" stroke-width="2.6" stroke-linecap="round"/>
   </g>
-  <text x="644" y="336" class="name">TTL Cache</text>
-  <text x="644" y="354" class="role">đồ thị · thống kê</text>
+  <text x="1084" y="418" class="name">Thống kê</text>
+  <text x="1084" y="436" class="role">KPI · Chart.js</text>
 
-  <!-- Arrow: FastAPI -> TTL Cache -->
-  <path d="M690 254 L690 304" class="ln" marker-end="url(#tip)"/>
+  <!-- Vertical arrows from Services down to PostgreSQL cylinder -->
+  <path d="M380 458 L380 556" class="ln" marker-end="url(#tip)"/>
+  <text x="390" y="502" class="lbl">tài khoản</text>
 
-  <!-- Arrow: FastAPI -> PostgreSQL -->
-  <path d="M798 218 L884 218" class="ln" marker-end="url(#tip)"/>
-  <text x="841" y="209" class="lbl" text-anchor="middle">SQL</text>
+  <path d="M626 458 L626 556" class="ln" marker-end="url(#tip)"/>
+  <text x="636" y="502" class="lbl">danh mục &amp; đăng ký</text>
 
-  <!-- Node 4: PostgreSQL -->
-  <rect x="884" y="182" width="184" height="72" rx="12" fill="#FFFFFF" stroke="#0F294A" stroke-width="1.8" filter="url(#soft)"/>
-  <g transform="translate(898 200)">
-    <ellipse cx="18" cy="10" rx="12" ry="4.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.8"/>
-    <path d="M6 10v16c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5V10" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8"/>
-    <path d="M6 18c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5" fill="none" stroke="#2563EB" stroke-width="1.6"/>
+  <path d="M874 458 L874 556" class="ln" marker-end="url(#tip)"/>
+  <text x="884" y="502" class="lbl">ca thi &amp; lịch thi</text>
+
+  <path d="M1120 458 L1120 556" class="ln" marker-end="url(#tip)"/>
+  <text x="1130" y="502" class="lbl">truy vấn &amp; audit</text>
+
+  <!-- DATA zone: Wide iconic 3D PostgreSQL cylinder (exact SaigonOS style!) -->
+  <g filter="url(#soft)">
+    <path d="M282 568 A468 14 0 0 1 1218 568 L1218 628 A468 14 0 0 1 282 628 Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+    <ellipse cx="750" cy="568" rx="468" ry="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
   </g>
-  <text x="946" y="214" class="name">PostgreSQL</text>
-  <text x="946" y="232" class="role">9 bảng · audit log</text>
+  <g transform="translate(658 585)">
+    <ellipse cx="18" cy="9" rx="12" ry="4.5" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.8"/>
+    <path d="M6 9v15c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5V9" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8"/>
+    <path d="M6 16.5c0 2.5 5.4 4.5 12 4.5s12-2 12-4.5" fill="none" stroke="#2563EB" stroke-width="1.6"/>
+  </g>
+  <text x="706" y="601" class="name" style="font-size:16.5px">PostgreSQL 16</text>
+  <text x="706" y="619" class="role">9 bảng · 12 chỉ mục · audit_log</text>
 </svg>
