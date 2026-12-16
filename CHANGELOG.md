@@ -8,6 +8,23 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ---
 
+## [1.5.0] - 2026-12-16
+
+Bổ sung thanh mô phỏng thuật toán tô màu từng bước (DSatur / Welsh–Powell) gộp trực tiếp nút lưu lịch thi trên màn hình đồ thị xung đột, đồng thời làm mới sơ đồ kiến trúc và nhận diện thương hiệu trên cổng tài liệu trực tuyến.
+
+### Bổ sung và thay đổi
+- **Mô phỏng tô màu từng bước & gộp luồng lưu lịch (`web/graph.html`, `web/js/admin/graph.js`):**
+  - Thêm thanh điều khiển mô phỏng `#graph-demo-player` cho thuật toán **DSatur** và **Welsh–Powell** với nút phát/tạm dừng, bước lùi/tiến (`40×34px`), tô nổi đỉnh đang xét và đỉnh kề chặn màu, cùng phím tắt bàn phím (`Space`, `←`, `→`, `R`).
+  - Gộp thao tác xếp lịch vào nút **`Lưu lịch thi`** (`#btn-demo-save-schedule`, gọi `saveCurrentAlgorithmSchedule()` → `POST /api/v1/exams/{id}/schedule`) ngay trên thanh điều khiển phía dưới; gỡ nút `#btn-run-schedule`, modal `#schedule-run-modal` và dòng `#demo-step-narration` thừa.
+  - Tự động khóa nút lưu lịch kèm tooltip khi kỳ thi đang ở trạng thái `cong_bo`, đồng bộ chú giải màu ca thi theo từng bước mô phỏng và tạm khóa lọc theo ca khi đang phát playback.
+- **Sơ đồ kiến trúc & cổng tài liệu (`website/static/img/architecture.svg`, `website/`, `docs/`):**
+  - Vẽ lại `architecture.svg` theo bố cục phân tầng trên-xuống tối giản với đường nối vuông góc, khối trụ 3D `PostgreSQL 16` căn giữa đối xứng và cụm logo `HTTPS` + chú thích cân đối ở góc trên bên phải.
+  - Thống nhất tên thương hiệu **HTTPS** trên toàn bộ tài liệu và cổng đọc trực tuyến, đồng bộ biểu đồ luồng `UC08`, `UC09`, `UC12`, `UC14` và hướng dẫn sử dụng.
+- **Kiểm thử (`tests/graph_ui_test.py`, `tests/schedule_ui_test.py`):**
+  - Bổ sung kiểm thử thanh mô phỏng từng bước, đồng bộ chú giải màu, khóa lọc khi đang phát và chuyển toàn bộ kiểm thử xếp lịch sang luồng lưu trực tiếp ở thanh điều khiển phía dưới.
+
+---
+
 ## [1.4.0] - 2026-12-13
 
 Chuẩn hóa mã số sinh viên theo định dạng HCMUE (`51.01.103/104.xyz`), nâng cấp giao diện đồ thị xung đột, tăng bảo vệ vòng đời kỳ thi và tinh gọn màn hình lịch thi, thống kê.
