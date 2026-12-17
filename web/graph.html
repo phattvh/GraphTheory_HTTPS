@@ -73,11 +73,17 @@
     }
     #btn-demo-prev,
     #btn-demo-next {
-      width: 40px;
-      height: 34px;
-      font-size: 22px;
+      height: 30px;
+      padding: 0 10px;
+      gap: 5px;
+      font-size: 12px;
       line-height: 1;
-      padding-bottom: 2px;
+    }
+    #btn-demo-prev .demo-step-icon,
+    #btn-demo-next .demo-step-icon {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
     }
     :root {
       --graph-drag-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
@@ -373,9 +379,12 @@
                   onclick="stepDemoPrev()"
                   title="Bước trước (←)"
                   aria-label="Bước trước"
-                  class="w-7 h-7 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center transition cursor-pointer"
+                  class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition cursor-pointer shrink-0"
                 >
-                  ‹
+                  <svg class="demo-step-icon" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                    <polygon points="10,1 1.5,6 10,11"></polygon>
+                  </svg>
+                  <span>Trước</span>
                 </button>
                 <button
                   id="btn-demo-play"
@@ -392,11 +401,14 @@
                   id="btn-demo-next"
                   type="button"
                   onclick="stepDemoNext()"
-                  title="Bước tiếp (→)"
-                  aria-label="Bước tiếp"
-                  class="w-7 h-7 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center transition cursor-pointer"
+                  title="Bước sau (→)"
+                  aria-label="Bước sau"
+                  class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition cursor-pointer shrink-0"
                 >
-                  ›
+                  <span>Sau</span>
+                  <svg class="demo-step-icon" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                    <polygon points="2,1 10.5,6 2,11"></polygon>
+                  </svg>
                 </button>
               </div>
 
