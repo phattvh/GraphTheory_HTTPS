@@ -8,6 +8,15 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ---
 
+## [1.5.1] - 2026-12-18
+
+Bản phát hành bảo trì tinh chỉnh nút điều hướng từng bước trên thanh mô phỏng đồ thị xung đột.
+
+### Thay đổi
+- **Thanh mô phỏng đồ thị (`web/graph.html`):** Bổ sung nhãn chữ **Trước** / **Sau** kèm biểu tượng tam giác SVG `13×13` cho `#btn-demo-prev` và `#btn-demo-next`, căn đều chiều cao `30px` (`font-size: 12px`) ngang hàng với nút phát mô phỏng.
+
+---
+
 ## [1.5.0] - 2026-12-16
 
 Bổ sung thanh mô phỏng thuật toán tô màu từng bước (DSatur / Welsh–Powell) gộp trực tiếp nút lưu lịch thi trên màn hình đồ thị xung đột, đồng thời làm mới sơ đồ kiến trúc và nhận diện thương hiệu trên cổng tài liệu trực tuyến.
