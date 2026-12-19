@@ -8,6 +8,20 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ---
 
+## [1.6.0] - 2026-12-19
+
+Bổ sung hộp thoại xác nhận **Có / Không** trước khi xuất tệp Excel (`.xlsx`) trên cả giao diện Quản trị viên và Sinh viên, giúp tránh tải nhầm tệp và hiển thị rõ ngữ cảnh dữ liệu sắp xuất.
+
+### Bổ sung
+- **Modal xác nhận xuất Excel (`web/js/core/auth.js`):** Xây dựng thành phần dùng chung `confirmExcelExportAction()` và `closeExportExcelConfirmModal()`.
+- **Tích hợp trên giao diện Admin & Sinh viên:**
+  - `web/js/admin/crud/import_export.js`: Hỏi xác nhận trước khi xuất sao lưu danh mục `.xlsx`.
+  - `web/js/admin/calendar.js`: Hỏi xác nhận kèm tên kỳ thi và bộ lọc hiện tại trước khi xuất lịch thi toàn trường `.xlsx`; tự động đóng hộp thoại nếu người dùng chuyển sang in lịch.
+  - `web/js/student/portal.js`: Hỏi xác nhận trước khi sinh viên tải lịch thi cá nhân `.xlsx`.
+- **Kiểm thử & CI (`tests/export_excel_confirm_ui_test.py`, `Makefile`, `.github/workflows/ci.yml`):** Bổ sung bộ kiểm thử thứ **55** xác minh hộp thoại xác nhận trên mọi luồng xuất Excel và đăng ký vào CI.
+
+---
+
 ## [1.5.1] - 2026-12-18
 
 Bản phát hành bảo trì tinh chỉnh nút điều hướng từng bước trên thanh mô phỏng đồ thị xung đột.
