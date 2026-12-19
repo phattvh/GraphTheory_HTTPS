@@ -86,6 +86,8 @@ async function createConfig() {
             showReadingTime: false,
             blogTitle: 'Tin tức phát hành',
             blogDescription: 'Cập nhật phiên bản mới của hệ thống xếp lịch thi HTTPS',
+            blogSidebarTitle: 'Tất cả bản phát hành',
+            blogSidebarCount: 'ALL',
             postsPerPage: 10,
             onInlineAuthors: 'ignore',
             onUntruncatedBlogPosts: 'ignore',

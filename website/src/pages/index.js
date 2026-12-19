@@ -98,10 +98,13 @@ const COMPONENTS = [
   ['Thuật toán xếp lịch', 'DSatur, Welsh–Powell, First-Fit Decreasing (FFD), bộ kiểm tra xung đột'],
   ['Giao diện web', 'JavaScript thuần (tách mô-đun), Tailwind CSS v3 biên dịch sẵn, Cytoscape.js, FullCalendar, Chart.js'],
   ['Xuất báo cáo', 'OpenPyXL (.xlsx font Times New Roman), CSV UTF-8 BOM, mẫu in A4'],
-  ['Kiểm thử và CI', '54 bộ kiểm thử (27 host + 27 backend), GitHub Actions CI và phát hành kèm SHA256SUMS'],
+  ['Kiểm thử và CI', '55 bộ kiểm thử (28 host + 27 backend), GitHub Actions CI và phát hành kèm SHA256SUMS'],
 ];
 
 const NEWS = [
+  { date: '19/12/2026', title: 'HTTPS 1.6.0 được phát hành', to: '/news/v1-6-0' },
+  { date: '18/12/2026', title: 'HTTPS 1.5.1 được phát hành', to: '/news/v1-5-1' },
+  { date: '16/12/2026', title: 'HTTPS 1.5.0 được phát hành', to: '/news/v1-5-0' },
   { date: '13/12/2026', title: 'HTTPS 1.4.0 được phát hành', to: '/news/v1-4-0' },
   { date: '13/12/2026', title: 'HTTPS 1.3.1 được phát hành', to: '/news/v1-3-1' },
   { date: '13/12/2026', title: 'HTTPS 1.3.0 được phát hành', to: '/news/v1-3-0' },
