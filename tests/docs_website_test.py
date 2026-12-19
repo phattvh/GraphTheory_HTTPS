@@ -80,6 +80,25 @@ def test_pages_workflow_hardened() -> None:
     assert "npm run build" in wf
 
 
+def test_news_sidebar_and_homepage_synced() -> None:
+    cfg = (WEBSITE_DIR / "docusaurus.config.js").read_text(encoding="utf-8")
+    assert "blogSidebarCount: 'ALL'" in cfg or 'blogSidebarCount: "ALL"' in cfg, (
+        "website/docusaurus.config.js phải đặt blogSidebarCount: 'ALL' để hiển thị toàn bộ bản phát hành"
+    )
+    index_text = (WEBSITE_DIR / "src" / "pages" / "index.js").read_text(encoding="utf-8")
+    missing_slugs = []
+    for post in sorted((WEBSITE_DIR / "news").glob("*.md")):
+        txt = post.read_text(encoding="utf-8")
+        m = re.search(r"^slug:\s*(\S+)", txt, flags=re.M)
+        assert m, f"{post.name} thiếu slug"
+        slug = m.group(1)
+        if f"/news/{slug}" not in index_text:
+            missing_slugs.append(slug)
+    assert not missing_slugs, (
+        f"website/src/pages/index.js chưa đồng bộ các bài tin tức: {missing_slugs}"
+    )
+
+
 if __name__ == "__main__":
     test_required_website_files_exist()
     test_package_json_valid_and_pinned()
@@ -87,4 +106,5 @@ if __name__ == "__main__":
     test_news_posts_frontmatter_and_mdx_safe()
     test_architecture_svg_is_valid_xml()
     test_pages_workflow_hardened()
+    test_news_sidebar_and_homepage_synced()
     print("ALL DOCS WEBSITE TESTS PASSED!")
