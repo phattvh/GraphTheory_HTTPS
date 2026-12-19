@@ -71,6 +71,7 @@ let studentPublishedExams = [];
 let studentActiveExamId = null;
 let studentScheduleEvents = [];
 let studentPortalLoading = false;
+let isStudentExporting = false;
 
 function normalizeStudentViewName(viewName) {
   if (viewName === "dayGridMonth") return "dayGridMonth";
@@ -452,7 +453,7 @@ function updateStudentPortalSummary(exam = null, eventsList = studentScheduleEve
   }
 
   if (exportBtn) {
-    exportBtn.disabled = !(exam && count > 0);
+    exportBtn.disabled = !(exam && count > 0) || isStudentExporting;
   }
 }
 
@@ -945,7 +946,30 @@ function retryLoadStudentSchedule() {
  * Xuất lịch thi cá nhân định dạng Excel (.xlsx, font Times New Roman, căn lề & kẻ bảng rõ ràng) (UC12).
  */
 async function handleExportStudentSchedule() {
-  if (!studentActiveExamId || studentScheduleEvents.length === 0) return false;
+  if (!studentActiveExamId || studentScheduleEvents.length === 0 || isStudentExporting) return false;
+
+  if (typeof confirmExcelExportAction === "function") {
+    const activeExam = Array.isArray(studentPublishedExams)
+      ? studentPublishedExams.find((ex) => ex && String(ex.id) === String(studentActiveExamId))
+      : null;
+    const examLabel =
+      (activeExam && (activeExam.ten_ky_thi || activeExam.ma_ky_thi)) ||
+      `Kỳ thi #${studentActiveExamId}`;
+    const courseCount = studentScheduleEvents.length;
+    const confirmed = await confirmExcelExportAction({
+      title: "Xác nhận xuất Excel (.xlsx)",
+      message: `Bạn có muốn tải tệp lịch thi cá nhân (.xlsx) của kỳ thi "${examLabel}" (${courseCount} môn thi) không?`,
+      confirmLabel: "Có",
+      cancelLabel: "Không",
+    });
+    if (!confirmed) {
+      return false;
+    }
+    if (!studentActiveExamId || studentScheduleEvents.length === 0 || isStudentExporting) {
+      return false;
+    }
+  }
+
   const exportUrl = `/api/v1/exams/${encodeURIComponent(studentActiveExamId)}/export/lich_thi?format=xlsx`;
 
   if (typeof fetch !== "function" || typeof document === "undefined") {
@@ -954,6 +978,19 @@ async function handleExportStudentSchedule() {
     }
     return true;
   }
+
+  const exportBtn =
+    typeof document.getElementById === "function"
+      ? document.getElementById("btn-export-student-schedule")
+      : null;
+  isStudentExporting = true;
+  if (exportBtn) {
+    exportBtn.disabled = true;
+    if (typeof exportBtn.setAttribute === "function") {
+      exportBtn.setAttribute("aria-busy", "true");
+    }
+  }
+  setStudentErrorState("");
 
   try {
     const token = typeof getAccessToken === "function" ? getAccessToken() : "";
@@ -967,7 +1004,7 @@ async function handleExportStudentSchedule() {
       } catch (_ignore) {
         // ignore JSON parse error on non-JSON response
       }
-      setStudentPortalError(detail);
+      setStudentErrorState(detail);
       return false;
     }
 
@@ -980,14 +1017,32 @@ async function handleExportStudentSchedule() {
     const link = document.createElement("a");
     link.href = blobUrl;
     link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    if (document.body && typeof document.body.appendChild === "function") {
+      document.body.appendChild(link);
+    }
+    if (typeof link.click === "function") {
+      link.click();
+    }
+    if (typeof link.remove === "function") {
+      link.remove();
+    }
+    if (typeof setTimeout === "function") {
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    } else if (typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(blobUrl);
+    }
     return true;
   } catch (_err) {
-    setStudentPortalError("Không thể kết nối máy chủ để tải tệp lịch thi Excel.");
+    setStudentErrorState("Không thể kết nối máy chủ để tải tệp lịch thi Excel.");
     return false;
+  } finally {
+    isStudentExporting = false;
+    if (exportBtn) {
+      exportBtn.disabled = !(studentActiveExamId && studentScheduleEvents.length > 0);
+      if (typeof exportBtn.removeAttribute === "function") {
+        exportBtn.removeAttribute("aria-busy");
+      }
+    }
   }
 }
 
@@ -1139,6 +1194,9 @@ function renderStudentScheduleState({ exams = [], scheduleItems = [] } = {}) {
  * Tự động đóng modal chi tiết môn thi nếu đang mở và kết xuất phiếu dự thi mới nhất.
  */
 function printStudentExamSchedule() {
+  if (typeof closeExportExcelConfirmModal === "function") {
+    closeExportExcelConfirmModal(false);
+  }
   if (typeof closeStudentEventModal === "function") {
     closeStudentEventModal();
   }
