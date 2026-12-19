@@ -590,6 +590,226 @@ async function submitChangePasswordForm(event) {
   }
 }
 
+let pendingExportExcelConfirmResolver = null;
+let lastFocusedBeforeExportConfirm = null;
+
+function createExportConfirmDownloadIcon() {
+  if (typeof document === "undefined" || typeof document.createElementNS !== "function") {
+    return null;
+  }
+  const svgNs = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNs, "svg");
+  svg.setAttribute("class", "w-5 h-5");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+
+  const path = document.createElementNS(svgNs, "path");
+  path.setAttribute("d", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4");
+  const poly = document.createElementNS(svgNs, "polyline");
+  poly.setAttribute("points", "7 10 12 15 17 10");
+  const line = document.createElementNS(svgNs, "line");
+  line.setAttribute("x1", "12");
+  line.setAttribute("x2", "12");
+  line.setAttribute("y1", "15");
+  line.setAttribute("y2", "3");
+
+  svg.appendChild(path);
+  svg.appendChild(poly);
+  svg.appendChild(line);
+  return svg;
+}
+
+function ensureExportExcelConfirmModal() {
+  if (typeof document === "undefined" || !document.body) return null;
+  let modal = document.getElementById("https-export-excel-confirm-modal");
+  if (modal) return modal;
+
+  modal = document.createElement("div");
+  modal.id = "https-export-excel-confirm-modal";
+  modal.setAttribute("role", "alertdialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-labelledby", "https-export-confirm-title");
+  modal.setAttribute("aria-describedby", "https-export-confirm-message");
+  modal.className =
+    "hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 no-print";
+  if (modal.style) {
+    modal.style.zIndex = "60";
+  }
+  modal.addEventListener("click", (evt) => {
+    if (evt && evt.target === modal) {
+      closeExportExcelConfirmModal(false);
+    }
+  });
+
+  const panel = document.createElement("div");
+  panel.className = "w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden";
+
+  const body = document.createElement("div");
+  body.className = "p-6 flex items-start gap-4";
+
+  const iconWrap = document.createElement("div");
+  iconWrap.className =
+    "w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0";
+  iconWrap.setAttribute("aria-hidden", "true");
+  const iconSvg = createExportConfirmDownloadIcon();
+  if (iconSvg) {
+    iconWrap.appendChild(iconSvg);
+  }
+
+  const textWrap = document.createElement("div");
+  textWrap.className = "space-y-1.5 min-w-0";
+
+  const title = document.createElement("h3");
+  title.id = "https-export-confirm-title";
+  title.className = "text-sm font-bold text-slate-900";
+  title.textContent = "Xác nhận xuất Excel (.xlsx)";
+
+  const message = document.createElement("p");
+  message.id = "https-export-confirm-message";
+  message.className = "text-xs text-slate-600 leading-relaxed";
+  message.textContent = "Bạn có chắc chắn muốn xuất tệp Excel (.xlsx) không?";
+
+  textWrap.appendChild(title);
+  textWrap.appendChild(message);
+  body.appendChild(iconWrap);
+  body.appendChild(textWrap);
+
+  const footer = document.createElement("div");
+  footer.className =
+    "px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2";
+
+  const cancelBtn = document.createElement("button");
+  cancelBtn.id = "btn-cancel-export-excel";
+  cancelBtn.type = "button";
+  cancelBtn.className =
+    "px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer";
+  cancelBtn.textContent = "Không";
+  cancelBtn.onclick = () => closeExportExcelConfirmModal(false);
+
+  const confirmBtn = document.createElement("button");
+  confirmBtn.id = "btn-confirm-export-excel";
+  confirmBtn.type = "button";
+  confirmBtn.className =
+    "px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold shadow-sm transition cursor-pointer";
+  confirmBtn.textContent = "Có";
+  confirmBtn.onclick = () => closeExportExcelConfirmModal(true);
+
+  footer.appendChild(cancelBtn);
+  footer.appendChild(confirmBtn);
+  panel.appendChild(body);
+  panel.appendChild(footer);
+  modal.appendChild(panel);
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function isExportExcelConfirmModalOpen() {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") {
+    return false;
+  }
+  const modal = document.getElementById("https-export-excel-confirm-modal");
+  return Boolean(modal && modal.classList && !modal.classList.contains("hidden"));
+}
+
+function closeExportExcelConfirmModal(confirmed = false) {
+  const modal =
+    typeof document !== "undefined" && typeof document.getElementById === "function"
+      ? document.getElementById("https-export-excel-confirm-modal")
+      : null;
+  if (modal && modal.classList) {
+    modal.classList.add("hidden");
+  }
+  const resolver = pendingExportExcelConfirmResolver;
+  pendingExportExcelConfirmResolver = null;
+
+  const prevFocus = lastFocusedBeforeExportConfirm;
+  lastFocusedBeforeExportConfirm = null;
+  if (prevFocus && typeof prevFocus.focus === "function") {
+    try {
+      prevFocus.focus();
+    } catch (_) {}
+  }
+
+  if (typeof resolver === "function") {
+    resolver(Boolean(confirmed));
+  }
+  return Boolean(confirmed);
+}
+
+/**
+ * Hiển thị hộp thoại xác nhận Có / Không trước khi xuất tệp Excel (.xlsx)
+ * (dùng chung cho cả giao diện Quản trị viên và Cổng Sinh viên).
+ * @param {{ title?: string, message?: string, confirmLabel?: string, cancelLabel?: string }} options
+ * @returns {Promise<boolean>}
+ */
+function confirmExcelExportAction(options = {}) {
+  const modal = ensureExportExcelConfirmModal();
+  if (!modal) {
+    return Promise.resolve(true);
+  }
+
+  if (typeof pendingExportExcelConfirmResolver === "function") {
+    const prevResolver = pendingExportExcelConfirmResolver;
+    pendingExportExcelConfirmResolver = null;
+    prevResolver(false);
+  }
+
+  const titleEl = document.getElementById("https-export-confirm-title");
+  const msgEl = document.getElementById("https-export-confirm-message");
+  const cancelBtn = document.getElementById("btn-cancel-export-excel");
+  const confirmBtn = document.getElementById("btn-confirm-export-excel");
+
+  if (titleEl) {
+    titleEl.textContent = String((options && options.title) || "Xác nhận xuất Excel (.xlsx)");
+  }
+  if (msgEl) {
+    msgEl.textContent = String(
+      (options && options.message) || "Bạn có chắc chắn muốn xuất tệp Excel (.xlsx) không?"
+    );
+  }
+  if (cancelBtn) {
+    cancelBtn.textContent = String((options && options.cancelLabel) || "Không");
+  }
+  if (confirmBtn) {
+    confirmBtn.textContent = String((options && options.confirmLabel) || "Có");
+  }
+
+  lastFocusedBeforeExportConfirm =
+    typeof document !== "undefined" && document.activeElement ? document.activeElement : null;
+
+  if (modal.classList) {
+    modal.classList.remove("hidden");
+  }
+  if (confirmBtn && typeof confirmBtn.focus === "function") {
+    confirmBtn.focus();
+  }
+
+  return new Promise((resolve) => {
+    pendingExportExcelConfirmResolver = resolve;
+  });
+}
+
+if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+  document.addEventListener(
+    "keydown",
+    (evt) => {
+      if (evt && evt.key === "Escape" && isExportExcelConfirmModalOpen()) {
+        if (typeof evt.preventDefault === "function") evt.preventDefault();
+        if (typeof evt.stopImmediatePropagation === "function") {
+          evt.stopImmediatePropagation();
+        }
+        closeExportExcelConfirmModal(false);
+      }
+    },
+    true
+  );
+}
+
 // Bảo vệ toàn bộ trang được phân quyền ngay khi tải trang (Ngày 8: requireAuth = true) và đồng bộ /auth/me
 document.addEventListener("DOMContentLoaded", () => {
   const user = enforceRouteGuard({ requireAuth: true });

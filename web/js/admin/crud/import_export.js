@@ -873,6 +873,19 @@ async function exportSelectedEntityData(format = "xlsx") {
 
   if (isCrudApiEnabled() && hasAdminSessionForCrud()) {
     if (isCrudExporting) return false;
+    if (normalizedFormat === "xlsx" && typeof confirmExcelExportAction === "function") {
+      const entityLabel =
+        (IMPORT_SCHEMAS[entity] && IMPORT_SCHEMAS[entity].label) || entity;
+      const confirmed = await confirmExcelExportAction({
+        title: "Xác nhận xuất Excel (.xlsx)",
+        message: `Bạn có muốn xuất dữ liệu danh mục "${entityLabel}" ra tệp Excel (.xlsx) không?`,
+        confirmLabel: "Có",
+        cancelLabel: "Không",
+      });
+      if (!confirmed || isCrudExporting) {
+        return false;
+      }
+    }
     isCrudExporting = true;
     setCrudExportButtonsDisabled(true, normalizedFormat);
     try {

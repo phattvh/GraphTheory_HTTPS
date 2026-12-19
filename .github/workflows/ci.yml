@@ -67,6 +67,7 @@ jobs:
           python3 tests/calendar_ui_test.py
           python3 tests/student_portal_test.py
           python3 tests/print_schedule_ui_test.py
+          python3 tests/export_excel_confirm_ui_test.py
           python3 tests/account_lifecycle_ui_test.py
           python3 tests/lifecycle_audit_pagination_test.py
           python3 tests/stats_ui_test.py

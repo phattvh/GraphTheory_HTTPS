@@ -1598,6 +1598,38 @@ async function handleExportAdminCalendarSchedule(format = "xlsx") {
     typeof document !== "undefined" && typeof document.getElementById === "function"
       ? document.getElementById("calendar-search-input")
       : null;
+  const initialSearchQuery = searchInput ? String(searchInput.value || "").trim() : "";
+
+  if (normalizedFormat === "xlsx" && typeof confirmExcelExportAction === "function") {
+    const activeExam = Array.isArray(calendarExamsCache)
+      ? calendarExamsCache.find((ex) => ex && String(ex.id) === String(activeCalendarExamId))
+      : null;
+    const examLabel =
+      (activeExam && (activeExam.ten_ky_thi || activeExam.ma_ky_thi)) ||
+      `Kỳ thi #${activeCalendarExamId}`;
+    const confirmMessage = initialSearchQuery
+      ? `Bạn có muốn xuất tệp lịch thi toàn trường (.xlsx) của kỳ thi "${examLabel}" theo bộ lọc "${initialSearchQuery}" không?`
+      : `Bạn có muốn xuất tệp lịch thi toàn trường (.xlsx) của kỳ thi "${examLabel}" không?`;
+    const confirmed = await confirmExcelExportAction({
+      title: "Xác nhận xuất Excel (.xlsx)",
+      message: confirmMessage,
+      confirmLabel: "Có",
+      cancelLabel: "Không",
+    });
+    if (!confirmed) {
+      return false;
+    }
+    if (
+      !activeCalendarExamId ||
+      loadedCalendarEvents.length === 0 ||
+      isCalendarLoading ||
+      isCalendarExporting ||
+      isCalendarLoadFailed
+    ) {
+      return false;
+    }
+  }
+
   const searchQuery = searchInput ? String(searchInput.value || "").trim() : "";
   const params = buildCalendarExportQueryParams(normalizedFormat, searchQuery);
 
@@ -1675,6 +1707,9 @@ function initExamFullCalendar() {
  * Tự động đóng modal chi tiết ca thi nếu đang mở và kết xuất bảng bản in mới nhất.
  */
 function printAdminCalendarSchedule() {
+  if (typeof closeExportExcelConfirmModal === "function") {
+    closeExportExcelConfirmModal(false);
+  }
   if (typeof closeCalendarEventModal === "function") {
     closeCalendarEventModal();
   }
