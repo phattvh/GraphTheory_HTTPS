@@ -8,6 +8,20 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ---
 
+## [1.6.1] - 2026-12-28
+
+Bản phát hành bảo trì khắc phục lỗi chồng lấn bố cục trên màn hình đồ thị xung đột và đồng bộ hiển thị danh sách phát hành trên cổng tài liệu trực tuyến.
+
+### Sửa lỗi
+- **Đồ thị xung đột (`web/graph.html`):** Gom nút **Hiển thị toàn bộ đồ thị** (`#btn-graph-clear-focus`) và dòng chú thích trọng số cạnh (`#graph-edge-weight-note`) vào cùng một khối dọc (`flex-col`) ở góc dưới bên trái canvas để tránh đè chữ khi lọc theo ca thi.
+- **Cổng tài liệu trực tuyến (`website/docusaurus.config.js`, `website/src/pages/index.js`):** Hiển thị đầy đủ toàn bộ các bản phát hành trên thanh bên blog và đồng bộ danh sách tin tức ngoài trang chủ.
+
+### Thay đổi & Kiểm thử
+- **Đồng bộ phiên bản (`website/package.json`):** Cập nhật trường phiên bản gói tài liệu Docusaurus theo chuỗi phát hành `1.6.x`.
+- **Kiểm thử cổng tài liệu (`tests/docs_website_test.py`):** Bổ sung kiểm tra tự động bảo đảm danh sách bản phát hành trên sidebar và trang chủ luôn khớp với thư mục `website/news/`.
+
+---
+
 ## [1.6.0] - 2026-12-19
 
 Bổ sung hộp thoại xác nhận **Có / Không** trước khi xuất tệp Excel (`.xlsx`) trên cả giao diện Quản trị viên và Sinh viên, giúp tránh tải nhầm tệp và hiển thị rõ ngữ cảnh dữ liệu sắp xuất.
