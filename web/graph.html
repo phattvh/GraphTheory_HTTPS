@@ -273,16 +273,6 @@
               <ul id="graph-inspector-details" class="divide-y divide-slate-100 text-xs text-slate-700"></ul>
             </aside>
 
-            <!-- Nút xóa trạng thái Focus/Lọc nổi góc dưới trái -->
-            <button
-              id="btn-graph-clear-focus"
-              type="button"
-              onclick="clearGraphHighlight()"
-              class="hidden absolute bottom-3 left-3 z-10 px-3 py-1.5 rounded-lg bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-sm text-xs font-semibold transition cursor-pointer"
-            >
-              Hiển thị toàn bộ đồ thị
-            </button>
-
             <!-- Cụm điều khiển Zoom nổi góc dưới phải -->
             <nav aria-label="Điều khiển thu phóng đồ thị" class="absolute bottom-3 right-3 z-10 inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/95 border border-slate-200 shadow-xs no-print">
               <button
@@ -329,12 +319,22 @@
               <span id="graph-zoom-label" class="h-7 min-w-[3rem] px-2 rounded-md bg-slate-50 border border-slate-200 inline-flex items-center justify-center text-xs font-mono font-semibold text-slate-700 tabular-nums shrink-0">100%</span>
             </nav>
 
-            <!-- Chú thích ngắn gọn cho trọng số cạnh -->
-            <div
-              id="graph-edge-weight-note"
-              class="pointer-events-none absolute bottom-3 left-3 z-10 px-2.5 py-1 rounded-md bg-white/90 border border-slate-200 text-[11px] font-medium text-slate-500"
-            >
-              Chú thích: Trọng số cạnh là số sinh viên bị trùng lịch
+            <!-- Góc dưới trái: Nút xóa Focus/Lọc xếp trên Chú thích trọng số cạnh (tránh đè nhau) -->
+            <div class="pointer-events-none absolute bottom-3 left-3 z-10 flex flex-col items-start gap-2">
+              <button
+                id="btn-graph-clear-focus"
+                type="button"
+                onclick="clearGraphHighlight()"
+                class="hidden pointer-events-auto px-3 py-1.5 rounded-lg bg-white/95 hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-sm text-xs font-semibold transition cursor-pointer"
+              >
+                Hiển thị toàn bộ đồ thị
+              </button>
+              <div
+                id="graph-edge-weight-note"
+                class="px-2.5 py-1 rounded-md bg-white/90 border border-slate-200 text-[11px] font-medium text-slate-500"
+              >
+                Chú thích: Trọng số cạnh là số sinh viên bị trùng lịch
+              </div>
             </div>
           </div>
 
