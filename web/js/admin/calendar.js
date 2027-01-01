@@ -971,14 +971,30 @@ function renderCalendarPrintSheet(eventsList = activeFilteredEvents) {
   const subtitleEl = document.getElementById("calendar-print-subtitle");
   if (!tbody) return;
 
-  const examSelect = document.getElementById("calendar-select-exam");
-  const examText =
-    examSelect &&
-    examSelect.selectedOptions &&
-    examSelect.selectedOptions[0] &&
-    examSelect.selectedOptions[0].textContent
-      ? examSelect.selectedOptions[0].textContent.trim()
-      : "Kỳ thi hiện tại";
+  const activeExam = Array.isArray(calendarExamsCache)
+    ? calendarExamsCache.find((ex) => ex && String(ex.id) === String(activeCalendarExamId))
+    : null;
+  let examText =
+    activeExam && (activeExam.ten_ky_thi || activeExam.ma_ky_thi)
+      ? String(activeExam.ten_ky_thi || activeExam.ma_ky_thi).trim()
+      : "";
+  if (!examText) {
+    const examSelect = document.getElementById("calendar-select-exam");
+    const rawOptText =
+      examSelect &&
+      examSelect.selectedOptions &&
+      examSelect.selectedOptions[0] &&
+      examSelect.selectedOptions[0].textContent
+        ? examSelect.selectedOptions[0].textContent.trim()
+        : "";
+    examText = rawOptText
+      .replace(/^[A-Za-z0-9_-]+\s*-\s*/, "")
+      .replace(/\s*\((?:Đã công bố|Đã xếp lịch|Khởi tạo)\)\s*$/i, "")
+      .trim();
+  }
+  if (!examText) {
+    examText = "Kỳ thi hiện tại";
+  }
 
   const list = Array.isArray(eventsList) ? [...eventsList] : [];
   list.sort((a, b) => {
@@ -991,7 +1007,7 @@ function renderCalendarPrintSheet(eventsList = activeFilteredEvents) {
   });
 
   if (subtitleEl) {
-    subtitleEl.textContent = `Kỳ thi: ${examText} — Tổng số: ${list.length} ca/phòng thi`;
+    subtitleEl.textContent = examText;
   }
 
   while (tbody.firstChild) {
@@ -1001,7 +1017,7 @@ function renderCalendarPrintSheet(eventsList = activeFilteredEvents) {
   if (list.length === 0) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 9;
+    td.colSpan = 8;
     td.className = "col-center";
     td.textContent = "Chưa có dữ liệu lịch thi để in.";
     tr.appendChild(td);
@@ -1019,9 +1035,6 @@ function renderCalendarPrintSheet(eventsList = activeFilteredEvents) {
     const roomsText = Array.isArray(item.rooms)
       ? item.rooms.join(", ")
       : String(item.ma_phong || item.rooms || "--");
-    const buildingsText = Array.isArray(item.buildings)
-      ? Array.from(new Set(item.buildings.filter(Boolean))).join(", ")
-      : String(item.toa_nha || "--");
 
     const cells = [
       { text: String(idx + 1), cls: "col-center" },
@@ -1031,7 +1044,6 @@ function renderCalendarPrintSheet(eventsList = activeFilteredEvents) {
       { text: String(item.ma_mon || "--"), cls: "col-center" },
       { text: String(item.ten_mon || "--"), cls: "col-left" },
       { text: roomsText || "--", cls: "col-center" },
-      { text: buildingsText || "--", cls: "col-center" },
       { text: String(item.so_luong_sv != null ? item.so_luong_sv : "--"), cls: "col-right" },
     ];
     cells.forEach((c) => {
