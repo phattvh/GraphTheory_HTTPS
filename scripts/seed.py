@@ -47,7 +47,7 @@ SEED_STUDENTS_COUNT = 42
 
 SEED_EXAM: Dict[str, Any] = {
     "ma_ky_thi": SEED_EXAM_CODE,
-    "ten_ky_thi": "Thi Cuối Kỳ HK1 (2026 - 2027)",
+    "ten_ky_thi": "Kỳ thi kết thúc học phần học kì 1 năm học 2026 - 2027",
     "ngay_bat_dau": date(2026, 12, 15),
     "ngay_ket_thuc": date(2026, 12, 19),
     "so_ca_moi_ngay": 4,
