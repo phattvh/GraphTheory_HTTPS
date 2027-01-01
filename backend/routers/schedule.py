@@ -509,25 +509,26 @@ def export_exam_schedule_csv(
         "Giờ bắt đầu",
         "Giờ kết thúc",
         "Mã phòng",
-        "Tên phòng",
-        "Tòa nhà",
         "Sĩ số phòng",
         "Ghi chú",
     ]
     sanitized_rows = []
     for idx, (lich, ca, mon, phong) in enumerate(rows, start=1):
+        exam_date_text = (
+            ca.ngay_thi.strftime("%d/%m/%Y")
+            if ca.ngay_thi and file_format == "xlsx"
+            else (ca.ngay_thi.isoformat() if ca.ngay_thi else "")
+        )
         raw_row = [
             idx,
             exam.ma_ky_thi,
             mon.ma_mon,
             mon.ten_mon,
             f"Ca {ca.stt_ca}",
-            ca.ngay_thi.isoformat() if ca.ngay_thi else "",
+            exam_date_text,
             ca.gio_bat_dau.strftime("%H:%M") if ca.gio_bat_dau else "",
             ca.gio_ket_thuc.strftime("%H:%M") if ca.gio_ket_thuc else "",
             phong.ma_phong,
-            phong.ten_phong,
-            phong.toa_nha or "",
             lich.so_luong_sv,
             lich.ghi_chu or "",
         ]
@@ -540,7 +541,7 @@ def export_exam_schedule_csv(
         from backend.services.excel_style import build_styled_xlsx_bytes
 
         doc_title = "LỊCH THI CÁ NHÂN" if is_student else "LỊCH THI TOÀN TRƯỜNG"
-        subtitle_parts = [f"Kỳ thi: {exam.ten_ky_thi} ({exam.ma_ky_thi})"]
+        subtitle_parts = [exam.ten_ky_thi]
         if is_student:
             ho_ten = (current_user.ho_ten or "").strip()
             sv_label = f"{ho_ten} | MSSV: {student_mssv}" if ho_ten else f"MSSV: {student_mssv}"
