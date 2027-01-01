@@ -102,6 +102,7 @@ const COMPONENTS = [
 ];
 
 const NEWS = [
+  { date: '02/01/2027', title: 'HTTPS 1.7.0 được phát hành', to: '/news/v1-7-0' },
   { date: '28/12/2026', title: 'HTTPS 1.6.1 được phát hành', to: '/news/v1-6-1' },
   { date: '19/12/2026', title: 'HTTPS 1.6.0 được phát hành', to: '/news/v1-6-0' },
   { date: '18/12/2026', title: 'HTTPS 1.5.1 được phát hành', to: '/news/v1-5-1' },
@@ -126,8 +127,8 @@ export default function Home() {
         <section className={styles.hero}>
           <div className={`container ${styles.heroGrid}`}>
             <div>
-              <Link className={styles.badge} to="/news/v1-6-1">
-                Phiên bản 1.6.1, phát hành ngày 28/12/2026
+              <Link className={styles.badge} to="/news/v1-7-0">
+                Phiên bản 1.7.0, phát hành ngày 02/01/2027
               </Link>
               <h1 className={styles.title}>
                 Xếp lịch thi đại học tự động bằng lý thuyết đồ thị
