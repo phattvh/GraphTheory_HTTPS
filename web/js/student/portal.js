@@ -157,12 +157,15 @@ function mapStudentScheduleItemsToEvents(apiItems = []) {
         stt_ca: dailySlot,
         raw_stt_ca: rawSttCa,
         ngay_thi: String(row.ngay_thi),
+        gio_bat_dau: startClock.slice(0, 5),
+        gio_ket_thuc: endClock.slice(0, 5),
         start: `${row.ngay_thi}T${startClock}`,
         end: `${row.ngay_thi}T${endClock}`,
         khung_gio_ca: clockRange,
         thoi_luong_phut: Number(row.thoi_luong_phut) || 0,
         rooms: [],
         room_details: [],
+        so_luong_sv: 0,
         ghi_chu: "",
       });
     }
@@ -170,6 +173,7 @@ function mapStudentScheduleItemsToEvents(apiItems = []) {
     const entry = grouped.get(groupKey);
     const roomCode = String(row.ma_phong || "").trim();
     const building = String(row.toa_nha || "").trim();
+    const roomStudents = Number(row.so_luong_sv) || 0;
     const note = String(row.ghi_chu || "").trim();
     if (roomCode && !entry.rooms.includes(roomCode)) {
       entry.rooms.push(roomCode);
@@ -177,7 +181,10 @@ function mapStudentScheduleItemsToEvents(apiItems = []) {
         ma_phong: roomCode,
         ten_phong: String(row.ten_phong || roomCode),
         toa_nha: building,
+        so_luong_sv: roomStudents,
+        ghi_chu: note,
       });
+      entry.so_luong_sv += roomStudents;
     }
     if (note && !entry.ghi_chu) {
       entry.ghi_chu = note;
@@ -378,7 +385,8 @@ function renderStudentExamList(eventsList = studentScheduleEvents, emptyMessage 
     const metaRow = document.createElement("div");
     metaRow.className = "text-[11px] text-slate-600";
     const roomSummary = (ev.room_details || [])
-      .map((r) => (r.toa_nha ? `${r.ma_phong} (Tòa ${r.toa_nha})` : r.ma_phong))
+      .map((r) => r.ma_phong)
+      .filter(Boolean)
       .join(", ");
     metaRow.textContent = roomSummary ? `Phòng thi: ${roomSummary}` : "Phòng thi: Đang cập nhật";
 
@@ -409,9 +417,7 @@ function updateStudentPortalSummary(exam = null, eventsList = studentScheduleEve
   const count = Array.isArray(eventsList) ? eventsList.length : 0;
 
   if (headingEl) {
-    headingEl.textContent = exam
-      ? `Lịch thi cá nhân — ${exam.ten_ky_thi || exam.ma_ky_thi || `Kỳ thi #${exam.id}`}`
-      : "Lịch thi cá nhân";
+    headingEl.textContent = "Lịch thi kết thúc học phần";
   }
 
   if (countBadge) {
@@ -796,7 +802,7 @@ function openStudentEventModal(fcEvent) {
     const details = Array.isArray(props.room_details) ? props.room_details : [];
     const roomStr =
       details.length > 0
-        ? details.map((r) => (r.toa_nha ? `${r.ma_phong} - Tòa ${r.toa_nha}` : r.ma_phong)).join(", ")
+        ? details.map((r) => r.ma_phong).filter(Boolean).join(", ")
         : Array.isArray(props.rooms) && props.rooms.length > 0
           ? props.rooms.join(", ")
           : "Đang cập nhật";
@@ -942,6 +948,148 @@ function retryLoadStudentSchedule() {
   return loadStudentPortalSchedule(studentActiveExamId, { skipExamsFetch: false });
 }
 
+const STUDENT_EXCEL_PREVIEW_MAX_ROWS = 50;
+const STUDENT_EXCEL_HEADERS = [
+  "STT",
+  "Mã kỳ thi",
+  "Mã môn",
+  "Tên môn",
+  "Ca thi",
+  "Ngày thi",
+  "Giờ bắt đầu",
+  "Giờ kết thúc",
+  "Mã phòng",
+  "Sĩ số phòng",
+  "Ghi chú",
+];
+const STUDENT_EXCEL_ALIGNMENTS = [
+  "center",
+  "center",
+  "center",
+  "left",
+  "center",
+  "center",
+  "center",
+  "center",
+  "center",
+  "right",
+  "left",
+];
+const STUDENT_DEFAULT_SHIFT_CLOCKS = {
+  1: { start: "06:30", end: "09:00" },
+  2: { start: "09:10", end: "11:40" },
+  3: { start: "12:30", end: "15:00" },
+  4: { start: "15:10", end: "17:40" },
+};
+
+function formatStudentExcelDateVi(isoStr) {
+  const s = String(isoStr || "").slice(0, 10);
+  const parts = s.split("-");
+  if (parts.length !== 3) return s || "--";
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function resolveStudentEventClockPair(ev) {
+  const rawStart = String((ev && ev.gio_bat_dau) || "").slice(0, 5);
+  const rawEnd = String((ev && ev.gio_ket_thuc) || "").slice(0, 5);
+  if (rawStart && rawEnd) return { start: rawStart, end: rawEnd };
+  const isoStart = String((ev && ev.start) || "");
+  const isoEnd = String((ev && ev.end) || "");
+  const parsedStart = isoStart.includes("T") ? isoStart.split("T")[1].slice(0, 5) : "";
+  const parsedEnd = isoEnd.includes("T") ? isoEnd.split("T")[1].slice(0, 5) : "";
+  if (parsedStart && parsedEnd) return { start: parsedStart, end: parsedEnd };
+  const slot = Number((ev && ev.stt_ca) || 1);
+  return STUDENT_DEFAULT_SHIFT_CLOCKS[slot] || STUDENT_DEFAULT_SHIFT_CLOCKS[1];
+}
+
+function buildStudentExcelPreviewData(activeExam = null) {
+  const examCode =
+    (activeExam && activeExam.ma_ky_thi) || `EXAM_${studentActiveExamId || ""}`;
+  const examName =
+    (activeExam && (activeExam.ten_ky_thi || activeExam.ma_ky_thi)) ||
+    `Kỳ thi #${studentActiveExamId}`;
+  const user = typeof getCurrentUser === "function" ? getCurrentUser() : null;
+  const hoTen = String((user && user.ho_ten) || "").trim();
+  const mssv = String((user && user.mssv) || "").trim();
+  const subtitleParts = [examName];
+  if (hoTen || mssv) {
+    const svLabel = hoTen && mssv ? `${hoTen} | MSSV: ${mssv}` : mssv ? `MSSV: ${mssv}` : hoTen;
+    subtitleParts.push(`Sinh viên: ${svLabel}`);
+  }
+
+  const expandedRows = [];
+  (Array.isArray(studentScheduleEvents) ? studentScheduleEvents : []).forEach((ev) => {
+    if (!ev) return;
+    const rawSttCa = Number(ev.raw_stt_ca || ev.stt_ca) || 1;
+    const clocks = resolveStudentEventClockPair(ev);
+    const ngayThi = String(ev.ngay_thi || "").slice(0, 10);
+    const maMon = String(ev.ma_mon || "");
+    const tenMon = String(ev.ten_mon || maMon);
+
+    const roomEntries =
+      Array.isArray(ev.room_details) && ev.room_details.length > 0
+        ? ev.room_details
+        : Array.isArray(ev.rooms) && ev.rooms.length > 0
+          ? ev.rooms.map((code, idx) => ({
+              ma_phong: String(code || ""),
+              so_luong_sv: idx === 0 ? Number(ev.so_luong_sv) || 0 : 0,
+              ghi_chu: String(ev.ghi_chu || ""),
+            }))
+          : [{ ma_phong: "", so_luong_sv: Number(ev.so_luong_sv) || 0, ghi_chu: String(ev.ghi_chu || "") }];
+
+    roomEntries.forEach((rm) => {
+      expandedRows.push({
+        ngay_thi: ngayThi,
+        gio_bat_dau: clocks.start,
+        gio_ket_thuc: clocks.end,
+        stt_ca: rawSttCa,
+        ma_phong: String((rm && rm.ma_phong) || ""),
+        ma_mon: maMon,
+        ten_mon: tenMon,
+        so_luong_sv: Number((rm && rm.so_luong_sv) != null ? rm.so_luong_sv : 0) || 0,
+        ghi_chu: String((rm && rm.ghi_chu) || ""),
+      });
+    });
+  });
+
+  expandedRows.sort((a, b) => {
+    if (a.ngay_thi !== b.ngay_thi) return a.ngay_thi.localeCompare(b.ngay_thi);
+    if (a.gio_bat_dau !== b.gio_bat_dau) return a.gio_bat_dau.localeCompare(b.gio_bat_dau);
+    if (a.stt_ca !== b.stt_ca) return a.stt_ca - b.stt_ca;
+    if (a.ma_phong !== b.ma_phong) return a.ma_phong.localeCompare(b.ma_phong);
+    return a.ma_mon.localeCompare(b.ma_mon);
+  });
+
+  const totalRows = expandedRows.length;
+  const previewRows = expandedRows
+    .slice(0, STUDENT_EXCEL_PREVIEW_MAX_ROWS)
+    .map((item, idx) => [
+      idx + 1,
+      examCode,
+      item.ma_mon,
+      item.ten_mon,
+      `Ca ${item.stt_ca}`,
+      formatStudentExcelDateVi(item.ngay_thi),
+      item.gio_bat_dau,
+      item.gio_ket_thuc,
+      item.ma_phong,
+      item.so_luong_sv,
+      item.ghi_chu,
+    ]);
+
+  return {
+    docTitle: "LỊCH THI CÁ NHÂN",
+    subtitle: subtitleParts.join(" — "),
+    totalRowsLabel: "Tổng số môn dự thi",
+    headers: STUDENT_EXCEL_HEADERS,
+    alignments: STUDENT_EXCEL_ALIGNMENTS,
+    rows: previewRows,
+    totalRows,
+    maxPreviewRows: STUDENT_EXCEL_PREVIEW_MAX_ROWS,
+    emptyMessage: "Chưa có dữ liệu lịch thi cá nhân để xuất Excel.",
+  };
+}
+
 /**
  * Xuất lịch thi cá nhân định dạng Excel (.xlsx, font Times New Roman, căn lề & kẻ bảng rõ ràng) (UC12).
  */
@@ -952,15 +1100,14 @@ async function handleExportStudentSchedule() {
     const activeExam = Array.isArray(studentPublishedExams)
       ? studentPublishedExams.find((ex) => ex && String(ex.id) === String(studentActiveExamId))
       : null;
-    const examLabel =
-      (activeExam && (activeExam.ten_ky_thi || activeExam.ma_ky_thi)) ||
-      `Kỳ thi #${studentActiveExamId}`;
-    const courseCount = studentScheduleEvents.length;
+    const preview = buildStudentExcelPreviewData(activeExam);
     const confirmed = await confirmExcelExportAction({
-      title: "Xác nhận xuất Excel (.xlsx)",
-      message: `Bạn có muốn tải tệp lịch thi cá nhân (.xlsx) của kỳ thi "${examLabel}" (${courseCount} môn thi) không?`,
-      confirmLabel: "Có",
-      cancelLabel: "Không",
+      title: "Xem trước bảng xuất Excel (.xlsx)",
+      message: "",
+      confirmLabel: "Tải Excel (.xlsx)",
+      cancelLabel: "Hủy",
+      disableConfirm: preview.totalRows === 0,
+      preview,
     });
     if (!confirmed) {
       return false;
