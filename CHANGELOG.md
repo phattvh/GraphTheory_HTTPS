@@ -8,6 +8,27 @@ Tài liệu ghi nhận chi tiết mọi thay đổi đáng chú ý của dự á
 
 ---
 
+## [1.7.0] - 2027-01-02
+
+Nâng cấp hộp thoại xuất Excel thành **Modal Xem trước bảng dữ liệu 11 cột** chuẩn Times New Roman cho cả Quản trị viên và Sinh viên, đồng thời tinh gọn bản in PDF, giao diện Cổng Sinh viên và cải thiện độ ổn định CI/CD.
+
+### Bổ sung và thay đổi
+- **Modal Xem trước bảng Excel 11 cột (`web/js/core/auth.js`, `web/js/admin/calendar.js`, `web/js/student/portal.js`, `web/css/layout.css`):**
+  - Mở rộng `confirmExcelExportAction()` hỗ trợ chế độ xem trước bảng dữ liệu (`options.preview`), tự khóa nút **`Tải Excel (.xlsx)`** khi bộ lọc ra 0 dòng và ẩn dòng mô tả phụ thừa.
+  - Hiển thị trực quan 11 cột tách từng phòng thi khớp 100% Backend (`Times New Roman`, tiêu đề cột cố định xanh navy `#1E3A5F`, kẻ ô, sọc zebra, giới hạn 50 dòng đầu) trên cả **Lịch thi toàn trường** và **Cổng Sinh viên**.
+- **Tinh gọn xuất Excel, bản in PDF & dữ liệu mẫu (`backend/routers/schedule.py`, `web/calendar.html`, `scripts/seed.py`):**
+  - Rút gọn file xuất lịch thi từ 13 cột xuống **11 cột** (bỏ `Tên phòng`, `Tòa nhà`), định dạng ngày thi `dd/mm/yyyy` cho `.xlsx` và làm gọn phụ đề tên kỳ thi.
+  - Tinh gọn bản in PDF A4 của Quản trị viên xuống **8 cột** (bỏ cột `Tòa nhà`) và bỏ tiền tố/hậu tố thừa ở dòng phụ đề.
+  - Chuẩn hóa tên kỳ thi mẫu `KTHK1_2026` sang `"Kỳ thi kết thúc học phần học kì 1 năm học 2026 - 2027"`.
+- **Tinh gọn giao diện Cổng Sinh viên (`web/student.html`, `web/js/student/portal.js`):**
+  - Đổi tiêu đề banner thành **"Lịch thi kết thúc học phần"**, bỏ dòng chú thích phụ và badge số môn thừa; đồng bộ màu xanh lục (emerald) cho nút **Tải lịch thi Excel (.xlsx)** và bỏ hậu tố tòa nhà khỏi hiển thị phòng thi.
+
+### Sửa lỗi & Kiểm thử
+- **CI/CD & Cổng tài liệu (`.github/workflows/ci.yml`, `website/src/pages/index.js`, `tests/docs_website_test.py`):** Chuyển Caddy sang cổng non-privileged `8443` trong CI, đồng bộ Hero badge phiên bản trang chủ và bổ sung kiểm thử chống lệch phiên bản.
+- **Kiểm thử & Tài liệu (`tests/export_schedule_csv_test.py`, `tests/export_excel_confirm_ui_test.py`, `tests/print_schedule_ui_test.py`, `docs/11. User guide.md`):** Cập nhật đầy đủ kịch bản kiểm thử 11 cột Excel, 8 cột PDF, `dd/mm/yyyy`, khóa nút 0 dòng và tài liệu hướng dẫn sử dụng.
+
+---
+
 ## [1.6.1] - 2026-12-28
 
 Bản phát hành bảo trì khắc phục lỗi chồng lấn bố cục trên màn hình đồ thị xung đột và đồng bộ hiển thị danh sách phát hành trên cổng tài liệu trực tuyến.
