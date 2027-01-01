@@ -126,8 +126,8 @@ export default function Home() {
         <section className={styles.hero}>
           <div className={`container ${styles.heroGrid}`}>
             <div>
-              <Link className={styles.badge} to="/news/v1-4-0">
-                Phiên bản 1.4.0, phát hành ngày 13/12/2026
+              <Link className={styles.badge} to="/news/v1-6-1">
+                Phiên bản 1.6.1, phát hành ngày 28/12/2026
               </Link>
               <h1 className={styles.title}>
                 Xếp lịch thi đại học tự động bằng lý thuyết đồ thị
