@@ -820,11 +820,12 @@ function renderExportExcelPreviewSection(preview) {
   if (metaEl) {
     clearExportModalChildren(metaEl);
     const chips = [];
+    const rowsLabel = String(preview.totalRowsLabel || "Tổng số dòng phòng thi");
     chips.push({
-      text: `Tổng số dòng phòng thi: ${totalRows}`,
+      text: `${rowsLabel}: ${totalRows}`,
       cls: "https-excel-preview-chip",
     });
-    if (Number.isFinite(Number(preview.totalStudents))) {
+    if (preview.totalStudents !== undefined && preview.totalStudents !== null && Number.isFinite(Number(preview.totalStudents))) {
       chips.push({
         text: `Tổng lượt thí sinh: ${Number(preview.totalStudents)}`,
         cls: "https-excel-preview-chip",
