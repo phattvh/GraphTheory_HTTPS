@@ -87,15 +87,25 @@ def test_news_sidebar_and_homepage_synced() -> None:
     )
     index_text = (WEBSITE_DIR / "src" / "pages" / "index.js").read_text(encoding="utf-8")
     missing_slugs = []
+    latest_slug = None
     for post in sorted((WEBSITE_DIR / "news").glob("*.md")):
         txt = post.read_text(encoding="utf-8")
         m = re.search(r"^slug:\s*(\S+)", txt, flags=re.M)
         assert m, f"{post.name} thiếu slug"
         slug = m.group(1)
+        latest_slug = slug
         if f"/news/{slug}" not in index_text:
             missing_slugs.append(slug)
     assert not missing_slugs, (
         f"website/src/pages/index.js chưa đồng bộ các bài tin tức: {missing_slugs}"
+    )
+    badge_match = re.search(
+        r'<Link\s+className=\{styles\.badge\}\s+to="(/news/[^"]+)"',
+        index_text,
+    )
+    assert badge_match, "website/src/pages/index.js thiếu badge phiên bản ở vùng hero"
+    assert badge_match.group(1) == f"/news/{latest_slug}", (
+        f"Hero badge trỏ tới {badge_match.group(1)}, cần đồng bộ với bản mới nhất /news/{latest_slug}"
     )
 
 
