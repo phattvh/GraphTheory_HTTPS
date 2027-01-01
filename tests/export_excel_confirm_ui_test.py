@@ -307,26 +307,86 @@ class MockBlob {
     vm.runInContext(`
       calendarExamsCache = [{ id: 2, ma_ky_thi: "KTHK1_2026", ten_ky_thi: "Thi Cuối Kỳ HK1", trang_thai: "cong_bo" }];
       activeCalendarExamId = 2;
-      loadedCalendarEvents = [{ id: "e1", ngay_thi: "2026-12-15", stt_ca: 1, ma_mon: "COMP1701", ten_mon: "Lý thuyết đồ thị", rooms: ["A101"] }];
+      loadedCalendarEvents = [
+        {
+          id: "e2",
+          ngay_thi: "2026-12-15",
+          stt_ca: 2,
+          raw_stt_ca: 2,
+          gio_bat_dau: "09:10",
+          gio_ket_thuc: "11:40",
+          ma_mon: "COMP1010",
+          ten_mon: "Lập trình cơ bản",
+          rooms: ["B201"],
+          room_details: [
+            { ma_phong: "B201", ten_phong: "Phòng thi B201", toa_nha: "Nhà B", so_luong_sv: 15, ghi_chu: "" }
+          ],
+          so_luong_sv: 15,
+        },
+        {
+          id: "e1",
+          ngay_thi: "2026-12-15",
+          stt_ca: 1,
+          raw_stt_ca: 1,
+          gio_bat_dau: "06:30",
+          gio_ket_thuc: "09:00",
+          ma_mon: "COMP1701",
+          ten_mon: "Lý thuyết đồ thị",
+          rooms: ["A102", "A101"],
+          room_details: [
+            { ma_phong: "A102", ten_phong: "Giảng đường A102", toa_nha: "Nhà A", so_luong_sv: 20, ghi_chu: "Phòng 2" },
+            { ma_phong: "A101", ten_phong: "Giảng đường A101", toa_nha: "Nhà A", so_luong_sv: 30, ghi_chu: "" }
+          ],
+          so_luong_sv: 50,
+        },
+      ];
     `, sandbox);
 
-    // 1a. Bấm Xuất Excel -> hiện hộp thoại Có / Không, chưa gọi API
+    // 1a. Bấm Xuất Excel -> hiện Modal Xem trước 13 cột (tách từng phòng, sắp xếp chuẩn backend), chưa gọi API
     env.domMap["btn-export-calendar-xlsx"].focus();
     const cancelPromise = sandbox.handleExportAdminCalendarSchedule("xlsx");
     const modal = env.domMap["https-export-excel-confirm-modal"];
-    assert.ok(modal, "Phải tạo hộp thoại xác nhận xuất Excel");
+    assert.ok(modal, "Phải tạo hộp thoại xem trước xuất Excel");
     assert.strictEqual(modal.attrs.role, "alertdialog");
     assert.strictEqual(modal.attrs["aria-modal"], "true");
     assert.strictEqual(modal.classList.contains("hidden"), false, "Hộp thoại phải đang mở");
-    assert.strictEqual(env.domMap["btn-confirm-export-excel"].textContent, "Có");
-    assert.strictEqual(env.domMap["btn-cancel-export-excel"].textContent, "Không");
-    assert.ok(
-      env.domMap["https-export-confirm-message"].textContent.includes("Thi Cuối Kỳ HK1"),
-      "Thông báo xác nhận Admin phải nêu tên kỳ thi"
-    );
-    assert.strictEqual(apiCalls.length, 0, "Chưa bấm Có thì tuyệt đối không gọi API xuất Excel");
+    assert.strictEqual(env.domMap["btn-confirm-export-excel"].textContent, "Tải Excel (.xlsx)");
+    assert.strictEqual(env.domMap["btn-cancel-export-excel"].textContent, "Hủy");
+    assert.strictEqual(env.domMap["btn-confirm-export-excel"].disabled, false);
+    assert.strictEqual(env.domMap["https-export-confirm-preview"].classList.contains("hidden"), false, "Phải hiển thị vùng bảng xem trước trên calendar.html");
+    assert.strictEqual(env.domMap["https-export-confirm-panel"].classList.contains("is-preview"), true, "Khung modal phải mở rộng chế độ preview");
+    assert.strictEqual(env.domMap["https-export-preview-doc-title"].textContent, "LỊCH THI TOÀN TRƯỜNG");
 
-    // Bấm "Không" -> đóng hộp thoại, trả về false, không tải tệp
+    // Kiểm tra đủ 11 cột khớp backend/routers/schedule.py và tách 2 phòng thành 2 dòng đúng thứ tự (A101 -> A102 -> B201)
+    const headerRow = env.domMap["https-export-preview-thead"].children[0];
+    assert.strictEqual(headerRow.children.length, 11, "Bảng xem trước Excel phải có đúng 11 cột");
+    assert.strictEqual(headerRow.children[0].textContent, "STT");
+    assert.strictEqual(headerRow.children[8].textContent, "Mã phòng");
+    assert.strictEqual(headerRow.children[9].textContent, "Sĩ số phòng");
+    assert.strictEqual(headerRow.children[10].textContent, "Ghi chú");
+
+    const bodyRows = env.domMap["https-export-preview-tbody"].children;
+    assert.strictEqual(bodyRows.length, 3, "2 phòng của COMP1701 + 1 phòng của COMP1010 phải bung thành 3 dòng");
+    assert.strictEqual(bodyRows[0].children[2].textContent, "COMP1701");
+    assert.strictEqual(bodyRows[0].children[5].textContent, "15/12/2026", "Ngày thi phải hiển thị dạng dd/mm/yyyy");
+    assert.strictEqual(bodyRows[0].children[8].textContent, "A101", "Phải sắp xếp A101 trước A102 khớp backend");
+    assert.strictEqual(bodyRows[0].children[9].textContent, "30");
+    assert.strictEqual(bodyRows[1].children[8].textContent, "A102");
+    assert.strictEqual(bodyRows[1].children[9].textContent, "20");
+    assert.strictEqual(bodyRows[2].children[2].textContent, "COMP1010");
+    assert.strictEqual(bodyRows[2].children[8].textContent, "B201");
+    const metaTexts = env.domMap["https-export-preview-meta"].children.map((c) => c.textContent);
+    assert.ok(!metaTexts.some((t) => t.startsWith("Tệp:")), "Không hiển thị chip tên tệp ở thanh thông số");
+    assert.strictEqual(env.domMap["https-export-preview-limit-note"].classList.contains("hidden"), true);
+
+    assert.strictEqual(env.domMap["https-export-confirm-message"].classList.contains("hidden"), true, "Ẩn dòng mô tả phụ dưới tiêu đề khi đang ở chế độ xem trước");
+    assert.ok(
+      env.domMap["https-export-preview-doc-subtitle"].textContent.includes("Thi Cuối Kỳ HK1"),
+      "Phụ đề bảng xem trước phải nêu tên kỳ thi"
+    );
+    assert.strictEqual(apiCalls.length, 0, "Chưa bấm Tải Excel thì tuyệt đối không gọi API xuất Excel");
+
+    // Bấm "Hủy" -> đóng hộp thoại, trả về false, không tải tệp
     env.domMap["btn-cancel-export-excel"].click();
     assert.strictEqual(await cancelPromise, false);
     assert.strictEqual(modal.classList.contains("hidden"), true);
@@ -351,12 +411,54 @@ class MockBlob {
     assert.strictEqual(modal.classList.contains("hidden"), true);
     assert.strictEqual(apiCalls.length, 0);
 
-    // 1d. Bấm "Có" (kèm từ khóa lọc) -> gọi API và tải file .xlsx
+    // 1d. Bộ lọc không khớp dòng nào (0 dòng) -> hiển thị trạng thái trống, khóa nút Tải Excel (.xlsx)
+    env.domMap["calendar-search-input"].value = "KHONG_TON_TAI_999";
+    const emptyFilterPromise = sandbox.handleExportAdminCalendarSchedule("xlsx");
+    assert.strictEqual(env.domMap["btn-confirm-export-excel"].disabled, true, "Khi lọc ra 0 dòng phải khóa nút Tải Excel");
+    assert.strictEqual(env.doc.activeElement, env.domMap["btn-cancel-export-excel"], "Khi khóa nút tải phải focus nút Hủy");
+    assert.strictEqual(env.domMap["https-export-preview-tbody"].children.length, 1);
+    assert.ok(env.domMap["https-export-preview-tbody"].children[0].children[0].textContent.includes("Không có dòng dữ liệu"));
+    env.domMap["btn-confirm-export-excel"].click();
+    assert.strictEqual(modal.classList.contains("hidden"), false, "Bấm nút Tải Excel khi bị disabled không được phép đóng/tải");
+    env.domMap["btn-cancel-export-excel"].click();
+    assert.strictEqual(await emptyFilterPromise, false);
+    assert.strictEqual(apiCalls.length, 0);
+
+    // 1e. Kiểm tra giới hạn 50 dòng khi có 60 dòng phòng thi
+    vm.runInContext(`
+      const origEvents = loadedCalendarEvents;
+      loadedCalendarEvents = Array.from({ length: 60 }, (_, idx) => ({
+        id: "big-" + idx,
+        ngay_thi: "2026-12-16",
+        stt_ca: 1,
+        raw_stt_ca: 1,
+        gio_bat_dau: "06:30",
+        gio_ket_thuc: "09:00",
+        ma_mon: "COMP" + String(2000 + idx),
+        ten_mon: "Môn kiểm thử " + idx,
+        rooms: ["P" + String(idx + 1).padStart(3, "0")],
+        room_details: [{ ma_phong: "P" + String(idx + 1).padStart(3, "0"), ten_phong: "Phòng " + (idx + 1), toa_nha: "Nhà C", so_luong_sv: 10, ghi_chu: "" }],
+        so_luong_sv: 10,
+      }));
+      globalThis.__origEventsForTest = origEvents;
+    `, sandbox);
+    env.domMap["calendar-search-input"].value = "";
+    const bigPromise = sandbox.handleExportAdminCalendarSchedule("xlsx");
+    assert.strictEqual(env.domMap["https-export-preview-tbody"].children.length, 50, "Chỉ render tối đa 50 dòng xem trước");
+    assert.strictEqual(env.domMap["https-export-preview-limit-note"].classList.contains("hidden"), false, "Phải hiện ghi chú giới hạn khi > 50 dòng");
+    assert.ok(env.domMap["https-export-preview-limit-note"].textContent.includes("50 / 60"));
+    env.domMap["btn-cancel-export-excel"].click();
+    assert.strictEqual(await bigPromise, false);
+    vm.runInContext(`loadedCalendarEvents = globalThis.__origEventsForTest;`, sandbox);
+
+    // 1f. Bấm "Tải Excel (.xlsx)" (kèm từ khóa lọc) -> bảng lọc đúng 2 dòng phòng của COMP1701, gọi API và tải file .xlsx
     env.domMap["calendar-search-input"].value = "COMP1701";
     const confirmPromise = sandbox.handleExportAdminCalendarSchedule("xlsx");
+    assert.strictEqual(env.domMap["https-export-preview-tbody"].children.length, 2);
+    const filteredMetaTexts = env.domMap["https-export-preview-meta"].children.map((c) => c.textContent);
     assert.ok(
-      env.domMap["https-export-confirm-message"].textContent.includes("COMP1701"),
-      "Thông báo xác nhận phải nêu bộ lọc đang áp dụng"
+      filteredMetaTexts.some((t) => t.includes("COMP1701")),
+      "Thanh thông số xem trước phải nêu bộ lọc đang áp dụng"
     );
     env.domMap["btn-confirm-export-excel"].click();
     assert.strictEqual(await confirmPromise, true);

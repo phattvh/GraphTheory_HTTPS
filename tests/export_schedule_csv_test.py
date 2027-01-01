@@ -334,7 +334,7 @@ def test_export_schedule_csv_sqlite():
                 assert ws["A5"].font.name == "Times New Roman"
                 assert ws["A5"].alignment.horizontal == "center"
                 assert ws["D5"].alignment.horizontal == "left"
-                assert ws["L5"].alignment.horizontal == "right"
+                assert ws["J5"].alignment.horizontal == "right"
                 assert ws["A5"].border.left.style == "thin"
                 assert ws.column_dimensions["D"].width >= 10
             finally:
