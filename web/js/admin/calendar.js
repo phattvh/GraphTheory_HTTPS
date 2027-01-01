@@ -187,6 +187,8 @@ function mapScheduleApiItemsToEvents(apiItems = []) {
         stt_ca: dailySlot,
         raw_stt_ca: rawSttCa,
         ngay_thi: String(row.ngay_thi),
+        gio_bat_dau: startClock.slice(0, 5),
+        gio_ket_thuc: endClock.slice(0, 5),
         start: `${row.ngay_thi}T${startClock}`,
         end: `${row.ngay_thi}T${endClock}`,
         khung_gio_thuc_te: clockRangeVi,
@@ -1572,6 +1574,183 @@ function triggerCalendarBlobDownload(blob, filename) {
   }
 }
 
+const CALENDAR_EXCEL_PREVIEW_MAX_ROWS = 50;
+const CALENDAR_EXCEL_HEADERS = [
+  "STT",
+  "Mã kỳ thi",
+  "Mã môn",
+  "Tên môn",
+  "Ca thi",
+  "Ngày thi",
+  "Giờ bắt đầu",
+  "Giờ kết thúc",
+  "Mã phòng",
+  "Sĩ số phòng",
+  "Ghi chú",
+];
+const CALENDAR_EXCEL_ALIGNMENTS = [
+  "center",
+  "center",
+  "center",
+  "left",
+  "center",
+  "center",
+  "center",
+  "center",
+  "center",
+  "right",
+  "left",
+];
+const CALENDAR_DEFAULT_SHIFT_CLOCKS = {
+  1: { start: "06:30", end: "09:00" },
+  2: { start: "09:10", end: "11:40" },
+  3: { start: "12:30", end: "15:00" },
+  4: { start: "15:10", end: "17:40" },
+};
+
+function resolveEventClockPair(ev) {
+  const rawStart = String((ev && ev.gio_bat_dau) || "").slice(0, 5);
+  const rawEnd = String((ev && ev.gio_ket_thuc) || "").slice(0, 5);
+  if (rawStart && rawEnd) {
+    return { start: rawStart, end: rawEnd };
+  }
+  const isoStart = String((ev && ev.start) || "");
+  const isoEnd = String((ev && ev.end) || "");
+  const parsedStart = isoStart.includes("T") ? isoStart.split("T")[1].slice(0, 5) : "";
+  const parsedEnd = isoEnd.includes("T") ? isoEnd.split("T")[1].slice(0, 5) : "";
+  if (parsedStart && parsedEnd) {
+    return { start: parsedStart, end: parsedEnd };
+  }
+  const slot = Number((ev && ev.stt_ca) || 1);
+  return CALENDAR_DEFAULT_SHIFT_CLOCKS[slot] || CALENDAR_DEFAULT_SHIFT_CLOCKS[1];
+}
+
+/**
+ * Dựng dữ liệu xem trước bảng Excel (.xlsx) 13 cột tách từng phòng thi khớp 100%
+ * với endpoint GET /api/v1/exams/{id}/export/lich_thi?format=xlsx ở backend.
+ * @param {string} rawSearch
+ * @param {Record<string, any>|null} activeExam
+ */
+function buildCalendarExcelPreviewData(rawSearch = "", activeExam = null) {
+  const examCode =
+    (activeExam && activeExam.ma_ky_thi) || `EXAM_${activeCalendarExamId || ""}`;
+  const examName =
+    (activeExam && (activeExam.ten_ky_thi || activeExam.ma_ky_thi)) ||
+    `Kỳ thi #${activeCalendarExamId}`;
+  const searchQuery = String(rawSearch || "").trim();
+  const shiftMatch = searchQuery.match(/^ca\s+([1-9]\d*)(?:\s*:.*)?$/i);
+  const filterShiftNum =
+    shiftMatch && Number.isInteger(Number(shiftMatch[1])) && Number(shiftMatch[1]) >= 1 && Number(shiftMatch[1]) <= 1000
+      ? Number(shiftMatch[1])
+      : null;
+  const filterKeyword = filterShiftNum === null ? searchQuery.toLowerCase() : "";
+
+  const expandedRows = [];
+  (Array.isArray(loadedCalendarEvents) ? loadedCalendarEvents : []).forEach((ev) => {
+    if (!ev) return;
+    const rawSttCa = Number(ev.raw_stt_ca || ev.stt_ca) || 1;
+    const clocks = resolveEventClockPair(ev);
+    const ngayThi = String(ev.ngay_thi || "").slice(0, 10);
+    const maMon = String(ev.ma_mon || "");
+    const tenMon = String(ev.ten_mon || maMon);
+
+    const roomEntries =
+      Array.isArray(ev.room_details) && ev.room_details.length > 0
+        ? ev.room_details
+        : Array.isArray(ev.rooms) && ev.rooms.length > 0
+          ? ev.rooms.map((code, idx) => ({
+              ma_phong: String(code || ""),
+              ten_phong: String(code || ""),
+              toa_nha:
+                Array.isArray(ev.buildings) && ev.buildings[idx]
+                  ? String(ev.buildings[idx])
+                  : Array.isArray(ev.buildings) && ev.buildings[0]
+                    ? String(ev.buildings[0])
+                    : "",
+              so_luong_sv: idx === 0 ? Number(ev.so_luong_sv) || 0 : 0,
+              ghi_chu: String(ev.ghi_chu || ""),
+            }))
+          : [
+              {
+                ma_phong: "",
+                ten_phong: "",
+                toa_nha: "",
+                so_luong_sv: Number(ev.so_luong_sv) || 0,
+                ghi_chu: String(ev.ghi_chu || ""),
+              },
+            ];
+
+    roomEntries.forEach((rm) => {
+      const maPhong = String((rm && rm.ma_phong) || "");
+      const tenPhong = String((rm && rm.ten_phong) || maPhong);
+      const toaNha = String((rm && rm.toa_nha) || "");
+      const soLuongSv = Number((rm && rm.so_luong_sv) != null ? rm.so_luong_sv : 0) || 0;
+      const ghiChu = String((rm && rm.ghi_chu) || "");
+
+      if (filterShiftNum !== null) {
+        if (rawSttCa !== filterShiftNum) return;
+      } else if (filterKeyword) {
+        const haystack = `${maMon} ${tenMon} ${maPhong} ${tenPhong} ${toaNha}`.toLowerCase();
+        if (!haystack.includes(filterKeyword)) return;
+      }
+
+      expandedRows.push({
+        ngay_thi: ngayThi,
+        gio_bat_dau: clocks.start,
+        gio_ket_thuc: clocks.end,
+        stt_ca: rawSttCa,
+        ma_phong: maPhong,
+        ten_phong: tenPhong,
+        toa_nha: toaNha,
+        ma_mon: maMon,
+        ten_mon: tenMon,
+        so_luong_sv: soLuongSv,
+        ghi_chu: ghiChu,
+      });
+    });
+  });
+
+  // Sắp xếp đúng thứ tự backend: (ngay_thi, gio_bat_dau, stt_ca, ma_phong, ma_mon)
+  expandedRows.sort((a, b) => {
+    if (a.ngay_thi !== b.ngay_thi) return a.ngay_thi.localeCompare(b.ngay_thi);
+    if (a.gio_bat_dau !== b.gio_bat_dau) return a.gio_bat_dau.localeCompare(b.gio_bat_dau);
+    if (a.stt_ca !== b.stt_ca) return a.stt_ca - b.stt_ca;
+    if (a.ma_phong !== b.ma_phong) return a.ma_phong.localeCompare(b.ma_phong);
+    return a.ma_mon.localeCompare(b.ma_mon);
+  });
+
+  const totalRows = expandedRows.length;
+  const totalStudents = expandedRows.reduce((sum, item) => sum + item.so_luong_sv, 0);
+  const previewRows = expandedRows
+    .slice(0, CALENDAR_EXCEL_PREVIEW_MAX_ROWS)
+    .map((item, idx) => [
+      idx + 1,
+      examCode,
+      item.ma_mon,
+      item.ten_mon,
+      `Ca ${item.stt_ca}`,
+      formatPrintIsoDateVi(item.ngay_thi),
+      item.gio_bat_dau,
+      item.gio_ket_thuc,
+      item.ma_phong,
+      item.so_luong_sv,
+      item.ghi_chu,
+    ]);
+
+  return {
+    docTitle: "LỊCH THI TOÀN TRƯỜNG",
+    subtitle: examName,
+    filterLabel: searchQuery,
+    headers: CALENDAR_EXCEL_HEADERS,
+    alignments: CALENDAR_EXCEL_ALIGNMENTS,
+    rows: previewRows,
+    totalRows,
+    totalStudents,
+    maxPreviewRows: CALENDAR_EXCEL_PREVIEW_MAX_ROWS,
+    emptyMessage: "Không có dòng dữ liệu nào khớp với bộ lọc hiện tại để xuất Excel.",
+  };
+}
+
 /**
  * Xuất lịch thi toàn trường định dạng Excel (.xlsx, Times New Roman) hoặc CSV (.csv, UTF-8 BOM) (UC12).
  * @param {"xlsx" | "csv"} format
@@ -1604,17 +1783,14 @@ async function handleExportAdminCalendarSchedule(format = "xlsx") {
     const activeExam = Array.isArray(calendarExamsCache)
       ? calendarExamsCache.find((ex) => ex && String(ex.id) === String(activeCalendarExamId))
       : null;
-    const examLabel =
-      (activeExam && (activeExam.ten_ky_thi || activeExam.ma_ky_thi)) ||
-      `Kỳ thi #${activeCalendarExamId}`;
-    const confirmMessage = initialSearchQuery
-      ? `Bạn có muốn xuất tệp lịch thi toàn trường (.xlsx) của kỳ thi "${examLabel}" theo bộ lọc "${initialSearchQuery}" không?`
-      : `Bạn có muốn xuất tệp lịch thi toàn trường (.xlsx) của kỳ thi "${examLabel}" không?`;
+    const preview = buildCalendarExcelPreviewData(initialSearchQuery, activeExam);
     const confirmed = await confirmExcelExportAction({
-      title: "Xác nhận xuất Excel (.xlsx)",
-      message: confirmMessage,
-      confirmLabel: "Có",
-      cancelLabel: "Không",
+      title: "Xem trước bảng xuất Excel (.xlsx)",
+      message: "",
+      confirmLabel: "Tải Excel (.xlsx)",
+      cancelLabel: "Hủy",
+      disableConfirm: preview.totalRows === 0,
+      preview,
     });
     if (!confirmed) {
       return false;
