@@ -212,3 +212,181 @@ textarea:disabled {
   }
 }
 
+/* ============================================================================
+ * Modal Xem trước bảng Excel (.xlsx) chuẩn Times New Roman (khớp excel_style.py)
+ * ============================================================================ */
+.https-export-modal-panel {
+  width: 100%;
+  max-width: 28rem;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-radius: 1rem;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+  overflow: hidden;
+  transition: max-width 180ms ease;
+}
+
+.https-export-modal-panel.is-preview {
+  max-width: min(76rem, 96vw);
+}
+
+.https-excel-preview-wrap {
+  padding: 0 1.5rem 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.https-excel-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: #334155;
+}
+
+.https-excel-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #1e293b;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.https-excel-preview-chip.is-filter {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.https-excel-preview-sheet {
+  font-family: "Times New Roman", Times, serif;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.https-excel-preview-sheet-head {
+  padding: 0.75rem 1rem 0.5rem 1rem;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+  text-align: center;
+}
+
+.https-excel-preview-title {
+  margin: 0;
+  font-size: 14pt;
+  font-weight: 700;
+  color: #1e3a5f;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+
+.https-excel-preview-subtitle {
+  margin: 0.2rem 0 0 0;
+  font-size: 10.5pt;
+  font-style: italic;
+  color: #475569;
+  line-height: 1.35;
+}
+
+.https-excel-preview-scroll {
+  overflow: auto;
+  max-height: 50vh;
+  width: 100%;
+  background: #ffffff;
+}
+
+.https-excel-preview-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 10.5pt;
+  line-height: 1.35;
+}
+
+.https-excel-preview-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #1e3a5f;
+  color: #ffffff;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  padding: 0.45rem 0.6rem;
+  border-right: 1px solid #334e73;
+  border-bottom: 2px solid #0f172a;
+}
+
+.https-excel-preview-table thead th:last-child {
+  border-right: none;
+}
+
+.https-excel-preview-table tbody td {
+  padding: 0.4rem 0.6rem;
+  border-right: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+  vertical-align: middle;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.https-excel-preview-table tbody td:last-child {
+  border-right: none;
+}
+
+.https-excel-preview-table tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.https-excel-preview-table tbody td.col-center {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.https-excel-preview-table tbody td.col-right {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.https-excel-preview-table tbody td.col-left {
+  text-align: left;
+  min-width: 11rem;
+}
+
+.https-excel-preview-table tbody td.col-empty {
+  text-align: center;
+  padding: 1.5rem 1rem;
+  color: #64748b;
+  font-style: italic;
+}
+
+.https-excel-preview-limit-note {
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+
