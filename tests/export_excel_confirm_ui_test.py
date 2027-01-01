@@ -623,25 +623,30 @@ class MockBlob {
       ];
     `, sandbox);
 
-    // 3a. Sinh viên bấm Tải lịch thi Excel -> mở hộp thoại Có / Không, chưa fetch
+    // 3a. Sinh viên bấm Tải lịch thi Excel -> mở Modal Xem trước 11 cột, chưa fetch
     const svCancel = sandbox.handleExportStudentSchedule();
     const modal = env.domMap["https-export-excel-confirm-modal"];
-    assert.ok(modal, "Cổng sinh viên phải hiển thị hộp thoại xác nhận xuất Excel");
+    assert.ok(modal, "Cổng sinh viên phải hiển thị hộp thoại xem trước xuất Excel");
     assert.strictEqual(modal.classList.contains("hidden"), false);
-    assert.strictEqual(env.domMap["btn-confirm-export-excel"].textContent, "Có");
-    assert.strictEqual(env.domMap["btn-cancel-export-excel"].textContent, "Không");
-    assert.ok(env.domMap["https-export-confirm-message"].textContent.includes("Thi Cuối Kỳ HK1"));
-    assert.ok(env.domMap["https-export-confirm-message"].textContent.includes("2 môn thi"));
-    assert.strictEqual(fetchCalls.length, 0, "Chưa bấm Có thì sinh viên không được gọi fetch");
+    assert.strictEqual(env.domMap["btn-confirm-export-excel"].textContent, "Tải Excel (.xlsx)");
+    assert.strictEqual(env.domMap["btn-cancel-export-excel"].textContent, "Hủy");
+    assert.strictEqual(env.domMap["https-export-confirm-message"].classList.contains("hidden"), true);
+    assert.strictEqual(env.domMap["https-export-confirm-preview"].classList.contains("hidden"), false);
+    assert.strictEqual(env.domMap["https-export-preview-doc-title"].textContent, "LỊCH THI CÁ NHÂN");
+    assert.ok(env.domMap["https-export-preview-doc-subtitle"].textContent.includes("Thi Cuối Kỳ HK1"));
+    assert.strictEqual(env.domMap["https-export-preview-thead"].children[0].children.length, 11);
+    assert.strictEqual(env.domMap["https-export-preview-tbody"].children.length, 2);
+    assert.strictEqual(env.domMap["https-export-preview-tbody"].children[0].children[5].textContent, "15/12/2026");
+    assert.strictEqual(fetchCalls.length, 0, "Chưa bấm Tải Excel thì sinh viên không được gọi fetch");
 
-    // Chọn "Không" -> hủy tải
+    // Chọn "Hủy" -> hủy tải
     env.domMap["btn-cancel-export-excel"].click();
     assert.strictEqual(await svCancel, false);
     assert.strictEqual(modal.classList.contains("hidden"), true);
     assert.strictEqual(fetchCalls.length, 0);
     assert.strictEqual(env.downloads.length, 0);
 
-    // 3b. Chọn "Có" -> gọi fetch với Bearer token và tải tệp .xlsx
+    // 3b. Chọn "Tải Excel (.xlsx)" -> gọi fetch với Bearer token và tải tệp .xlsx
     const svConfirm = sandbox.handleExportStudentSchedule();
     env.domMap["btn-confirm-export-excel"].click();
     assert.strictEqual(await svConfirm, true);

@@ -248,21 +248,27 @@ function makeEl(id, initialClasses = []) {
     true,
     "Modal chi tiết ca thi phải được đóng trước khi in"
   );
-  assert.ok(
-    elements["calendar-print-subtitle"].textContent.includes("HK1 2026-2027") &&
-    elements["calendar-print-subtitle"].textContent.includes("3 ca/phòng thi"),
-    "Subtitle bản in Admin phải chứa tên kỳ thi và tổng số ca/phòng thi"
+  assert.strictEqual(
+    elements["calendar-print-subtitle"].textContent,
+    "Kỳ thi Cuối kỳ 1 2026-2027",
+    "Subtitle bản in Admin chỉ hiển thị tên kỳ thi gọn (không lặp 'Kỳ thi:' hay hậu tố 'Tổng số')"
   );
   assert.strictEqual(
     elements["calendar-print-tbody"].children.length,
     3,
     "Bảng bản in Admin phải kết xuất đủ 3 dòng"
   );
+  assert.strictEqual(
+    elements["calendar-print-tbody"].children[0].children.length,
+    8,
+    "Bảng bản in Admin phải có đúng 8 cột (đã bỏ cột Tòa nhà)"
+  );
   assert.strictEqual(typeof windowListeners.beforeprint, "function", "Phải đăng ký listener beforeprint cho Admin");
   elements["calendar-print-subtitle"].textContent = "";
   windowListeners.beforeprint();
-  assert.ok(
-    elements["calendar-print-subtitle"].textContent.includes("3 ca/phòng thi"),
+  assert.strictEqual(
+    elements["calendar-print-subtitle"].textContent,
+    "Kỳ thi Cuối kỳ 1 2026-2027",
     "beforeprint phải tự kết xuất lại bản in Admin khi người dùng bấm Ctrl+P"
   );
 }
