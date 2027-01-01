@@ -102,6 +102,7 @@ const COMPONENTS = [
 ];
 
 const NEWS = [
+  { date: '28/12/2026', title: 'HTTPS 1.6.1 được phát hành', to: '/news/v1-6-1' },
   { date: '19/12/2026', title: 'HTTPS 1.6.0 được phát hành', to: '/news/v1-6-0' },
   { date: '18/12/2026', title: 'HTTPS 1.5.1 được phát hành', to: '/news/v1-5-1' },
   { date: '16/12/2026', title: 'HTTPS 1.5.0 được phát hành', to: '/news/v1-5-0' },
