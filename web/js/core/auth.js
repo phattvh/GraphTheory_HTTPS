@@ -624,6 +624,17 @@ function createExportConfirmDownloadIcon() {
   return svg;
 }
 
+function clearExportModalChildren(el) {
+  if (!el) return;
+  if (typeof el.replaceChildren === "function") {
+    el.replaceChildren();
+  } else {
+    while (el.firstChild) {
+      el.removeChild(el.firstChild);
+    }
+  }
+}
+
 function ensureExportExcelConfirmModal() {
   if (typeof document === "undefined" || !document.body) return null;
   let modal = document.getElementById("https-export-excel-confirm-modal");
@@ -647,10 +658,12 @@ function ensureExportExcelConfirmModal() {
   });
 
   const panel = document.createElement("div");
-  panel.className = "w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden";
+  panel.id = "https-export-confirm-panel";
+  panel.className = "https-export-modal-panel w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden";
 
   const body = document.createElement("div");
-  body.className = "p-6 flex items-start gap-4";
+  body.id = "https-export-confirm-header";
+  body.className = "p-6 flex items-start gap-4 shrink-0";
 
   const iconWrap = document.createElement("div");
   iconWrap.className =
@@ -662,7 +675,7 @@ function ensureExportExcelConfirmModal() {
   }
 
   const textWrap = document.createElement("div");
-  textWrap.className = "space-y-1.5 min-w-0";
+  textWrap.className = "space-y-1.5 min-w-0 flex-1";
 
   const title = document.createElement("h3");
   title.id = "https-export-confirm-title";
@@ -679,9 +692,62 @@ function ensureExportExcelConfirmModal() {
   body.appendChild(iconWrap);
   body.appendChild(textWrap);
 
+  const previewWrap = document.createElement("div");
+  previewWrap.id = "https-export-confirm-preview";
+  previewWrap.className = "hidden https-excel-preview-wrap";
+
+  const previewMeta = document.createElement("div");
+  previewMeta.id = "https-export-preview-meta";
+  previewMeta.className = "https-excel-preview-meta";
+
+  const sheetBox = document.createElement("div");
+  sheetBox.className = "https-excel-preview-sheet";
+
+  const sheetHead = document.createElement("div");
+  sheetHead.id = "https-export-preview-sheet-head";
+  sheetHead.className = "https-excel-preview-sheet-head";
+
+  const sheetTitle = document.createElement("div");
+  sheetTitle.id = "https-export-preview-doc-title";
+  sheetTitle.className = "https-excel-preview-title";
+
+  const sheetSubtitle = document.createElement("div");
+  sheetSubtitle.id = "https-export-preview-doc-subtitle";
+  sheetSubtitle.className = "https-excel-preview-subtitle";
+
+  sheetHead.appendChild(sheetTitle);
+  sheetHead.appendChild(sheetSubtitle);
+
+  const scrollBox = document.createElement("div");
+  scrollBox.className = "https-excel-preview-scroll";
+
+  const table = document.createElement("table");
+  table.id = "https-export-preview-table";
+  table.className = "https-excel-preview-table";
+  table.setAttribute("aria-label", "Bảng xem trước dữ liệu xuất Excel");
+
+  const thead = document.createElement("thead");
+  thead.id = "https-export-preview-thead";
+  const tbody = document.createElement("tbody");
+  tbody.id = "https-export-preview-tbody";
+
+  table.appendChild(thead);
+  table.appendChild(tbody);
+  scrollBox.appendChild(table);
+  sheetBox.appendChild(sheetHead);
+  sheetBox.appendChild(scrollBox);
+
+  const limitNote = document.createElement("p");
+  limitNote.id = "https-export-preview-limit-note";
+  limitNote.className = "hidden https-excel-preview-limit-note";
+
+  previewWrap.appendChild(previewMeta);
+  previewWrap.appendChild(sheetBox);
+  previewWrap.appendChild(limitNote);
+
   const footer = document.createElement("div");
   footer.className =
-    "px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2";
+    "px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0";
 
   const cancelBtn = document.createElement("button");
   cancelBtn.id = "btn-cancel-export-excel";
@@ -695,17 +761,147 @@ function ensureExportExcelConfirmModal() {
   confirmBtn.id = "btn-confirm-export-excel";
   confirmBtn.type = "button";
   confirmBtn.className =
-    "px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold shadow-sm transition cursor-pointer";
+    "px-4 py-2 rounded-lg border border-transparent bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold shadow-sm transition cursor-pointer";
   confirmBtn.textContent = "Có";
-  confirmBtn.onclick = () => closeExportExcelConfirmModal(true);
+  confirmBtn.onclick = () => {
+    if (confirmBtn.disabled) return;
+    closeExportExcelConfirmModal(true);
+  };
 
   footer.appendChild(cancelBtn);
   footer.appendChild(confirmBtn);
   panel.appendChild(body);
+  panel.appendChild(previewWrap);
   panel.appendChild(footer);
   modal.appendChild(panel);
   document.body.appendChild(modal);
   return modal;
+}
+
+function renderExportExcelPreviewSection(preview) {
+  const panel = document.getElementById("https-export-confirm-panel");
+  const previewWrap = document.getElementById("https-export-confirm-preview");
+  const metaEl = document.getElementById("https-export-preview-meta");
+  const sheetHeadEl = document.getElementById("https-export-preview-sheet-head");
+  const docTitleEl = document.getElementById("https-export-preview-doc-title");
+  const docSubtitleEl = document.getElementById("https-export-preview-doc-subtitle");
+  const theadEl = document.getElementById("https-export-preview-thead");
+  const tbodyEl = document.getElementById("https-export-preview-tbody");
+  const limitNoteEl = document.getElementById("https-export-preview-limit-note");
+
+  const hasPreview = Boolean(preview && Array.isArray(preview.headers) && preview.headers.length > 0);
+  if (panel && panel.classList) {
+    panel.classList.toggle("is-preview", hasPreview);
+    panel.classList.toggle("max-w-md", !hasPreview);
+  }
+  if (previewWrap && previewWrap.classList) {
+    previewWrap.classList.toggle("hidden", !hasPreview);
+  }
+  if (!hasPreview) {
+    clearExportModalChildren(metaEl);
+    clearExportModalChildren(theadEl);
+    clearExportModalChildren(tbodyEl);
+    if (limitNoteEl && limitNoteEl.classList) {
+      limitNoteEl.classList.add("hidden");
+      limitNoteEl.textContent = "";
+    }
+    return;
+  }
+
+  const headers = preview.headers;
+  const rows = Array.isArray(preview.rows) ? preview.rows : [];
+  const totalRows = Number.isFinite(Number(preview.totalRows)) ? Number(preview.totalRows) : rows.length;
+  const maxPreviewRows =
+    Number.isFinite(Number(preview.maxPreviewRows)) && Number(preview.maxPreviewRows) > 0
+      ? Number(preview.maxPreviewRows)
+      : rows.length || 50;
+  const alignments = Array.isArray(preview.alignments) ? preview.alignments : [];
+
+  if (metaEl) {
+    clearExportModalChildren(metaEl);
+    const chips = [];
+    chips.push({
+      text: `Tổng số dòng phòng thi: ${totalRows}`,
+      cls: "https-excel-preview-chip",
+    });
+    if (Number.isFinite(Number(preview.totalStudents))) {
+      chips.push({
+        text: `Tổng lượt thí sinh: ${Number(preview.totalStudents)}`,
+        cls: "https-excel-preview-chip",
+      });
+    }
+    if (preview.filterLabel) {
+      chips.push({
+        text: `Bộ lọc: ${String(preview.filterLabel)}`,
+        cls: "https-excel-preview-chip is-filter",
+      });
+    }
+    chips.forEach((chip) => {
+      const span = document.createElement("span");
+      span.className = chip.cls;
+      span.textContent = chip.text;
+      metaEl.appendChild(span);
+    });
+  }
+
+  const docTitleText = String(preview.docTitle || "").trim();
+  const docSubtitleText = String(preview.subtitle || "").trim();
+  if (docTitleEl) docTitleEl.textContent = docTitleText;
+  if (docSubtitleEl) docSubtitleEl.textContent = docSubtitleText;
+  if (sheetHeadEl && sheetHeadEl.classList) {
+    sheetHeadEl.classList.toggle("hidden", !docTitleText && !docSubtitleText);
+  }
+
+  if (theadEl) {
+    clearExportModalChildren(theadEl);
+    const tr = document.createElement("tr");
+    headers.forEach((headerText) => {
+      const th = document.createElement("th");
+      th.setAttribute("scope", "col");
+      th.textContent = String(headerText || "");
+      tr.appendChild(th);
+    });
+    theadEl.appendChild(tr);
+  }
+
+  if (tbodyEl) {
+    clearExportModalChildren(tbodyEl);
+    if (rows.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.setAttribute("colspan", String(headers.length));
+      td.className = "col-empty";
+      td.textContent = String(
+        preview.emptyMessage || "Không có dòng dữ liệu nào phù hợp để xuất Excel."
+      );
+      tr.appendChild(td);
+      tbodyEl.appendChild(tr);
+    } else {
+      rows.forEach((rowValues) => {
+        const tr = document.createElement("tr");
+        const cells = Array.isArray(rowValues) ? rowValues : [];
+        headers.forEach((_, idx) => {
+          const td = document.createElement("td");
+          const align = alignments[idx] === "right" ? "col-right" : alignments[idx] === "left" ? "col-left" : "col-center";
+          td.className = align;
+          const val = idx < cells.length && cells[idx] !== null && cells[idx] !== undefined ? cells[idx] : "";
+          td.textContent = String(val);
+          tr.appendChild(td);
+        });
+        tbodyEl.appendChild(tr);
+      });
+    }
+  }
+
+  if (limitNoteEl && limitNoteEl.classList) {
+    if (totalRows > rows.length && rows.length > 0) {
+      limitNoteEl.textContent = `Đang xem trước ${rows.length} / ${totalRows} dòng đầu tiên (tối đa ${maxPreviewRows} dòng). Tệp .xlsx tải về sẽ chứa đầy đủ ${totalRows} dòng dữ liệu.`;
+      limitNoteEl.classList.remove("hidden");
+    } else {
+      limitNoteEl.textContent = "";
+      limitNoteEl.classList.add("hidden");
+    }
+  }
 }
 
 function isExportExcelConfirmModalOpen() {
@@ -742,9 +938,9 @@ function closeExportExcelConfirmModal(confirmed = false) {
 }
 
 /**
- * Hiển thị hộp thoại xác nhận Có / Không trước khi xuất tệp Excel (.xlsx)
- * (dùng chung cho cả giao diện Quản trị viên và Cổng Sinh viên).
- * @param {{ title?: string, message?: string, confirmLabel?: string, cancelLabel?: string }} options
+ * Hiển thị hộp thoại xác nhận Có / Không (hoặc chế độ xem trước bảng dữ liệu Excel)
+ * trước khi xuất tệp Excel (.xlsx) — dùng chung cho Quản trị viên và Cổng Sinh viên.
+ * @param {{ title?: string, message?: string, confirmLabel?: string, cancelLabel?: string, disableConfirm?: boolean, preview?: Record<string, any>|null }} options
  * @returns {Promise<boolean>}
  */
 function confirmExcelExportAction(options = {}) {
@@ -759,6 +955,7 @@ function confirmExcelExportAction(options = {}) {
     prevResolver(false);
   }
 
+  const headerEl = document.getElementById("https-export-confirm-header");
   const titleEl = document.getElementById("https-export-confirm-title");
   const msgEl = document.getElementById("https-export-confirm-message");
   const cancelBtn = document.getElementById("btn-cancel-export-excel");
@@ -767,16 +964,47 @@ function confirmExcelExportAction(options = {}) {
   if (titleEl) {
     titleEl.textContent = String((options && options.title) || "Xác nhận xuất Excel (.xlsx)");
   }
+  const hasExplicitMessage = Boolean(options && Object.prototype.hasOwnProperty.call(options, "message"));
+  const resolvedMessage = hasExplicitMessage
+    ? String(options.message || "").trim()
+    : "Bạn có chắc chắn muốn xuất tệp Excel (.xlsx) không?";
   if (msgEl) {
-    msgEl.textContent = String(
-      (options && options.message) || "Bạn có chắc chắn muốn xuất tệp Excel (.xlsx) không?"
-    );
+    msgEl.textContent = resolvedMessage;
+    if (msgEl.classList) {
+      msgEl.classList.toggle("hidden", !resolvedMessage);
+    }
+  }
+  if (headerEl && headerEl.classList) {
+    headerEl.classList.toggle("items-center", !resolvedMessage);
+    headerEl.classList.toggle("items-start", Boolean(resolvedMessage));
   }
   if (cancelBtn) {
     cancelBtn.textContent = String((options && options.cancelLabel) || "Không");
   }
+  const preview = options && options.preview ? options.preview : null;
+  renderExportExcelPreviewSection(preview);
+
+  const previewRowCount =
+    preview && Number.isFinite(Number(preview.totalRows))
+      ? Number(preview.totalRows)
+      : preview && Array.isArray(preview.rows)
+        ? preview.rows.length
+        : null;
+  const shouldDisableConfirm = Boolean(
+    (options && options.disableConfirm) || (preview !== null && previewRowCount === 0)
+  );
+
   if (confirmBtn) {
     confirmBtn.textContent = String((options && options.confirmLabel) || "Có");
+    confirmBtn.disabled = shouldDisableConfirm;
+    if (confirmBtn.classList) {
+      confirmBtn.classList.toggle("opacity-50", shouldDisableConfirm);
+      confirmBtn.classList.toggle("cursor-not-allowed", shouldDisableConfirm);
+      confirmBtn.classList.toggle("cursor-pointer", !shouldDisableConfirm);
+    }
+    if (typeof confirmBtn.setAttribute === "function") {
+      confirmBtn.setAttribute("aria-disabled", shouldDisableConfirm ? "true" : "false");
+    }
   }
 
   lastFocusedBeforeExportConfirm =
@@ -785,8 +1013,9 @@ function confirmExcelExportAction(options = {}) {
   if (modal.classList) {
     modal.classList.remove("hidden");
   }
-  if (confirmBtn && typeof confirmBtn.focus === "function") {
-    confirmBtn.focus();
+  const focusTarget = shouldDisableConfirm ? cancelBtn : confirmBtn;
+  if (focusTarget && typeof focusTarget.focus === "function") {
+    focusTarget.focus();
   }
 
   return new Promise((resolve) => {
