@@ -76,6 +76,10 @@ jobs:
   integration-docker:
     name: Full Docker Stack & Backend Tests
     runs-on: ubuntu-latest
+    env:
+      CADDY_HTTPS_PORT: "8443"
+      CADDY_HTTP_PORT: "8080"
+      API_BASE_URL: "https://localhost:8443"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -91,12 +95,19 @@ jobs:
         run: |
           cp .env.example .env
           docker compose up -d --build
+          READY=0
           for i in $(seq 1 30); do
-            if curl -skf https://localhost/api/v1/health >/dev/null 2>&1; then
+            if curl -skf "${API_BASE_URL}/api/v1/health" >/dev/null 2>&1; then
+              READY=1
               break
             fi
             sleep 2
           done
+          if [ "$READY" -ne 1 ]; then
+            echo "Caddy/FastAPI did not become ready at ${API_BASE_URL}/api/v1/health"
+            docker compose logs --tail=50
+            exit 1
+          fi
           docker compose exec -T fastapi python scripts/seed.py
 
       - name: Run Docker, Caddy, API & 27 Backend test suites

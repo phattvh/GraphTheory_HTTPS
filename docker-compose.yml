@@ -48,8 +48,8 @@ services:
     container_name: graphtheory_caddy
     restart: unless-stopped
     ports:
-      - "443:443"
-      - "8080:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+      - "${CADDY_HTTP_PORT:-8080}:80"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./web:/srv/web:ro

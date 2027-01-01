@@ -9,12 +9,13 @@ Verifies:
 
 import gzip
 import json
+import os
 import ssl
 import subprocess
 import sys
 import urllib.request
 
-BASE_URL = "https://localhost"
+BASE_URL = os.getenv("API_BASE_URL", "https://localhost").rstrip("/")
 SSL_CTX = ssl._create_unverified_context()
 
 

@@ -5,11 +5,12 @@ Kiểm thử end-to-end qua Caddy HTTPS -> FastAPI -> PostgreSQL:
 """
 
 import json
+import os
 import ssl
 import urllib.error
 import urllib.request
 
-BASE_URL = "https://localhost"
+BASE_URL = os.getenv("API_BASE_URL", "https://localhost").rstrip("/")
 SSL_CTX = ssl._create_unverified_context()
 
 
